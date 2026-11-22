@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * blinking as the mast's does over the Sky Deck; and a line of warm bulbs along the crown from the nose to the top of
  * the upper fin, broken only by the Sky Deck. Their glow is drawn (see {@link NavLightBlock}), so they light up
  * nothing round them and read from far off at night. Each stands on a block of the zeppelin's, face to face, so it is
- * assembled with it, and nothing else stands on them. The {@code navigationLights} switch leaves them off a zeppelin
- * built from then on.
+ * assembled with it, the cover behind it made whole where it was cut away (see {@link ZeppelinLayout#fixToCover}),
+ * and nothing else stands on them. The {@code navigationLights} switch leaves them off a zeppelin built from then on.
  */
 final class ZeppelinLights implements ZeppelinPiece {
     /** How many rows apart the bulbs along the crown stand. */
@@ -156,10 +156,11 @@ final class ZeppelinLights implements ZeppelinPiece {
         }
     }
 
-    /** A light shining the way given, where nothing of the zeppelin stands yet. */
+    /** A light shining the way given, where nothing of the zeppelin stands yet, on the block behind it. */
     private void light(int x, int y, int z, Direction facing, NavLightBlock.Kind kind) {
         if (y >= 0 && layout.isOpen(x, y, z)) {
             layout.set(x, y, z, SkylinersRegistry.NAV_LIGHT.get().defaultBlockState().setValue(NavLightBlock.FACING, facing).setValue(NavLightBlock.KIND, kind));
+            layout.fixToCover(x, y, z, facing.getOpposite());
         }
     }
 }

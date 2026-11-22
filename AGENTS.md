@@ -193,7 +193,9 @@ what. Its mod id, packages and commands are `skyliners`. Up to
     along and names those of its own it would leave behind, touching the rest only along an edge or not at all, and the
     other blocks pressed against it that would hold it as it flies off: a layout should leave none. `skyliners:layout
     <what>` lays an airframe out without building it and gives its block count and a fingerprint of its blocks: a
-    refactor of a layout that should move no block leaves both as they were. `skyliners:livery <name>` repaints the
+    refactor of a layout that should move no block leaves both as they were. `skyliners:floating <what>` lays one out
+    too and names the blocks on its outside that hang in the air off it, as a light stood against a cover block cut
+    away behind it does: a layout should have none. `skyliners:livery <name>` repaints the
     nearest zeppelin as its livery board does. `skyliners:laser on|off` arms or disarms the nearest airliner's laser
     path clearer as its switch does, and `skyliners:unstick` asks her autopilot to hop her free as its Unstuck button
     does each tick it is held (`sample skyliners:unstick every 1t x400` holds it). `skyliners:dark [radius=] [least=]`

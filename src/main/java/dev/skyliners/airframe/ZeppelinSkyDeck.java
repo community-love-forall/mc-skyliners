@@ -10,13 +10,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The Sky Shaft and the Sky Deck: a climbing rope up from the gangway, beside it where a ring stands between two gas
- * cells' rounded ends, inside a cage of girders all the way up past the glowing cells, out through a hatch in the
- * crown onto a railed deck on top of the zeppelin, with a lamp at each corner and a mast whose red beacon blinks over
- * it. Standing on top of a flying airship is the point. The rope hangs from a gantry over the hatch, so it can be
- * climbed until the deck is underfoot, and stepped off fore or aft. A rope can be fallen down safely, as a ladder can:
- * climbing slows the fall, and nothing is hurt landing in it; nothing bumps into it either, so the shaft is wide
- * enough to climb. All of it is this mod's own blocks, joined face to face from the gangway to the deck, so it is
- * assembled with the zeppelin.
+ * cells' rounded ends, inside a cage of girders all the way up past the glowing cells, out through a hatch in the crown
+ * onto a railed deck on top of the zeppelin, standing on a base of her cover carried up to it from the crown, with a
+ * lamp at each corner and a mast whose red beacon blinks over it. Standing on top of a flying airship is the point. The
+ * rope hangs from a gantry over the hatch, so it can be climbed until the deck is underfoot, and stepped off fore or
+ * aft. A rope can be fallen down safely, as a ladder can: climbing slows the fall, and nothing is hurt landing in it;
+ * nothing bumps into it either, so the shaft is wide enough to climb. All of it is this mod's own blocks, joined face
+ * to face from the gangway to the deck, so it is assembled with the zeppelin.
  */
 final class ZeppelinSkyDeck implements ZeppelinPiece {
     /** Which ring the shaft climbs at: the one just aft of the hull's middle, aft of the decks. */
@@ -75,6 +75,7 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         int deck = deckRow(z, walkway);
         ZeppelinRopes.foot(layout, ROPE_OUT, z);
         deckFloor(z, deck, SkylinersRegistry.ZEPPELIN_CATWALK.get().defaultBlockState());
+        base(z, deck);
         for (int y = walkway + 1; y < deck; y++) {
             ZeppelinRopes.cageRow(layout, ROPE_OUT, y, z);
         }
@@ -106,6 +107,18 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
             layout.railAlong(DECK_HALF, deck, z + at, Direction.EAST);
             layout.railAlong(at, deck, z - DECK_HALF, Direction.NORTH);
             layout.railAlong(at, deck, z + DECK_HALF, Direction.SOUTH);
+        }
+    }
+
+    /**
+     * The deck's base: the cover carried up from the crown under every block of the deck but the rope's, which climbs
+     * up through it (see {@link ZeppelinLayout#coverUnder}).
+     */
+    private void base(int z, int deck) {
+        for (BlockPos at : BlockPos.betweenClosed(-DECK_HALF, deck, z - DECK_HALF, DECK_HALF, deck, z + DECK_HALF)) {
+            if (at.getX() != ROPE_OUT || at.getZ() != z) {
+                layout.coverUnder(at.getX(), deck, at.getZ());
+            }
         }
     }
 

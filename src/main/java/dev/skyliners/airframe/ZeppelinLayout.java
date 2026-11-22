@@ -812,6 +812,35 @@ public final class ZeppelinLayout implements Layout {
         set(x, y + 1, z, CabinRailBlock.along(stateAt(x, y + 1, z), edge, stateAt(x, y, z), rail));
     }
 
+    /**
+     * Makes the cover beside something fixed to the outside of the hull, the way given from it, whole on the side it
+     * stands against, so it sits on the cover: cut to the hull's curve, the cover can leave that side all but open, and
+     * a light, a garland or a strut stood against it hung in the air off the slope, daylight between them. The block of
+     * cover stands out of the curve a little as a plinth; anything there but the cover is left as it is.
+     */
+    void fixToCover(int x, int y, int z, Direction toCover) {
+        BlockPos cover = new BlockPos(x, y, z).relative(toCover);
+        BlockState there = stateAt(cover.getX(), cover.getY(), cover.getZ());
+        if (!ShellGeometry.whole(ShellBlock.shape(there), toCover.getOpposite())) {
+            set(cover.getX(), cover.getY(), cover.getZ(), ShellBlock.withShape(there, ShellGeometry.WHOLE));
+        }
+    }
+
+    /**
+     * Carries the cover up from the crown to under a deck laid over it, at a column, the crown made whole where the
+     * cover meets it: a deck laid over the crown's highest block, which is cut to the curve, would hang over the crown
+     * with daylight under it, where the crown falls away under its edges.
+     */
+    void coverUnder(int x, int deck, int z) {
+        BlockState cover = ShellBlock.withShape(SkylinersRegistry.ZEPPELIN_COVER.get().defaultBlockState(), ShellGeometry.WHOLE);
+        int y = deck - 1;
+        while (isOpen(x, y, z) && !inHull(x, y, z)) {
+            set(x, y, z, cover);
+            y--;
+        }
+        fixToCover(x, y + 1, z, Direction.DOWN);
+    }
+
     /** A step, the turned-over step under it, and headroom over it, up to a row at most. */
     private void step(int x, int y, int z, Direction climbs, int highest) {
         BlockState step = SkylinersRegistry.CABIN_STAIRS.get().defaultBlockState().setValue(CabinStairsBlock.FACING, climbs);
@@ -1017,7 +1046,9 @@ public final class ZeppelinLayout implements Layout {
      * An engine car: a streamlined pod out on the flank, a girder strut back to the hull, the propeller's hub at its
      * tail; in its tail a ring of thrusters round the hub pushing it ahead, each with a relay in front of it, and in
      * its nose a pair pushing it astern with their relays behind them. The hub is the engine's relay too, beside the
-     * ring's thrusters, so the propeller spins with its thrust (see {@link PropellerBlock}).
+     * ring's thrusters, so the propeller spins with its thrust (see {@link PropellerBlock}). The thrusters' nozzles
+     * stand clear of their blocks' sides, so the hub and the tip of the nose between the pair stand on the pod's skin
+     * closed behind them, rather than hanging in the air between nozzles.
      */
     private void engineCar(int engine) {
         EngineCar car = EngineCar.of(engine);
@@ -1046,10 +1077,19 @@ public final class ZeppelinLayout implements Layout {
             thruster(pod.x() + at[0], pod.y() + at[1], pod.front(), Direction.SOUTH);
             astern.add(relay(pod.x() + at[0], pod.y() + at[1], pod.front() + 1));
         }
+        closeBehind(pod.x(), pod.y(), pod.back() - 1);
+        closeBehind(pod.x(), pod.y(), pod.front() + 1);
         aheadRelays.put(engine, ahead);
         asternRelays.put(engine, astern);
         engineCars.add(new BlockPos(pod.x(), pod.y(), (pod.front() + pod.back()) / 2));
         strut(pod.x(), pod.y(), station, car.side(), pod.radius());
+    }
+
+    /** The pod's skin at a block inside it, where nothing but the air its inside is laid as stands. */
+    private void closeBehind(int x, int y, int z) {
+        if (stateAt(x, y, z).isAir() && !isOpen(x, y, z)) {
+            set(x, y, z, SkylinersRegistry.ZEPPELIN_FABRIC.get().defaultBlockState());
+        }
     }
 
     /** A propeller's blades cut to its engine car's size. */
@@ -1101,11 +1141,20 @@ public final class ZeppelinLayout implements Layout {
         fittings.put(new BlockPos(x, y, z), Thrusters.thrust(EngineFlames.NONE, options.size().engineCars().thrust()));
     }
 
-    /** The strut from an engine car back in to the hull: girders across, from the car's side to the cover. */
+    /**
+     * The strut from an engine car back in to the hull: girders across, from the car's side to the cover, which is
+     * made whole where the strut meets it, so the car stands out on it from the hull rather than off a slope.
+     */
     private void strut(int x, int y, int z, int side, double podRadius) {
-        for (int at = x - side * (int) Math.ceil(podRadius); at * side > 0 && !inHull(at, y, z); at -= side) {
+        int start = x - side * (int) Math.ceil(podRadius);
+        for (int at = start; at * side > 0 && !inHull(at, y, z); at -= side) {
             strutAt(at, y, z);
         }
+        int end = start;
+        while (stateAt(end - side, y, z).is(SkylinersRegistry.ZEPPELIN_GIRDER.get())) {
+            end -= side;
+        }
+        fixToCover(end, y, z, side > 0 ? Direction.WEST : Direction.EAST);
     }
 
     private void strutAt(int x, int y, int z) {

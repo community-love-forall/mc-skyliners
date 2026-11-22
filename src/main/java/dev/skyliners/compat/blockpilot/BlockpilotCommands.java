@@ -49,6 +49,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -75,7 +76,8 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
  * the nearest autopilot as its settings screen would ({@code skyliners:autopilot}), and laying an airframe down in
  * front of the player and waiting until it stands ({@code skyliners:build}), which of a zeppelin's blocks its
  * assembly would leave behind ({@code skyliners:assembly}), and a fingerprint of an airframe's layout, to show a change
- * to how it is laid out moves no block ({@code skyliners:layout}), repainting the nearest zeppelin
+ * to how it is laid out moves no block ({@code skyliners:layout}), the blocks on an airframe's outside that hang in the
+ * air off it ({@code skyliners:floating}), repainting the nearest zeppelin
  * ({@code skyliners:livery}), and the space weather over the nearest rocket or freighter, or bringing some over her
  * ({@code skyliners:spaceweather}); and, on the client, whether the player sees from a laser cannon's sight
  * ({@code skyliners:gunner}), what it last drew of a laser bolt ({@code skyliners:bolts}) and of a freighter
@@ -89,6 +91,8 @@ public final class BlockpilotCommands {
     private static final double REACH = 600;
     /** How many of the blocks an assembly would leave behind are named, to find them by. */
     private static final int FIRST_LEFT = 5;
+    /** How many of the blocks found hanging on an airframe's outside are named, to find them by. */
+    private static final int FIRST_HANGING = 40;
     /**
      * The sizes a zeppelin can be built at, as the build and layout commands name them, in the order of
      * {@link ZeppelinSize}'s: "full" is a word Blockpilot keeps for itself.
@@ -217,6 +221,17 @@ public final class BlockpilotCommands {
             .field("blocks", "its blocks, the air inside its hull among them")
             .field("fingerprint", "of every block's position and state, and of where its block entities are set up")
             .example("skyliners:layout zeppelin"));
+        BlockpilotApi.register(Skyliners.MOD_ID, CommandSpec.query("floating", (context, args) -> floating(args))
+            .onServer()
+            .group("skyliners")
+            .keyword("what", "airliner", "furnished", "zeppelin", "furnished_zeppelin", "festive_zeppelin", "rocket", "launch_pad", "freighter")
+            .option("size", "how big a zeppelin's hull is, full size if left out", SIZES)
+            .help("lays an airframe out without building it: the blocks on its outside that hang in the air, with a gap between them and what they are fixed to")
+            .field("loose", "outside blocks not held: less than half a side of them, added up over their sides, lies against the blocks beside them")
+            .field("floating", "outside blocks touching nothing joined to the airframe at all")
+            .field("kinds", "what the loose and floating blocks are, and how many of each")
+            .field("first", "where the first few stand in the layout, nose north, the loose then the floating, lowest first, and what they are")
+            .example("skyliners:floating festive_zeppelin"));
         BlockpilotApi.register(Skyliners.MOD_ID, CommandSpec.query("bolts", (context, args) -> bolts())
             .needsWorld()
             .group("skyliners")
@@ -684,6 +699,20 @@ public final class BlockpilotCommands {
         layout.inOrder((pos, state) -> sum[0] += mix(pos.asLong() ^ mix(state.toString().hashCode())));
         layout.fittings().keySet().forEach(pos -> sum[0] += mix(~pos.asLong()));
         return Result.ok(new Fields().tag("blocks", layout.size()).tag("fingerprint", Long.toHexString(sum[0])));
+    }
+
+    /** The blocks on an airframe's outside that hang in the air, found in its layout (see {@link OutsideContact}). */
+    private static Result floating(Args args) throws CommandException {
+        OutsideContact.Findings found = OutsideContact.of(layout(args.word("what"), size(args)));
+        List<OutsideContact.Hanging> hanging = new ArrayList<>(found.loose());
+        hanging.addAll(found.floating());
+        String kinds = hanging.stream()
+            .collect(Collectors.groupingBy(block -> BuiltInRegistries.BLOCK.getKey(block.state().getBlock()).getPath(), TreeMap::new, Collectors.counting()))
+            .entrySet().stream().map(kind -> kind.getKey() + "x" + kind.getValue()).collect(Collectors.joining(","));
+        String first = hanging.stream().limit(FIRST_HANGING)
+            .map(block -> block.at().getX() + "," + block.at().getY() + "," + block.at().getZ() + "=" + block.state())
+            .collect(Collectors.joining(" "));
+        return Result.ok(new Fields().tag("loose", found.loose().size()).tag("floating", found.floating().size()).tag("kinds", kinds).tag("first", first));
     }
 
     /** Scrambles a number's bits (SplitMix64's finaliser), so a sum of scrambled numbers fingerprints a set of them. */

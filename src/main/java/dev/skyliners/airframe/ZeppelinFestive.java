@@ -16,7 +16,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * berries, a red ribbon bow under it; and a gold star in place of the red beacon on the Sky Deck's mast. All of it is
  * Skyliners' own blocks, each on the zeppelin face to face, so its assembly takes it along (outside the hull it takes
  * only Skyliners' blocks and the other mods' it is configured with: a wreath of vanilla leaves stayed in the air and
- * held the nose down), and nothing else stands on it.
+ * held the nose down), the cover behind it made whole where it was cut away, so none of it hangs off the curve (see
+ * {@link ZeppelinLayout#fixToCover}), and nothing else stands on it.
  */
 final class ZeppelinFestive implements ZeppelinPiece {
     /** How far apart the fairy lights round a ring are, in blocks round the hull. */
@@ -87,6 +88,7 @@ final class ZeppelinFestive implements ZeppelinPiece {
         if (light != null && light.getY() >= 0 && layout.isOpen(light.getX(), light.getY(), light.getZ())) {
             layout.set(light.getX(), light.getY(), light.getZ(),
                 SkylinersRegistry.NAV_LIGHT.get().defaultBlockState().setValue(NavLightBlock.FACING, out).setValue(NavLightBlock.KIND, kind));
+            layout.fixToCover(light.getX(), light.getY(), light.getZ(), out.getOpposite());
         }
     }
 
@@ -114,6 +116,7 @@ final class ZeppelinFestive implements ZeppelinPiece {
         int front = front(x, y);
         if (front >= 0 && layout.isOpen(x, y, front - 1)) {
             layout.set(x, y, front - 1, state);
+            layout.fixToCover(x, y, front - 1, Direction.SOUTH);
         }
     }
 

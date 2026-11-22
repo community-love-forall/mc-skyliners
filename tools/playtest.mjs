@@ -988,6 +988,10 @@ const DECK_CORNER_OUT = 4;
 const DECK_EDGE_BACK = 2;
 const DECK_WALK_TICKS = 20;
 const DECK_DROP_SLACK = 0.5;
+// A zeppelin's sizes, as the floating query names them, and how many of the blocks found hanging off her outside are
+// named when some are.
+const ZEPPELIN_SIZES = ["half", "whole"];
+const HANGING_NAMED = 5;
 // How far round the middle of a zeppelin's techno room its dark spots are looked over, in blocks: the whole room; and
 // how far along her, north of where she was laid, it is looked for from, and how far up, in blocks: laid down she
 // stretches away north, and it hangs under her gangway towards her stern, further than a look reaches from her nose.
@@ -6210,6 +6214,22 @@ function checkZeppelinDeckFront() {
     `at y ${round(there[1])}, the deck's floor under y ${floor + 1}`);
 }
 
+// Nothing on a zeppelin's outside hangs in the air off her hull, plain, furnished or festive, at either size: every light,
+// the festive wreath and her engine cars' struts sit on her cover. With the fault the cover behind them was cut back to
+// her curve, and the bulbs along her crown, her navigation lights, the floodlights under her keel, the festive fairy
+// lights and wreath, and her engine cars, whose struts met a slope, stood off it with daylight between them.
+function checkZeppelinOutsideFixed() {
+  for (const what of ["zeppelin", "furnished_zeppelin", "festive_zeppelin"]) {
+    for (const size of ZEPPELIN_SIZES) {
+      const found = must(`skyliners:floating ${what} size=${size}`, BUILD_SECONDS);
+      const first = (found.first || "").split(" ").slice(0, HANGING_NAMED).join(" ");
+      expect(Number(found.loose) === 0 && Number(found.floating) === 0,
+        `${what.replaceAll("_", " ")}, ${size} size: nothing on her outside hangs in the air off her hull`,
+        `${found.loose} loose, ${found.floating} floating: ${found.kinds || "none"} ${first}`);
+    }
+  }
+}
+
 // A furnished zeppelin's secret techno room, kept dark for its lights: nothing spawns in it, so no monster waits there
 // for whoever opens the hatch. Its dance floor and walls let monsters spawn on them, as no other block of hers does.
 function checkZeppelinClubSpawns() {
@@ -8000,6 +8020,7 @@ const CHECKS = {
   "freighter-ramp": { run: checkFreighterRamp, slow: true, about: "a freighter's ramp comes down by itself, is walked up, is called from her leg, and holds her take-off while someone stands on it" },
   "freighter-ramp-lag": { run: checkFreighterRampLag, slow: true, about: "a freighter's ramp is drawn folding and coming down evenly with the server running behind" },
   "freighter-ramp-mobs": { run: checkFreighterRampMobs, slow: true, about: "a hostile mob under a freighter's ramp does not hold it, an animal does" },
+  "zeppelin-outside-fixed": { run: checkZeppelinOutsideFixed, about: "nothing on a zeppelin's outside, festive or not, at either size, hangs in the air off her hull" },
   "zeppelin-deck-front": { run: checkZeppelinDeckFront, slow: true, about: "a furnished zeppelin's upper deck has a rail along its front edge, so nobody walks off its corners into the hull" },
   "zeppelin-club-spawns": { run: checkZeppelinClubSpawns, slow: true, about: "a furnished zeppelin's dark secret techno room lets no monster spawn in it" },
   "mounted-only": { run: checkMountedOnly, about: "fittings that hang from a ceiling or fix to a wall are refused on a bare floor, where they stood in the air, and go up on their mount" },
