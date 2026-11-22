@@ -103,7 +103,8 @@ painted on the fins by `ShipsColours` where `FinArt` says, and `ZeppelinChristen
 `ChristeningBottleItem` broken on her nose engraves through `Christening`, `ChristeningPaint` painting her crest and
 name where `FlankArt` says (each a `PaintOverlay` on `ZeppelinPaint`'s list) and `ShipsPlaqueRenderer` engraving the
 plaque, and `ZeppelinFlankScreen` stands the `PictureBoardBlock` whose `FlankScreenRenderer` draws the screens where
-`FlankScreen` says, its headlines and figures set in a typeface by `ScreenType` and its maps painted by `ScreenMaps`,
+`FlankScreen` says, solid with the invisible `FlankScreenBlock`s laid under them, its headlines and figures set in a
+typeface by `ScreenType` and its maps painted by `ScreenMaps`,
 and `ZeppelinEngineRooms` fits each engine car out with an `EngineRepeaterBlock`, whose `EngineRepeaterBlockEntity`
 holds its engine in `ZeppelinPilot` until its order is answered, and `ZeppelinTrimCar` hangs the rail whose
 `TrimWinchBlock` hauls the trim car as its trim wheel or the autopilot says, its `BubbleLevelBlock` drawn by

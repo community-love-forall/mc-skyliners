@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -62,6 +63,25 @@ public final class Loaded<T extends BlockEntity> {
                 && at.getY() >= low.getY() - reach && at.getY() <= high.getY() + reach
                 && at.getZ() >= low.getZ() - reach && at.getZ() <= high.getZ() + reach;
             if (near) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether one loaded in a level passes a test, without gathering them into a list first: for a test run too often
+     * for that, as a ship's collisions ask whether a picture board's screens are near (see
+     * {@code SubLevelEntityCollisionMixin}).
+     */
+    public boolean any(Level level, Predicate<T> test) {
+        Set<BlockPos> loaded = positions.get(level);
+        if (loaded == null) {
+            return false;
+        }
+        for (BlockPos pos : loaded) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (type.isInstance(blockEntity) && !blockEntity.isRemoved() && test.test(type.cast(blockEntity))) {
                 return true;
             }
         }

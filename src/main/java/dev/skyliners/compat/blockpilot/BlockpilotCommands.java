@@ -51,6 +51,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -77,7 +78,8 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
  * front of the player and waiting until it stands ({@code skyliners:build}), which of a zeppelin's blocks its
  * assembly would leave behind ({@code skyliners:assembly}), and a fingerprint of an airframe's layout, to show a change
  * to how it is laid out moves no block ({@code skyliners:layout}), the blocks on an airframe's outside that hang in the
- * air off it ({@code skyliners:floating}), repainting the nearest zeppelin
+ * air off it ({@code skyliners:floating}), what stands through a zeppelin's flank screens and where they are not solid
+ * ({@code skyliners:flankscreens}), repainting the nearest zeppelin
  * ({@code skyliners:livery}), and the space weather over the nearest rocket or freighter, or bringing some over her
  * ({@code skyliners:spaceweather}); and, on the client, whether the player sees from a laser cannon's sight
  * ({@code skyliners:gunner}), what it last drew of a laser bolt ({@code skyliners:bolts}) and of a freighter
@@ -232,6 +234,17 @@ public final class BlockpilotCommands {
             .field("kinds", "what the loose and floating blocks are, and how many of each")
             .field("first", "where the first few stand in the layout, nose north, the loose then the floating, lowest first, and what they are")
             .example("skyliners:floating festive_zeppelin"));
+        BlockpilotApi.register(Skyliners.MOD_ID, CommandSpec.query("flankscreens", (context, args) -> flankScreens(args))
+            .onServer()
+            .group("skyliners")
+            .keyword("what", "zeppelin", "furnished_zeppelin", "festive_zeppelin")
+            .option("size", "how big a zeppelin's hull is, full size if left out", SIZES)
+            .help("lays a zeppelin out without building it: what of her stands out through her flank screens, and where they are not solid just behind their pictures")
+            .field("through", "blocks whose outlines reach out through a screen where it is drawn")
+            .field("open", "places a fifth of a block behind a screen's picture that nothing is solid at")
+            .field("tried", "how many places behind the screens were looked at")
+            .field("first", "where the first few stand in the layout, nose north: those through, and what they are, then the open")
+            .example("skyliners:flankscreens festive_zeppelin size=half"));
         BlockpilotApi.register(Skyliners.MOD_ID, CommandSpec.query("bolts", (context, args) -> bolts())
             .needsWorld()
             .group("skyliners")
@@ -713,6 +726,17 @@ public final class BlockpilotCommands {
             .map(block -> block.at().getX() + "," + block.at().getY() + "," + block.at().getZ() + "=" + block.state())
             .collect(Collectors.joining(" "));
         return Result.ok(new Fields().tag("loose", found.loose().size()).tag("floating", found.floating().size()).tag("kinds", kinds).tag("first", first));
+    }
+
+    /** What stands through a zeppelin's flank screens and where they are open, found in her layout (see {@link ScreenContact}). */
+    private static Result flankScreens(Args args) throws CommandException {
+        ZeppelinSize size = size(args);
+        ScreenContact.Findings found = ScreenContact.of(layout(args.word("what"), size), size);
+        String first = Stream.concat(
+                found.through().stream().map(block -> block.at().getX() + "," + block.at().getY() + "," + block.at().getZ() + "=" + block.state()),
+                found.open().stream().map(at -> at.getX() + "," + at.getY() + "," + at.getZ()))
+            .limit(FIRST_HANGING).collect(Collectors.joining(" "));
+        return Result.ok(new Fields().tag("through", found.through().size()).tag("open", found.open().size()).tag("tried", found.tried()).tag("first", first));
     }
 
     /** Scrambles a number's bits (SplitMix64's finaliser), so a sum of scrambled numbers fingerprints a set of them. */

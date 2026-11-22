@@ -6230,6 +6230,23 @@ function checkZeppelinOutsideFixed() {
   }
 }
 
+// A zeppelin's flank screens are solid where their pictures are drawn and nothing of her stands out through them, plain,
+// furnished or festive, at either size. With the fault the screens were only drawn, a little off her cover, so a player
+// flew straight into the picture, and the festive fairy lights on the rings the screens cross stood out through them,
+// flickering half in front of the picture and half behind it.
+function checkZeppelinFlankScreens() {
+  for (const what of ["zeppelin", "furnished_zeppelin", "festive_zeppelin"]) {
+    for (const size of ZEPPELIN_SIZES) {
+      const found = must(`skyliners:flankscreens ${what} size=${size}`, BUILD_SECONDS);
+      const first = (found.first || "").split(" ").slice(0, HANGING_NAMED).join(" ");
+      const named = `${what.replaceAll("_", " ")}, ${size} size`;
+      expect(Number(found.through) === 0, `${named}: nothing of her stands out through her flank screens`, `${found.through} through: ${first}`);
+      expect(Number(found.open) === 0, `${named}: her flank screens are solid where their pictures are drawn`,
+        `${found.open} of ${found.tried} places just behind them open: ${first}`);
+    }
+  }
+}
+
 // A furnished zeppelin's secret techno room, kept dark for its lights: nothing spawns in it, so no monster waits there
 // for whoever opens the hatch. Its dance floor and walls let monsters spawn on them, as no other block of hers does.
 function checkZeppelinClubSpawns() {
@@ -8021,6 +8038,7 @@ const CHECKS = {
   "freighter-ramp-lag": { run: checkFreighterRampLag, slow: true, about: "a freighter's ramp is drawn folding and coming down evenly with the server running behind" },
   "freighter-ramp-mobs": { run: checkFreighterRampMobs, slow: true, about: "a hostile mob under a freighter's ramp does not hold it, an animal does" },
   "zeppelin-outside-fixed": { run: checkZeppelinOutsideFixed, about: "nothing on a zeppelin's outside, festive or not, at either size, hangs in the air off her hull" },
+  "zeppelin-flank-screens": { run: checkZeppelinFlankScreens, about: "a zeppelin's flank screens are solid where drawn, and nothing of her, festive or not, stands out through them" },
   "zeppelin-deck-front": { run: checkZeppelinDeckFront, slow: true, about: "a furnished zeppelin's upper deck has a rail along its front edge, so nobody walks off its corners into the hull" },
   "zeppelin-club-spawns": { run: checkZeppelinClubSpawns, slow: true, about: "a furnished zeppelin's dark secret techno room lets no monster spawn in it" },
   "mounted-only": { run: checkMountedOnly, about: "fittings that hang from a ceiling or fix to a wall are refused on a bare floor, where they stood in the air, and go up on their mount" },

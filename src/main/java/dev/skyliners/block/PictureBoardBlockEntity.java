@@ -18,11 +18,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.AABB;
 
 /**
  * A picture board's block entity: what its zeppelin's flank screens show (see {@link PictureBoardBlock}), which of
@@ -33,6 +35,13 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 public class PictureBoardBlockEntity extends BlockEntity {
     /** How often the map it holds is sent to the players in its level, in ticks, as a map in a frame is. */
     private static final int MAP_EVERY = 40;
+    /**
+     * How far past their own blocks the blocks the screens are solid with reach, in blocks, and so how much further
+     * round a player a ship's collisions look near the screens (see {@link FlankScreenBlock} and {@link #screensNear}).
+     */
+    public static final int SCREENS_REACH = 1;
+    /** Every board loaded, on the server and on clients, for a ship's collisions to find the screens by. */
+    private static final Loaded<PictureBoardBlockEntity> LOADED = new Loaded<>(PictureBoardBlockEntity.class, true);
 
     /** What the screens show. */
     public enum Picture {
@@ -67,6 +76,9 @@ public class PictureBoardBlockEntity extends BlockEntity {
     private Direction aft = Direction.SOUTH;
     /** How big its zeppelin's hull is; full size for one saved before sizes were. */
     private ZeppelinSize size = ZeppelinSize.FULL;
+    /** Round both its screens, in its level's blocks, kept as they are placed; null if not built with them. */
+    @Nullable
+    private AABB aroundScreens;
 
     public PictureBoardBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.PICTURE_BOARD_ENTITY.get(), pos, state);
@@ -103,6 +115,44 @@ public class PictureBoardBlockEntity extends BlockEntity {
         return aft;
     }
 
+    /** Round both its screens, in its level's blocks; null if it was not built with them. */
+    @Nullable
+    public AABB aroundScreens() {
+        return aroundScreens;
+    }
+
+    /**
+     * Whether any loaded board's screens are near a box of blocks, its lowest and highest corners given, without making
+     * anything: a ship's collisions ask it for every entity near her.
+     */
+    public static boolean screensNear(Level level, BlockPos low, BlockPos high) {
+        return LOADED.any(level, board -> board.aroundScreens != null && board.aroundScreens.intersects(
+            low.getX(), low.getY(), low.getZ(), high.getX() + 1, high.getY() + 1, high.getZ() + 1));
+    }
+
+    /** Where its screens are in its level, worked out again once they are placed or read back. */
+    private void placedScreens() {
+        aroundScreens = screens == null ? null : FlankScreen.of(size).around(worldPosition.offset(screens), aft);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        LOADED.add(this);
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        LOADED.remove(this);
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        LOADED.remove(this);
+    }
+
     /** How big its zeppelin's hull is, which says where on it the screens are (see {@link FlankScreen}). */
     public ZeppelinSize size() {
         return size;
@@ -116,6 +166,7 @@ public class PictureBoardBlockEntity extends BlockEntity {
         screens = axis;
         this.aft = aft;
         this.size = size;
+        placedScreens();
         setChanged();
     }
 
@@ -203,6 +254,7 @@ public class PictureBoardBlockEntity extends BlockEntity {
         size = ZeppelinSize.named(tag.getString("Size"));
         Direction read = Direction.byName(tag.getString("Aft"));
         aft = read != null && read.getAxis().isHorizontal() ? read : Direction.SOUTH;
+        placedScreens();
     }
 
     @Override

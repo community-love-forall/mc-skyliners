@@ -1404,6 +1404,13 @@ cubes.surface_panel = null;
 function surfacePanelFittings() {
   return ["surface_panel"];
 }
+// What a zeppelin's flank screens are solid with, between her cover and the screens: the screens are drawn by her
+// picture board's renderer (see FlankScreenRenderer), so these are invisible, and their model only gives the particles
+// feet kick up, dark as the screens' bezel. Laid only with her, so no item and no loot; light like the rest of her, but
+// no part of her frame.
+write(`assets/${ID}/blockstates/flank_screen.json`, { variants: { "": { model: `${ID}:block/flank_screen` } } });
+write(`assets/${ID}/models/block/flank_screen.json`, { textures: { particle: `${ID}:block/picture_board_side` } });
+cubes.flank_screen = null;
 function surfacePanelLang() {
   return {
     "block.skyliners.surface_panel": "Control Surface Panel",
@@ -2212,6 +2219,7 @@ cubes.propeller = null;
 }
 function flankScreenLang() {
   return {
+    "block.skyliners.flank_screen": "Flank Screen",
     "block.skyliners.picture_board": "Picture Board",
     "message.skyliners.picture_board.no_map": "Hand the board a filled map to show it on the screens",
     "message.skyliners.picture_board.no_colours": "Hoist a banner at the flagstaff to show her colours",
@@ -11929,6 +11937,8 @@ FITTINGS.push("crew_ladder");
 // The freighter's outside fittings, fitted onto her hull.
 FITTINGS.push(...hullFittingNames());
 FITTINGS.push(...surfacePanelFittings());
+// What a zeppelin's flank screens are solid with is laid under them, outside her frame.
+FITTINGS.push("flank_screen");
 FITTINGS.push(...slideFittings());
 FITTINGS.push(...rubberDuckFittings());
 FITTINGS.push(...coffeeMachineFittings());

@@ -1311,6 +1311,7 @@
   "message.skyliners.christening.named": "I name this ship %s. God bless her, and all who sail in her!",
   "message.skyliners.christening.unnamed": "God bless her, and all who sail in her! Name the bottle at an anvil to give her a name",
   "message.skyliners.christening.nose": "Swing the bottle at her nose",
+  "block.skyliners.flank_screen": "Flank Screen",
   "block.skyliners.picture_board": "Picture Board",
   "message.skyliners.picture_board.no_map": "Hand the board a filled map to show it on the screens",
   "message.skyliners.picture_board.no_colours": "Hoist a banner at the flagstaff to show her colours",

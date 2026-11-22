@@ -170,11 +170,20 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         return BUTTON_TILES.at(TouchPanel.touched(state.getValue(FACING), pos, hit));
     }
 
-    /** Broken, it drops the map it held. */
+    /**
+     * Gone, however it goes, it drops the map it held and takes away the blocks its screens were solid with (see
+     * {@link FlankScreenBlock}), so none stays as an invisible wall. A ship assembled or put back down moves it, and
+     * what it takes away then stood where the ship is leaving.
+     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PictureBoardBlockEntity board && !board.map().isEmpty()) {
-            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, board.unhang());
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PictureBoardBlockEntity board) {
+            if (!board.map().isEmpty()) {
+                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, board.unhang());
+            }
+            if (!level.isClientSide && board.aroundScreens() != null) {
+                FlankScreenBlock.clear(level, board.aroundScreens());
+            }
         }
         super.onRemove(state, level, pos, newState, isMoving);
     }

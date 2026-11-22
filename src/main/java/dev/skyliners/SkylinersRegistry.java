@@ -101,6 +101,7 @@ import dev.skyliners.block.FairingBlock;
 import dev.skyliners.block.FlagHalyardBlock;
 import dev.skyliners.block.FlagHalyardBlockEntity;
 import dev.skyliners.block.FlagstaffBlock;
+import dev.skyliners.block.FlankScreenBlock;
 import dev.skyliners.block.FlatOvalWindowBlock;
 import dev.skyliners.block.FlatSmallOvalWindowBlock;
 import dev.skyliners.block.FlatPortholeBlock;
@@ -1292,6 +1293,16 @@ public final class SkylinersRegistry {
         "surface_panel", SurfacePanelBlock::new,
         BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(ONLY_EVER_PLACED, 3600000.0F).noLootTable().noOcclusion()
             .sound(SoundType.METAL).isValidSpawn(SkylinersRegistry::never).isSuffocating((state, level, pos) -> false)
+            .isViewBlocking((state, level, pos) -> false).pushReaction(PushReaction.BLOCK)
+    );
+    /**
+     * What a zeppelin's flank screens, drawn by her picture board, are solid with: invisible blocks laid with her
+     * between her cover and the screens, so they cannot be mined, blown up or pushed, and drop nothing.
+     */
+    public static final DeferredBlock<FlankScreenBlock> FLANK_SCREEN = BLOCKS.registerBlock(
+        "flank_screen", FlankScreenBlock::new,
+        BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(ONLY_EVER_PLACED, 3600000.0F).noLootTable().noOcclusion()
+            .dynamicShape().sound(SoundType.METAL).isValidSpawn(SkylinersRegistry::never).isSuffocating((state, level, pos) -> false)
             .isViewBlocking((state, level, pos) -> false).pushReaction(PushReaction.BLOCK)
     );
     /** The pilots' seats: two blocks tall, sat in like Create's seats. */

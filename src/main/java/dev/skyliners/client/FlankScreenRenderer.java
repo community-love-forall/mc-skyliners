@@ -31,7 +31,6 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
@@ -491,14 +490,7 @@ public class FlankScreenRenderer implements BlockEntityRenderer<PictureBoardBloc
     @Override
     public AABB getRenderBoundingBox(PictureBoardBlockEntity board) {
         AABB around = new AABB(board.getBlockPos());
-        BlockPos screens = board.screens();
-        if (screens == null) {
-            return around;
-        }
-        FlankScreen place = FlankScreen.of(board.size());
-        Vec3 axis = Vec3.atLowerCornerOf(board.getBlockPos().offset(screens));
-        Vec3 aft = Vec3.atLowerCornerOf(board.aft().getNormal()).scale(place.length());
-        double reach = place.radius() + 1;
-        return around.minmax(new AABB(axis, axis.add(aft)).inflate(reach, place.bottom() + 1, reach));
+        AABB screens = board.aroundScreens();
+        return screens == null ? around : around.minmax(screens);
     }
 }
