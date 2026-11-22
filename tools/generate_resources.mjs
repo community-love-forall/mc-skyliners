@@ -1902,24 +1902,46 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/flag_halyard.json`, { parent: `${ID}:block/flag_halyard` });
   dropsItself("flag_halyard");
   cubes.flag_halyard = null;
-  // The Lookout's Glass in the control car's lounge (see LookoutGlassBlock): a teak post on a foot, a brass yoke on its
-  // top and in it a long brass glass, its sunshade forward and its eyepiece aft, tilted up a step toward the horizon
-  // ahead. It stands above its block, at a lookout's chest, so that it points out of the car's windows over their sill
-  // rather than into the wall under them; its renderer leaves it out for whoever looks through it.
+  // The Lookout's Glass in the control car's lounge (see LookoutGlassBlock): a ship's telescope on a teak post on a
+  // foot, a brass collar and yoke on its top and the glass swung between the yoke's arms on brass pins, tilted up a
+  // step toward the horizon ahead. Forward, a hollow sunshade with the blue objective lens set back in it; then a
+  // knurled ring, the main tube wrapped in leather, another ring, a brass draw tube, a third ring, a narrower draw
+  // tube, and aft the black eyecup round the eyepiece. It stands above its block, at a lookout's chest, so that it
+  // points out of the car's windows over their sill rather than into the wall under them; its renderer leaves it out
+  // for whoever looks through it. LookoutGlassBlock's shape follows the tilted glass in four steps.
   const wood = `${ID}:block/zeppelin_wood`;
   const tilt = { origin: [8, 20, 8], axis: "x", angle: 22.5 };
+  // A part with one face showing the whole of a texture of its own, as a lens looks out of the end of a tube.
+  const lensOn = (element, face, texture) => ({ ...element, faces: { ...element.faces, [face]: { texture, uv: [0, 0, 16, 16] } } });
   write(`assets/${ID}/models/block/lookout_glass.json`, {
     parent: "minecraft:block/block",
-    textures: { wood, brass, eyepiece: "minecraft:block/black_concrete", particle: brass },
+    ambientocclusion: false,
+    textures: {
+      wood, brass, band: `${ID}:block/lookout_glass_band`, leather: `${ID}:block/lookout_glass_leather`,
+      lens: `${ID}:block/lookout_glass_lens`, eyepiece: `${ID}:block/lookout_glass_eyepiece`,
+      eyecup: "minecraft:block/black_concrete", particle: brass,
+    },
     elements: [
       patched([4, 0, 4], [12, 1, 12], "#wood"),
-      patched([7, 1, 7], [9, 18, 9], "#wood"),
-      patched([5.5, 18, 7], [10.5, 19, 9], "#brass"),
-      patched([5.5, 19, 7], [6.5, 21, 9], "#brass"),
-      patched([9.5, 19, 7], [10.5, 21, 9], "#brass"),
-      patched([6.5, 18.5, 2], [9.5, 21.5, 15], "#brass", tilt),
-      patched([6, 18, -1], [10, 22, 2], "#brass", tilt),
-      patched([7, 19, 15], [9, 21, 17.5], "#eyepiece", tilt),
+      patched([7, 1, 7], [9, 14, 9], "#wood"),
+      patched([6.5, 14, 6.5], [9.5, 15, 9.5], "#brass"),
+      patched([3.5, 15, 7], [12.5, 16, 9], "#brass"),
+      patched([3.5, 16, 7], [4.5, 21, 9], "#brass"),
+      patched([11.5, 16, 7], [12.5, 21, 9], "#brass"),
+      patched([4.5, 19.5, 7.5], [5.5, 20.5, 8.5], "#brass"),
+      patched([10.5, 19.5, 7.5], [11.5, 20.5, 8.5], "#brass"),
+      patched([5, 22, -2], [11, 23, 1.5], "#brass", tilt),
+      patched([5, 17, -2], [11, 18, 1.5], "#brass", tilt),
+      patched([5, 18, -2], [6, 22, 1.5], "#brass", tilt),
+      patched([10, 18, -2], [11, 22, 1.5], "#brass", tilt),
+      lensOn(patched([6, 18, 0.5], [10, 22, 1.5], "#brass", tilt), "north", "#lens"),
+      patched([4.5, 16.5, 1.5], [11.5, 23.5, 2.5], "#band", tilt),
+      patched([5.5, 17.5, 2.5], [10.5, 22.5, 9], "#leather", tilt),
+      patched([5, 17, 9], [11, 23, 10], "#band", tilt),
+      patched([6, 18, 10], [10, 22, 13], "#brass", tilt),
+      patched([5.5, 17.5, 13], [10.5, 22.5, 13.5], "#band", tilt),
+      patched([6.5, 18.5, 13.5], [9.5, 21.5, 15.5], "#brass", tilt),
+      lensOn(patched([6, 18, 15.5], [10, 22, 17.5], "#eyecup", tilt), "south", "#eyepiece"),
     ],
   });
   write(`assets/${ID}/blockstates/lookout_glass.json`, {

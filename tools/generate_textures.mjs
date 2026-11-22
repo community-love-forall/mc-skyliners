@@ -4599,6 +4599,36 @@ blueprint("runway_blueprint", false, runwayFromAbove);
     const spoke = Math.abs(Math.sin(a * 4)) < 0.35 && r < 7.4;
     return spoke ? (r > 6 ? WOOD_GRAIN : WOOD) : CLEAR;
   }, 2);
+  // The Lookout's Glass (see LookoutGlassBlock): its objective lens, seen down the sunshade, round blue glass deepening
+  // to its edge in a black cell and a dark brass ring, with a glint high on one side and a fainter one low on the
+  // other; its eyepiece, a little dark lens in its black eyecup; the knurled dark brass rings at its joints; and the
+  // brown leather its main tube is wrapped in, grained, a row of stitches along it.
+  const GLASS_EDGE = [0x16, 0x2c, 0x4a];
+  const GLASS_MIDDLE = [0x4a, 0x8c, 0xbc];
+  const GLINT = [0xe8, 0xf4, 0xff];
+  const mix = (from, to, t) => from.map((c, i) => Math.round(c + (to[i] - c) * t));
+  texture(blockOutput, "lookout_glass_lens", (x, y) => {
+    const r = Math.hypot(x + 0.5 - 8, y + 0.5 - 8);
+    if (r > 7) return RIM;
+    if (r > 6) return [0x10, 0x10, 0x12];
+    if (Math.hypot(x + 0.5 - 5.5, y + 0.5 - 5.5) < 1.6 || (x === 7 && y === 4)) return GLINT;
+    if (Math.hypot(x + 0.5 - 10.5, y + 0.5 - 10.5) < 0.8) return mix(GLASS_MIDDLE, GLINT, 0.5);
+    return mix(GLASS_MIDDLE, GLASS_EDGE, r / 6);
+  }, 1);
+  texture(blockOutput, "lookout_glass_eyepiece", (x, y) => {
+    const r = Math.hypot(x + 0.5 - 8, y + 0.5 - 8);
+    if (r > 6) return [0x12, 0x12, 0x14];
+    if (r > 3.5) return [0x26, 0x26, 0x2a];
+    return x === 6 && y === 6 ? GLINT : mix(GLASS_MIDDLE, GLASS_EDGE, 0.75);
+  }, 1);
+  texture(blockOutput, "lookout_glass_band", (x, y) => (x + y) % 2 === 0 ? BRASS_DARK : RIM, 2);
+  const LEATHER = [0x5c, 0x36, 0x1e];
+  const LEATHER_DARK = [0x46, 0x28, 0x16];
+  const STITCH = [0xc8, 0xa8, 0x70];
+  texture(blockOutput, "lookout_glass_leather", (x, y) => {
+    if (y % 8 === 2 && x % 3 !== 2) return STITCH;
+    return (x * 7 + y * 3) % 11 === 0 ? LEATHER_DARK : LEATHER;
+  }, 5);
 }
 
 // The picture board on a zeppelin's upper deck: a dark frame, the little screen along its top (its picture drawn by
