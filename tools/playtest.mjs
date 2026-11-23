@@ -5305,6 +5305,45 @@ function checkConsoleMounts() {
   }
 }
 
+// Cabin stairs set down by hand on a pool's floor fill with its water, as vanilla stairs do, instead of pushing it out
+// of the open half of their block and leaving a dry hole in the pool round their steps.
+function checkCabinStairsInWater() {
+  creative();
+  emptyHands();
+  const x = nextSite++ * SITE_APART;
+  const z = 0;
+  must(`server tp @p ${x + 0.5} ${ground} ${z + 2.5} 180 50; wait ${CHUNKS_TICKS}t; server fill ${x - 2} ${ground - 2} ${z - 2} ${x + 2} ${ground - 1} ${z + 1} water`);
+  must("server give @p skyliners:cabin_stairs 1; wait 5t; select 0");
+  must(`place skyliners:cabin_stairs ${x},${ground - 2},${z}; wait 10t`);
+  const stair = must(`block ${x},${ground - 2},${z} side=server`);
+  expect(stair.id?.endsWith("cabin_stairs") && stair.props?.waterlogged === "true", "cabin stairs: set down on a pool's floor, they fill with its water",
+    `${stair.id} waterlogged=${stair.props?.waterlogged}`);
+}
+
+// Cabin stairs set down by hand in two rows meeting at a corner turn it as vanilla stairs do: an inner corner where a
+// row climbing north meets one climbing west inside an L, its steps rising on both sides, and an outer corner round an
+// L's outside, a single step up where the rows' upper steps meet; never two straight stairs butted together.
+function checkCabinStairsCorners() {
+  creative();
+  emptyHands();
+  const x = nextSite++ * SITE_APART;
+  const z = 0;
+  must(`server tp @p ${x + 0.5} ${ground} ${z + 4.5}; wait ${CHUNKS_TICKS}t; server give @p skyliners:cabin_stairs 16; wait 5t; select 0`);
+  const climbingNorth = (sx, sz) => must(`server tp @p ${sx + 0.5} ${ground} ${sz + 2.5} 180 40; wait 5t; place skyliners:cabin_stairs ${sx},${ground},${sz}`);
+  const climbingWest = (sx, sz) => must(`server tp @p ${sx + 2.5} ${ground} ${sz + 0.5} 90 40; wait 5t; place skyliners:cabin_stairs ${sx},${ground},${sz}`);
+  // Inside an L: a row climbing north from the corner eastward, a row climbing west from it southward.
+  [0, 1, 2].forEach((dx) => climbingNorth(x + dx, z));
+  [1, 2].forEach((dz) => climbingWest(x, z + dz));
+  const inner = must(`block ${x},${ground},${z} side=server`).props?.shape;
+  expect(inner?.startsWith("inner"), "cabin stairs: two rows meeting inside an L turn the corner, its steps rising on both sides", `shape=${inner}`);
+  // Round an L's outside: a row climbing north up to the corner from the west, a row climbing west from it northward.
+  const ox = x + 6;
+  [0, 1, 2].forEach((dx) => climbingNorth(ox + dx, z));
+  [1, 2].forEach((dz) => climbingWest(ox + 2, z - dz));
+  const outer = must(`block ${ox + 2},${ground},${z} side=server`).props?.shape;
+  expect(outer?.startsWith("outer"), "cabin stairs: two rows meeting round an L's outside turn the corner, its one step up where theirs meet", `shape=${outer}`);
+}
+
 // A transponder's panel: every picture's button is on the screen, the panel not running off it, and each picks a
 // picture of its own, which the transponder keeps, the pictures for space among them.
 function checkTransponderPictures() {
@@ -8098,6 +8137,8 @@ const CHECKS = {
   "fairing-corners": { run: checkFairingCorners, about: "airframe fairings put down by hand round a corner, resting or hung, turn it as stairs do; lone ones and straight runs stay straight" },
   "transponder-pictures": { run: checkTransponderPictures, about: "a transponder's panel shows every picture on the screen, the space ones among them, and each picks and keeps its own" },
   "console-mounts": { run: checkConsoleMounts, about: "each console module set up by hand stands on a floor, a wall or a ceiling, facing whoever put it up" },
+  "cabin-stairs-water": { run: checkCabinStairsInWater, about: "cabin stairs set down in a pool fill with its water, leaving no dry hole round their steps" },
+  "cabin-stairs-corners": { run: checkCabinStairsCorners, about: "cabin stairs set in two rows meeting at a corner turn it, inside an L and round its outside, as vanilla stairs do" },
   "freighter-canopy": { run: checkFreighterCanopy, about: "a freighter's canopy is one smooth dome its lining draws inside and out, and dims, seen from her seat and from outside" },
   "freighter-rain": { run: checkFreighterRain, about: "rain over a freighter neither falls in her cockpit nor splashes inside her canopy, seen from her seat" },
   "freighter-jump-seen": { run: checkFreighterJumpSeen, slow: true, about: "a freighter's hyperspace jump is seen and heard from the ground at both ends, her stretching into it and out of it" },

@@ -1,23 +1,10 @@
 package dev.skyliners.block;
 
 import com.mojang.serialization.MapCodec;
-import java.util.EnumMap;
-import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A carpeted stair, as an airliner's staircase between its decks has: two half-height steps to a block, as vanilla
@@ -25,55 +12,36 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * the cabin's blue between white stringers, with a slim brushed-steel nosing along its front edge; the risers and
  * the sides are white. FACING is the way it climbs, its upper step on that side.
  *
- * <p>Turned over (HALF top) it is the underside of the step above it, all white, so a flight's soffit slopes down with
- * it; put down, it turns over the way vanilla stairs do. It outlines and bumps into exactly its steps.
+ * <p>It is a vanilla stair in all but its look, so it behaves as one: set down in water it fills with it, and set
+ * against another stair round a corner, this kind or vanilla's, it turns the corner, an inner one inside an L and an
+ * outer one round its outside (SHAPE). Turned over (HALF top) it is the underside of the step above it, all white, so
+ * a flight's soffit slopes down with it; put down, it turns over the way vanilla stairs do. It outlines and bumps into
+ * exactly its steps.
  */
-public class CabinStairsBlock extends HorizontalDirectionalBlock {
+public class CabinStairsBlock extends StairBlock {
     private static final MapCodec<CabinStairsBlock> CODEC = simpleCodec(CabinStairsBlock::new);
-    public static final EnumProperty<Half> HALF = BlockStateProperties.HALF;
-    /** The steps facing north: the lower one across the whole block, the upper one over its north half. */
-    private static final Map<Direction, VoxelShape> STEPS = TurnedShapes.of(Shapes.or(Block.box(0, 0, 0, 16, 8, 16), Block.box(0, 8, 0, 16, 16, 8)));
-    /** Turned over, facing north: the top half across the whole block, the north half under it. */
-    private static final Map<Direction, VoxelShape> SOFFIT = TurnedShapes.of(Shapes.or(Block.box(0, 8, 0, 16, 16, 16), Block.box(0, 0, 0, 16, 8, 8)));
-    private static final Map<Half, Map<Direction, VoxelShape>> SHAPES = new EnumMap<>(Map.of(Half.BOTTOM, STEPS, Half.TOP, SOFFIT));
 
+    /**
+     * White concrete stands in as the block a vanilla stair is made of, which vanilla's stair asks only for its
+     * explosion resistance, and that is put back to this stair's own below.
+     */
     public CabinStairsBlock(Properties properties) {
-        super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HALF, Half.BOTTOM));
+        super(Blocks.WHITE_CONCRETE.defaultBlockState(), properties);
     }
 
     @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
+    public MapCodec<? extends StairBlock> codec() {
         return CODEC;
     }
 
+    /** Its own, from its properties, where a vanilla stair takes the resistance of the block it is made of. */
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, HALF);
+    public float getExplosionResistance() {
+        return explosionResistance;
     }
 
-    /** Climbing away from whoever puts it down; turned over against the underside of a block or high on a side. */
-    @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction face = context.getClickedFace();
-        boolean over = face == Direction.DOWN || face != Direction.UP && context.getClickLocation().y - context.getClickedPos().getY() > 0.5;
-        return defaultBlockState().setValue(FACING, context.getHorizontalDirection()).setValue(HALF, over ? Half.TOP : Half.BOTTOM);
-    }
-
-    @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(HALF)).get(state.getValue(FACING));
-    }
-
-    /** Light passes the open half of the block, as it does a vanilla stair's. */
-    @Override
-    protected boolean useShapeForLightOcclusion(BlockState state) {
-        return true;
-    }
-
-    /** Whether a block is a stair right way up whose steps a rail over it follows: these, or vanilla's. */
+    /** Whether a block is a stair right way up whose steps a rail over it follows: these, the pool's or vanilla's. */
     public static boolean isStep(BlockState state) {
-        return (state.getBlock() instanceof CabinStairsBlock || state.getBlock() instanceof StairBlock)
-            && state.getValue(BlockStateProperties.HALF) == Half.BOTTOM;
+        return state.getBlock() instanceof StairBlock && state.getValue(HALF) == Half.BOTTOM;
     }
 }

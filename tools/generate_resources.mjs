@@ -9772,19 +9772,92 @@ function wcSignLang() {
       nosing(16, 8),
     ],
   });
-  // White all over: the faces on the block's sides culled against whatever covers them, those inside it left out.
-  const white = (cull, inside) => Object.fromEntries(["north", "south", "east", "west", "up", "down"].filter((side) => side !== inside)
-    .map((side) => [side, face("#panel", cull.includes(side) && side)]));
-  write(`assets/${ID}/models/block/cabin_stairs_soffit.json`, {
-    parent: "minecraft:block/block", textures: { panel: block("cabin_stairs_panel"), particle: block("cabin_stairs_panel") },
+  // A nosing along a tread's front edge facing east, this high, at this x, from one z to another: the one above turned
+  // a quarter, its brushed grain along it.
+  const nosingEast = (top, front, from, to) => ({
+    from: [front - 1.75, top - 1, from], to: [front + 0.25, top + 0.25, to],
+    faces: {
+      up: { ...face("#nosing", null, [1, 0, 15, 2]), rotation: 90 }, down: { ...face("#nosing", null, [1, 0, 15, 2]), rotation: 90 },
+      east: face("#nosing", null, [1, 0, 15, 1.25]), west: face("#nosing", null, [1, 0, 15, 1.25]),
+      north: face("#nosing", null, [0, 0, 2, 1.25]), south: face("#nosing", null, [0, 0, 2, 1.25]),
+    },
+  });
+  // A nosing along a south-facing front edge, as nosing() above is, but from one x to another.
+  const nosingSouth = (top, front, from, to) => {
+    const whole = nosing(top, front);
+    return { ...whole, from: [from, whole.from[1], whole.from[2]], to: [to, whole.to[1], whole.to[2]] };
+  };
+  // A box of the stair with a face on each side named: a riser, a side panel or a carpeted tread, culled where the side
+  // lies on the block's own side.
+  const onBlockSide = (side, from, to) =>
+    ({ west: from[0] === 0, east: to[0] === 16, down: from[1] === 0, up: to[1] === 16, north: from[2] === 0, south: to[2] === 16 })[side];
+  const part = (from, to, faces) => ({
+    from, to,
+    faces: Object.fromEntries(Object.entries(faces).map(([side, texture]) => [side, face(texture, onBlockSide(side, from, to) && side)])),
+  });
+  // Turning a corner, drawn as SHAPE inner_left and outer_left are facing north: the stair whose steps rise on its
+  // north and west sides round a pit to its south-east, where two rows meet inside an L, and the one with a single
+  // upper step in its north-west quarter, where they meet round the L's outside. Each other way of turning is one of
+  // these two turned a quarter on, as vanilla's stairs are. The fronts the steps are climbed from have the risers and
+  // nosings, meeting round the corner; their other ends stop a pixel short, as a straight stair's do. Inside the L, the
+  // pit's tread runs on level into the lower treads of the rows on either side, so it has no nosing of its own.
+  write(`assets/${ID}/models/block/cabin_stairs_inner.json`, {
+    parent: "minecraft:block/block", textures,
     elements: [
-      { from: [0, 0, 0], to: [16, 16, 8], faces: white(["north", "east", "west", "up", "down"]) },
-      { from: [0, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "west", "up"], "north") },
+      part([8, 0, 8], [16, 8, 16], { up: "#tread", south: "#riser", east: "#riser", down: "#panel" }),
+      part([0, 0, 0], [16, 8, 8], { north: "#panel", east: "#panel", west: "#panel", down: "#panel" }),
+      part([0, 0, 8], [8, 8, 16], { south: "#panel", west: "#panel", down: "#panel" }),
+      part([0, 8, 0], [8, 16, 8], { up: "#tread", north: "#panel", west: "#panel" }),
+      part([8, 8, 0], [16, 16, 8], { up: "#tread", north: "#panel", east: "#panel", south: "#riser" }),
+      part([0, 8, 8], [8, 16, 16], { up: "#tread", south: "#panel", west: "#panel", east: "#riser" }),
+      nosingSouth(16, 8, 6.25, 15),
+      nosingEast(16, 8, 8.25, 15),
     ],
   });
+  write(`assets/${ID}/models/block/cabin_stairs_outer.json`, {
+    parent: "minecraft:block/block", textures,
+    elements: [
+      part([0, 0, 8], [16, 8, 16], { up: "#tread", south: "#riser", east: "#riser", west: "#panel", down: "#panel" }),
+      part([8, 0, 0], [16, 8, 8], { up: "#tread", east: "#riser", north: "#panel", down: "#panel" }),
+      part([0, 0, 0], [8, 8, 8], { north: "#panel", west: "#panel", down: "#panel" }),
+      part([0, 8, 0], [8, 16, 8], { up: "#tread", south: "#riser", east: "#riser", north: "#panel", west: "#panel" }),
+      nosingSouth(16, 8, 1, 8.25),
+      nosingEast(16, 8, 1, 6.25),
+      nosingSouth(8, 16, 1, 16.25),
+      nosingEast(8, 16, 1, 14.25),
+    ],
+  });
+  // White all over: the faces on the block's sides culled against whatever covers them, those inside it left out.
+  const white = (cull, inside) => Object.fromEntries(["north", "south", "east", "west", "up", "down"].filter((side) => !inside?.includes(side))
+    .map((side) => [side, face("#panel", cull.includes(side) && side)]));
+  const soffit = (name, elements) => write(`assets/${ID}/models/block/${name}.json`, {
+    parent: "minecraft:block/block", textures: { panel: block("cabin_stairs_panel"), particle: block("cabin_stairs_panel") }, elements,
+  });
+  soffit("cabin_stairs_soffit", [
+    { from: [0, 0, 0], to: [16, 16, 8], faces: white(["north", "east", "west", "up", "down"]) },
+    { from: [0, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "west", "up"], ["north"]) },
+  ]);
+  // Turned over round a corner, as the two above are: the north and west halves under it inside an L, the north-west
+  // quarter round its outside.
+  soffit("cabin_stairs_soffit_inner", [
+    { from: [0, 0, 0], to: [16, 16, 8], faces: white(["north", "east", "west", "up", "down"]) },
+    { from: [0, 0, 8], to: [8, 16, 16], faces: white(["south", "west", "up", "down"], ["north"]) },
+    { from: [8, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "up"], ["north", "west"]) },
+  ]);
+  soffit("cabin_stairs_soffit_outer", [
+    { from: [0, 0, 0], to: [8, 16, 8], faces: white(["north", "west", "up", "down"]) },
+    { from: [8, 8, 0], to: [16, 16, 8], faces: white(["north", "east", "up"], ["west", "south"]) },
+    { from: [0, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "west", "up"], ["north"]) },
+  ]);
+  // Each way of turning: its model, and how far on from the way it climbs that model is turned.
+  const turning = {
+    straight: ["", 0], inner_left: ["_inner", 0], inner_right: ["_inner", 90], outer_left: ["_outer", 0], outer_right: ["_outer", 90],
+  };
+  const turned = (y) => (y % 360 ? { y: y % 360 } : {});
   write(`assets/${ID}/blockstates/cabin_stairs.json`, {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => [["bottom", "cabin_stairs"], ["top", "cabin_stairs_soffit"]]
-      .map(([half, model]) => [`facing=${facing},half=${half}`, { model: `${ID}:block/${model}`, ...(y ? { y } : {}) }]))),
+      .flatMap(([half, model]) => Object.entries(turning).map(([shape, [suffix, on]]) =>
+        [`facing=${facing},half=${half},shape=${shape}`, { model: `${ID}:block/${model}${suffix}`, ...turned(y + on) }])))),
   });
   // Held as vanilla's stairs are, whose model climbs east where this one climbs north: every view turned a quarter back.
   write(`assets/${ID}/models/item/cabin_stairs.json`, {

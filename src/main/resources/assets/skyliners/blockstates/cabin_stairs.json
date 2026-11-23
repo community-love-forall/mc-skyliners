@@ -1,34 +1,154 @@
 {
   "variants": {
-    "facing=north,half=bottom": {
+    "facing=north,half=bottom,shape=straight": {
       "model": "skyliners:block/cabin_stairs"
     },
-    "facing=north,half=top": {
+    "facing=north,half=bottom,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_inner"
+    },
+    "facing=north,half=bottom,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 90
+    },
+    "facing=north,half=bottom,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_outer"
+    },
+    "facing=north,half=bottom,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 90
+    },
+    "facing=north,half=top,shape=straight": {
       "model": "skyliners:block/cabin_stairs_soffit"
     },
-    "facing=east,half=bottom": {
+    "facing=north,half=top,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner"
+    },
+    "facing=north,half=top,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 90
+    },
+    "facing=north,half=top,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer"
+    },
+    "facing=north,half=top,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 90
+    },
+    "facing=east,half=bottom,shape=straight": {
       "model": "skyliners:block/cabin_stairs",
       "y": 90
     },
-    "facing=east,half=top": {
+    "facing=east,half=bottom,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 90
+    },
+    "facing=east,half=bottom,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 180
+    },
+    "facing=east,half=bottom,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 90
+    },
+    "facing=east,half=bottom,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 180
+    },
+    "facing=east,half=top,shape=straight": {
       "model": "skyliners:block/cabin_stairs_soffit",
       "y": 90
     },
-    "facing=south,half=bottom": {
+    "facing=east,half=top,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 90
+    },
+    "facing=east,half=top,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 180
+    },
+    "facing=east,half=top,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 90
+    },
+    "facing=east,half=top,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 180
+    },
+    "facing=south,half=bottom,shape=straight": {
       "model": "skyliners:block/cabin_stairs",
       "y": 180
     },
-    "facing=south,half=top": {
+    "facing=south,half=bottom,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 180
+    },
+    "facing=south,half=bottom,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 270
+    },
+    "facing=south,half=bottom,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 180
+    },
+    "facing=south,half=bottom,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 270
+    },
+    "facing=south,half=top,shape=straight": {
       "model": "skyliners:block/cabin_stairs_soffit",
       "y": 180
     },
-    "facing=west,half=bottom": {
+    "facing=south,half=top,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 180
+    },
+    "facing=south,half=top,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 270
+    },
+    "facing=south,half=top,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 180
+    },
+    "facing=south,half=top,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 270
+    },
+    "facing=west,half=bottom,shape=straight": {
       "model": "skyliners:block/cabin_stairs",
       "y": 270
     },
-    "facing=west,half=top": {
+    "facing=west,half=bottom,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_inner",
+      "y": 270
+    },
+    "facing=west,half=bottom,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_inner"
+    },
+    "facing=west,half=bottom,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_outer",
+      "y": 270
+    },
+    "facing=west,half=bottom,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_outer"
+    },
+    "facing=west,half=top,shape=straight": {
       "model": "skyliners:block/cabin_stairs_soffit",
       "y": 270
+    },
+    "facing=west,half=top,shape=inner_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner",
+      "y": 270
+    },
+    "facing=west,half=top,shape=inner_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_inner"
+    },
+    "facing=west,half=top,shape=outer_left": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer",
+      "y": 270
+    },
+    "facing=west,half=top,shape=outer_right": {
+      "model": "skyliners:block/cabin_stairs_soffit_outer"
     }
   }
 }

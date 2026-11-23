@@ -238,8 +238,8 @@ final class DeckStairs {
      */
     static boolean dropsAway(AirframeLayout layout, int x, int row, int z) {
         BlockState there = layout.stateAt(x, row, z);
-        return layout.inFuselage(x, row, z) && !full(there) && !(there.getBlock() instanceof CabinStairsBlock)
-            && !(there.getBlock() instanceof StairBlock) && !full(layout.stateAt(x, row + 1, z));
+        return layout.inFuselage(x, row, z) && !full(there) && !(there.getBlock() instanceof StairBlock)
+            && !full(layout.stateAt(x, row + 1, z));
     }
 
     private static boolean full(BlockState state) {

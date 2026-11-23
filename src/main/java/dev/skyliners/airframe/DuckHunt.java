@@ -6,6 +6,7 @@ import dev.skyliners.block.CockpitGlassBlock;
 import dev.skyliners.block.CrewLockerBlock;
 import dev.skyliners.block.GiantRubberDuckBlock;
 import dev.skyliners.block.LavatoryBasinBlock;
+import dev.skyliners.block.PoolStepsBlock;
 import dev.skyliners.block.RubberDuckBlock;
 import dev.skyliners.block.RubberDuckBlockEntity;
 import dev.skyliners.block.SuitcaseBlock;
@@ -25,7 +26,6 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -371,7 +371,7 @@ final class DuckHunt {
     private boolean besideSteps(BlockPos pos) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos next = pos.relative(side);
-            if (layout.stateAt(next.getX(), next.getY(), next.getZ()).getBlock() instanceof StairBlock) {
+            if (layout.stateAt(next.getX(), next.getY(), next.getZ()).getBlock() instanceof PoolStepsBlock) {
                 return true;
             }
         }
