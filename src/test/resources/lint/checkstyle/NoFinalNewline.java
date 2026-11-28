@@ -1,0 +1,4 @@
+package planted;
+
+class NoFinalNewline {
+}

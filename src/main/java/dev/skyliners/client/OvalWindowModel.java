@@ -3,7 +3,6 @@ package dev.skyliners.client;
 import com.google.gson.JsonObject;
 import com.mojang.math.Transformation;
 import dev.skyliners.Skyliners;
-import dev.skyliners.block.OvalWindowBlock;
 import dev.skyliners.block.OvalWindowPieceBlock;
 import dev.skyliners.client.ModelQuads.Corner;
 import java.util.ArrayList;

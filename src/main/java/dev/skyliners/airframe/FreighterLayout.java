@@ -38,7 +38,6 @@ import dev.skyliners.block.RobotBartenderBlock;
 import dev.skyliners.block.RungLadderBlock;
 import dev.skyliners.block.ShellBlock;
 import dev.skyliners.block.ShellGeometry;
-import dev.skyliners.block.WallLightBlock;
 import dev.skyliners.block.WindowDimmerBlock;
 import dev.skyliners.block.WindowDimmerBlockEntity;
 import dev.skyliners.club.BandstandBlock;

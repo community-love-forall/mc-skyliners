@@ -1,5 +1,6 @@
 plugins {
     `java-library`
+    checkstyle
     id("net.neoforged.moddev") version "2.0.148"
 }
 
@@ -19,6 +20,7 @@ java {
 }
 
 repositories {
+    mavenCentral()
     maven("https://maven.createmod.net")
     maven("https://maven.ithundxr.dev/snapshots")
     maven("https://maven.ryanhcode.dev/releases") {
@@ -107,6 +109,36 @@ sourceSets.main {
     resources.srcDir(generateModMetadata)
 }
 neoForge.ideSyncTask(generateModMetadata)
+
+val fixtures = sourceSets.create("fixtures")
+neoForge.addModdingDependenciesTo(fixtures)
+fixtures.compileClasspath += sourceSets.main.get().output
+
+configurations.named(fixtures.compileOnlyConfigurationName) {
+    extendsFrom(configurations.compileOnly.get())
+}
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:5.14.1"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
+    testImplementation("com.puppycrawl.tools:checkstyle:10.26.1")
+    testImplementation("com.google.code.gson:gson:2.11.0")
+}
+
+checkstyle {
+    toolVersion = "10.26.1"
+    configFile = file("lint/checkstyle.xml")
+    maxWarnings = 0
+}
+
+tasks.test {
+    useJUnitPlatform()
+    dependsOn(tasks.compileJava, tasks.named(fixtures.classesTaskName))
+    systemProperty("lint.mainClasses", sourceSets.main.get().output.classesDirs.asPath)
+    systemProperty("lint.fixtureClasses", fixtures.output.classesDirs.asPath)
+}
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"

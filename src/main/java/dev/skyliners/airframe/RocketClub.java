@@ -2,7 +2,6 @@ package dev.skyliners.airframe;
 
 import dev.skyliners.SkylinersRegistry;
 import dev.skyliners.block.BarCounterBlock;
-import dev.skyliners.block.CocktailTableBlock;
 import dev.skyliners.block.DisplayShelfBlock;
 import dev.skyliners.block.DrinkTapBlock;
 import dev.skyliners.block.FogMachineBlock;

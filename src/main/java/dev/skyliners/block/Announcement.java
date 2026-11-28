@@ -1,7 +1,6 @@
 package dev.skyliners.block;
 
 import dev.skyliners.SkylinersRegistry;
-import dev.skyliners.autopilot.CabinAnnouncements;
 import java.util.Locale;
 import javax.annotation.Nullable;
 import net.minecraft.core.Holder;

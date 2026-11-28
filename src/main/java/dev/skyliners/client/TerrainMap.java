@@ -3,7 +3,6 @@ package dev.skyliners.client;
 import com.mojang.logging.LogUtils;
 import dev.skyliners.radar.LandTile;
 import dev.skyliners.radar.RadarLand;
-import dev.skyliners.radar.RadarSurvey;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;

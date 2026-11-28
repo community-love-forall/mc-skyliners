@@ -1,7 +1,6 @@
 package dev.skyliners.block;
 
 import com.mojang.serialization.MapCodec;
-import dev.skyliners.autopilot.ControlSurfaces;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;

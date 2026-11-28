@@ -1,7 +1,6 @@
 package dev.skyliners.block;
 
 import dev.skyliners.SkylinersRegistry;
-import dev.skyliners.autopilot.CabinAnnouncements;
 import dev.skyliners.cabin.CurtainParting;
 import java.util.List;
 import java.util.stream.Stream;

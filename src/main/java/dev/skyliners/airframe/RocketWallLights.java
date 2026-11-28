@@ -2,7 +2,6 @@ package dev.skyliners.airframe;
 
 import dev.skyliners.SkylinersRegistry;
 import dev.skyliners.block.LightTone;
-import dev.skyliners.block.WallLightBlock;
 import java.util.List;
 
 final class RocketWallLights implements RocketPiece {

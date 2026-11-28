@@ -2,7 +2,6 @@ package dev.skyliners.item;
 
 import dev.skyliners.SkylinersRegistry;
 import dev.skyliners.block.SpacePoster;
-import dev.skyliners.block.SpacePosterBlock;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;

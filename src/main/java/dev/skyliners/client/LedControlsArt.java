@@ -11,7 +11,6 @@ import dev.skyliners.block.LedStripBlock;
 import dev.skyliners.block.OvalWindowBlock;
 import dev.skyliners.block.TouchPanel;
 import dev.skyliners.block.WindowDimmerBlock;
-import dev.skyliners.block.WindowDimmerBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;

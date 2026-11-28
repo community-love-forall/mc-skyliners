@@ -1,7 +1,6 @@
 package dev.skyliners.client;
 
 import com.mojang.math.Transformation;
-import dev.skyliners.block.OvalWindowBlock;
 import dev.skyliners.block.OvalWindowPieceBlock;
 import dev.skyliners.client.ModelQuads.Corner;
 import java.util.ArrayList;

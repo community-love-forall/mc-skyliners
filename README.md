@@ -78,7 +78,7 @@ The settings are under Mods → Create: Skyliners → Config.
 - [The guide](docs/guide.md): a page on each ship's main features.
 - [Building](docs/building.md): how the mod is built and which classes do what. `./gradlew build` writes the jar to
   `build/libs/`.
-- [AGENTS.md](AGENTS.md): the rules the code keeps, for contributors.
+- `./gradlew check`: the rules the code keeps, as Checkstyle (`lint/`) and tests (`src/test`).
 
 ## License
 

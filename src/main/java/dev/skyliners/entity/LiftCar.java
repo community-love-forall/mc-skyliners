@@ -1,7 +1,5 @@
 package dev.skyliners.entity;
 
-import dev.skyliners.block.LiftFloorBlock;
-import dev.skyliners.block.LiftMachineBlockEntity;
 import dev.skyliners.compat.SableFlight;
 import java.util.Collections;
 import java.util.List;

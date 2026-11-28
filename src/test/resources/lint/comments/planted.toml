@@ -1,0 +1,7 @@
+modLoader="javafml"
+description='''
+# not a comment inside a multi-line string
+'''
+# plantedLine
+license="MIT" # plantedTrailing
+displayName="Sharp #1"

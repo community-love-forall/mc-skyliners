@@ -2,7 +2,6 @@ package dev.skyliners.airframe;
 
 import dev.skyliners.SkylinersConfig;
 import dev.skyliners.SkylinersRegistry;
-import dev.skyliners.beam.BeamPadBlock;
 import dev.skyliners.beam.TractorBeamBlock;
 import dev.skyliners.block.Mount;
 import java.util.Comparator;
