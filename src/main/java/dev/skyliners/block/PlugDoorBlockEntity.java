@@ -97,13 +97,18 @@ public class PlugDoorBlockEntity extends BlockEntity {
         float bulge = 0;
         for (int column = fromColumn; column <= toColumn; column++) {
             for (int row = fromRow; row <= toRow; row++) {
-                for (int depth = 1; depth <= BULGE; depth++) {
-                    BlockPos at = controller.relative(right, column).above(row).relative(out, depth);
-                    BlockState state = level.getBlockState(at);
-                    if (state.is(Aboard.AIRFRAME)) {
-                        bulge = Math.max(bulge, depth - 1 + outermost(level, at, state, out));
-                    }
-                }
+                bulge = bulgeAt(level, controller, out, right, column, row, bulge);
+            }
+        }
+        return bulge;
+    }
+
+    private static float bulgeAt(BlockGetter level, BlockPos controller, Direction out, Direction right, int column, int row, float bulge) {
+        for (int depth = 1; depth <= BULGE; depth++) {
+            BlockPos at = controller.relative(right, column).above(row).relative(out, depth);
+            BlockState state = level.getBlockState(at);
+            if (state.is(Aboard.AIRFRAME)) {
+                bulge = Math.max(bulge, depth - 1 + outermost(level, at, state, out));
             }
         }
         return bulge;

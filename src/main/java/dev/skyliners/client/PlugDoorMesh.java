@@ -159,28 +159,37 @@ final class PlugDoorMesh {
                 for (int row = 0; row < tall / PX; row++) {
                     Map<Long, Integer> runs = new HashMap<>();
                     for (int y = row * PX; y <= (row + 1) * PX; y++) {
-                        Map<Long, Integer> next = new HashMap<>();
-                        for (int x = column * PX; y < (row + 1) * PX && x < (column + 1) * PX; x++) {
-                            int z = depths.at(x, y);
-                            if (z < 0) {
-                                continue;
-                            }
-                            int from = x;
-                            while (x + 1 < (column + 1) * PX && depths.at(x + 1, y) == z) {
-                                x++;
-                            }
-                            long run = (long) z << 40 | (long) from << 20 | (x + 1);
-                            next.put(run, runs.getOrDefault(run, y));
-                        }
-                        for (Map.Entry<Long, Integer> run : runs.entrySet()) {
-                            if (!next.containsKey(run.getKey())) {
-                                long key = run.getKey();
-                                int z = (int) (key >> 40);
-                                face(side, (int) (key >> 20) & 0xFFFFF, run.getValue(), (int) key & 0xFFFFF, y, z, facing, column, row, glass);
-                            }
-                        }
+                        Map<Long, Integer> next = runsAcross(depths, column, row, y, runs);
+                        faceEndedRuns(runs, next, side, y, facing, column, row, glass);
                         runs = next;
                     }
+                }
+            }
+        }
+
+        private Map<Long, Integer> runsAcross(Depths depths, int column, int row, int y, Map<Long, Integer> runs) {
+            Map<Long, Integer> next = new HashMap<>();
+            for (int x = column * PX; y < (row + 1) * PX && x < (column + 1) * PX; x++) {
+                int z = depths.at(x, y);
+                if (z < 0) {
+                    continue;
+                }
+                int from = x;
+                while (x + 1 < (column + 1) * PX && depths.at(x + 1, y) == z) {
+                    x++;
+                }
+                long run = (long) z << 40 | (long) from << 20 | (x + 1);
+                next.put(run, runs.getOrDefault(run, y));
+            }
+            return next;
+        }
+
+        private void faceEndedRuns(Map<Long, Integer> runs, Map<Long, Integer> next, Side side, int y, int facing, int column, int row, boolean glass) {
+            for (Map.Entry<Long, Integer> run : runs.entrySet()) {
+                if (!next.containsKey(run.getKey())) {
+                    long key = run.getKey();
+                    int z = (int) (key >> 40);
+                    face(side, (int) (key >> 20) & 0xFFFFF, run.getValue(), (int) key & 0xFFFFF, y, z, facing, column, row, glass);
                 }
             }
         }
@@ -217,15 +226,19 @@ final class PlugDoorMesh {
                 for (int step = 0; step <= along; step++) {
                     List<Wall> here = step == along ? List.of() : across ? walls(line, step, dx, dy) : walls(step, line, dx, dy);
                     boolean blockEdge = step % PX == 0;
-                    for (Map.Entry<Wall, Integer> run : new ArrayList<>(runs.entrySet())) {
-                        if (blockEdge || !here.contains(run.getKey())) {
-                            wall(run.getKey(), line, run.getValue(), step, dx, dy);
-                            runs.remove(run.getKey());
-                        }
-                    }
+                    closeWalls(runs, here, blockEdge, line, step, dx, dy);
                     for (Wall wall : here) {
                         runs.putIfAbsent(wall, step);
                     }
+                }
+            }
+        }
+
+        private void closeWalls(Map<Wall, Integer> runs, List<Wall> here, boolean blockEdge, int line, int step, int dx, int dy) {
+            for (Map.Entry<Wall, Integer> run : new ArrayList<>(runs.entrySet())) {
+                if (blockEdge || !here.contains(run.getKey())) {
+                    wall(run.getKey(), line, run.getValue(), step, dx, dy);
+                    runs.remove(run.getKey());
                 }
             }
         }

@@ -204,28 +204,32 @@ public class CurtainBlock extends HorizontalDirectionalBlock {
             List<BlockPos> curtain = pieces(level, pos);
             forgetParted(level, curtain);
             if (curtain.stream().noneMatch(at -> level.getBlockTicks().hasScheduledTick(at, this))) {
-                boolean open = !state.getValue(OPEN);
-                Direction.Axis along = leftOf(state.getValue(FACING)).getAxis();
-                Set<BlockPos> drawn = new HashSet<>();
-                for (BlockPos at : curtain) {
-                    if (drawn.contains(at)) {
-                        continue;
-                    }
-                    List<BlockPos> column = column(level, at);
-                    drawn.addAll(column);
-                    int columns = Math.abs(at.get(along) - pos.get(along));
-                    if (columns == 0) {
-                        draw(level, column, open);
-                    } else {
-                        Direction back = Direction.fromAxisAndDirection(along,
-                            pos.get(along) > at.get(along) ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
-                        level.scheduleTick(followingFrom(level, column, back), this, columns * TICKS_PER_COLUMN);
-                    }
-                }
+                drawColumns(state, level, pos, curtain);
                 swish(level, pos);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private void drawColumns(BlockState state, Level level, BlockPos pos, List<BlockPos> curtain) {
+        boolean open = !state.getValue(OPEN);
+        Direction.Axis along = leftOf(state.getValue(FACING)).getAxis();
+        Set<BlockPos> drawn = new HashSet<>();
+        for (BlockPos at : curtain) {
+            if (drawn.contains(at)) {
+                continue;
+            }
+            List<BlockPos> column = column(level, at);
+            drawn.addAll(column);
+            int columns = Math.abs(at.get(along) - pos.get(along));
+            if (columns == 0) {
+                draw(level, column, open);
+            } else {
+                Direction back = Direction.fromAxisAndDirection(along,
+                    pos.get(along) > at.get(along) ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE);
+                level.scheduleTick(followingFrom(level, column, back), this, columns * TICKS_PER_COLUMN);
+            }
+        }
     }
 
     private static void forgetParted(Level level, List<BlockPos> curtain) {

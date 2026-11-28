@@ -52,10 +52,12 @@ final class SnappedShell {
         }
 
         int corner(int i, int j, int k) {
-            return corners.computeIfAbsent(key(i, j, k), ignored -> {
-                double beyond = beyond(i, j, k);
-                return beyond < -ShellGeometry.ON_SURFACE ? ShellGeometry.INSIDE : beyond > ShellGeometry.ON_SURFACE ? ShellGeometry.OUTSIDE : ShellGeometry.ON;
-            });
+            return corners.computeIfAbsent(key(i, j, k), ignored -> sideOf(i, j, k));
+        }
+
+        private int sideOf(int i, int j, int k) {
+            double beyond = beyond(i, j, k);
+            return beyond < -ShellGeometry.ON_SURFACE ? ShellGeometry.INSIDE : beyond > ShellGeometry.ON_SURFACE ? ShellGeometry.OUTSIDE : ShellGeometry.ON;
         }
 
         int[] pattern(BlockPos pos) {
@@ -125,14 +127,7 @@ final class SnappedShell {
         for (int z = -2; z <= length; z++) {
             for (int y = -2; y <= height; y++) {
                 for (int x = -halfWidth; x <= halfWidth; x++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    int shape = outer.shape(pos);
-                    if (shape != ShellGeometry.WHOLE && shape != ShellGeometry.NONE) {
-                        cutOuter.add(pos);
-                    }
-                    if (z <= noseEnd && shape == ShellGeometry.WHOLE && inner.shape(pos) != ShellGeometry.NONE) {
-                        cutInner.add(pos);
-                    }
+                    collectCut(new BlockPos(x, y, z), z <= noseEnd, cutOuter, cutInner);
                 }
             }
         }
@@ -149,6 +144,16 @@ final class SnappedShell {
         }
         shaped.forEach((pos, state) -> layout.set(pos.getX(), pos.getY(), pos.getZ(), state));
         thinWindscreen();
+    }
+
+    private void collectCut(BlockPos pos, boolean inNose, List<BlockPos> cutOuter, List<BlockPos> cutInner) {
+        int shape = outer.shape(pos);
+        if (shape != ShellGeometry.WHOLE && shape != ShellGeometry.NONE) {
+            cutOuter.add(pos);
+        }
+        if (inNose && shape == ShellGeometry.WHOLE && inner.shape(pos) != ShellGeometry.NONE) {
+            cutInner.add(pos);
+        }
     }
 
     private void thinWindscreen() {
@@ -315,39 +320,43 @@ final class SnappedShell {
     }
 
     private double depth(int i, int j, int k) {
-        return depths.computeIfAbsent(key(i, j, k), ignored -> {
-            double[] corner = {(i - 0.5) / scale, j / scale, k / scale};
-            boolean inside = AirframeShape.inFuselage(corner[0], corner[1], corner[2]);
-            double[] out = AirframeShape.outward(corner[0], corner[1], corner[2]);
-            double toward = inside ? 1 : -1;
-            double nearest = crossing(corner, new double[]{toward * out[0], toward * out[1], toward * out[2]}, inside, REACH);
-            boolean nearEnd = k < REACH || k > LENGTH * scale - REACH;
-            if (nearest < REACH || nearEnd) {
-                for (Direction side : Direction.values()) {
-                    nearest = Math.min(nearest, crossing(corner, new double[]{side.getStepX(), side.getStepY(), side.getStepZ()}, inside, nearest));
-                }
+        return depths.computeIfAbsent(key(i, j, k), ignored -> measureDepth(i, j, k));
+    }
+
+    private double measureDepth(int i, int j, int k) {
+        double[] corner = {(i - 0.5) / scale, j / scale, k / scale};
+        boolean inside = AirframeShape.inFuselage(corner[0], corner[1], corner[2]);
+        double[] out = AirframeShape.outward(corner[0], corner[1], corner[2]);
+        double toward = inside ? 1 : -1;
+        double nearest = crossing(corner, new double[]{toward * out[0], toward * out[1], toward * out[2]}, inside, REACH);
+        boolean nearEnd = k < REACH || k > LENGTH * scale - REACH;
+        if (nearest < REACH || nearEnd) {
+            for (Direction side : Direction.values()) {
+                nearest = Math.min(nearest, crossing(corner, new double[]{side.getStepX(), side.getStepY(), side.getStepZ()}, inside, nearest));
             }
-            return inside ? -nearest : nearest;
-        });
+        }
+        return inside ? -nearest : nearest;
     }
 
     private double crossing(double[] from, double[] way, boolean inside, double limit) {
         for (double reached = WALK; reached <= limit + WALK / 2; reached += WALK) {
             if (inFuselage(from, way, reached) != inside) {
-                double near = reached - WALK;
-                double far = reached;
-                for (int halving = 0; halving < HALVINGS; halving++) {
-                    double middle = (near + far) / 2;
-                    if (inFuselage(from, way, middle) == inside) {
-                        near = middle;
-                    } else {
-                        far = middle;
-                    }
-                }
-                return Math.min(limit, (near + far) / 2);
+                return Math.min(limit, edgeBetween(from, way, inside, reached - WALK, reached));
             }
         }
         return limit;
+    }
+
+    private double edgeBetween(double[] from, double[] way, boolean inside, double near, double far) {
+        for (int halving = 0; halving < HALVINGS; halving++) {
+            double middle = (near + far) / 2;
+            if (inFuselage(from, way, middle) == inside) {
+                near = middle;
+            } else {
+                far = middle;
+            }
+        }
+        return (near + far) / 2;
     }
 
     private boolean inFuselage(double[] from, double[] way, double blocks) {

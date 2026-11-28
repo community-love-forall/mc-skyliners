@@ -136,10 +136,12 @@ public final class ShellGeometry {
     }
 
     public static int rotate(int shape, Rotation rotation) {
-        return remap(shape, v -> {
-            BlockPos turned = new BlockPos(v[0], v[1], v[2]).rotate(rotation);
-            return new int[]{turned.getX(), turned.getY(), turned.getZ()};
-        });
+        return remap(shape, v -> rotated(v, rotation));
+    }
+
+    private static int[] rotated(int[] v, Rotation rotation) {
+        BlockPos turned = new BlockPos(v[0], v[1], v[2]).rotate(rotation);
+        return new int[]{turned.getX(), turned.getY(), turned.getZ()};
     }
 
     public static int mirror(int shape, Mirror mirror) {
@@ -182,14 +184,18 @@ public final class ShellGeometry {
         List<int[]> directions = new ArrayList<>();
         for (int x = -2; x <= 2; x++) {
             for (int y = -2; y <= 2; y++) {
-                for (int z = -2; z <= 2; z++) {
-                    if ((x != 0 || y != 0 || z != 0) && gcd(gcd(Math.abs(x), Math.abs(y)), Math.abs(z)) == 1) {
-                        directions.add(new int[]{x, y, z});
-                    }
-                }
+                addDirections(directions, x, y);
             }
         }
         return List.copyOf(directions);
+    }
+
+    private static void addDirections(List<int[]> directions, int x, int y) {
+        for (int z = -2; z <= 2; z++) {
+            if ((x != 0 || y != 0 || z != 0) && gcd(gcd(Math.abs(x), Math.abs(y)), Math.abs(z)) == 1) {
+                directions.add(new int[]{x, y, z});
+            }
+        }
     }
 
     private static double[] plane(int shape) {
@@ -210,11 +216,7 @@ public final class ShellGeometry {
         TreeSet<Integer> codes = new TreeSet<>();
         for (int a = -SWEEP; a <= SWEEP; a++) {
             for (int b = -SWEEP; b <= SWEEP; b++) {
-                for (int c = -SWEEP; c <= SWEEP; c++) {
-                    if (a != 0 || b != 0 || c != 0) {
-                        sweep(a, b, c, codes);
-                    }
-                }
+                sweepColumn(a, b, codes);
             }
         }
         for (int code : List.copyOf(codes)) {
@@ -253,6 +255,14 @@ public final class ShellGeometry {
         return new Kit(List.copyOf(corners), List.copyOf(planes), level.size(), Map.copyOf(shapes));
     }
 
+    private static void sweepColumn(int a, int b, TreeSet<Integer> codes) {
+        for (int c = -SWEEP; c <= SWEEP; c++) {
+            if (a != 0 || b != 0 || c != 0) {
+                sweep(a, b, c, codes);
+            }
+        }
+    }
+
     private static void sweep(int a, int b, int c, TreeSet<Integer> codes) {
         double length = Math.sqrt(a * a + b * b + c * c);
         double[] heights = new double[8];
@@ -284,17 +294,21 @@ public final class ShellGeometry {
             for (int flips = 0; flips < 8; flips++) {
                 int[] mapped = new int[8];
                 for (int corner = 0; corner < 8; corner++) {
-                    int[] bits = {corner & 1, corner >> 1 & 1, corner >> 2 & 1};
-                    int to = 0;
-                    for (int axis = 0; axis < 3; axis++) {
-                        to |= (bits[order[axis]] ^ (flips >> axis & 1)) << axis;
-                    }
-                    mapped[to] = corners[corner];
+                    mapped[turnedCorner(corner, order, flips)] = corners[corner];
                 }
                 all.add(mapped);
             }
         }
         return all;
+    }
+
+    private static int turnedCorner(int corner, int[] order, int flips) {
+        int[] bits = {corner & 1, corner >> 1 & 1, corner >> 2 & 1};
+        int to = 0;
+        for (int axis = 0; axis < 3; axis++) {
+            to |= (bits[order[axis]] ^ (flips >> axis & 1)) << axis;
+        }
+        return to;
     }
 
     private static boolean runsAlong(int[] corners, int step) {
@@ -326,13 +340,20 @@ public final class ShellGeometry {
     private static boolean solid(List<double[]> points) {
         for (double[] a : points) {
             for (double[] b : points) {
-                for (double[] c : points) {
-                    double[] n = cross(sub(b, a), sub(c, a));
-                    for (double[] d : points) {
-                        if (Math.abs(dot(n, sub(d, a))) > 1e-9) {
-                            return true;
-                        }
-                    }
+                if (leavesPlane(points, a, b)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean leavesPlane(List<double[]> points, double[] a, double[] b) {
+        for (double[] c : points) {
+            double[] n = cross(sub(b, a), sub(c, a));
+            for (double[] d : points) {
+                if (Math.abs(dot(n, sub(d, a))) > 1e-9) {
+                    return true;
                 }
             }
         }
@@ -345,33 +366,37 @@ public final class ShellGeometry {
         for (int i = 0; i < points.size(); i++) {
             for (int j = i + 1; j < points.size(); j++) {
                 for (int k = j + 1; k < points.size(); k++) {
-                    double[] n = cross(sub(points.get(j), points.get(i)), sub(points.get(k), points.get(i)));
-                    double length = Math.sqrt(dot(n, n));
-                    if (length < 1e-9) {
-                        continue;
-                    }
-                    double[] plane = {n[0] / length, n[1] / length, n[2] / length, dot(n, points.get(i)) / length};
-                    boolean below = true;
-                    boolean over = true;
-                    for (double[] p : points) {
-                        double d = above(plane, p);
-                        below &= d <= 1e-9;
-                        over &= d >= -1e-9;
-                    }
-                    if (!below && !over) {
-                        continue;
-                    }
-                    if (!below) {
-                        plane = new double[]{-plane[0], -plane[1], -plane[2], -plane[3]};
-                    }
-                    if (!blockSide(plane) && seen.add(key(plane))) {
-                        planes.add(plane);
-                    }
+                    addSupportingPlane(points, i, j, k, planes, seen);
                 }
             }
         }
         planes.sort(Comparator.comparing(ShellGeometry::key));
         return planes;
+    }
+
+    private static void addSupportingPlane(List<double[]> points, int i, int j, int k, List<double[]> planes, Set<String> seen) {
+        double[] n = cross(sub(points.get(j), points.get(i)), sub(points.get(k), points.get(i)));
+        double length = Math.sqrt(dot(n, n));
+        if (length < 1e-9) {
+            return;
+        }
+        double[] plane = {n[0] / length, n[1] / length, n[2] / length, dot(n, points.get(i)) / length};
+        boolean below = true;
+        boolean over = true;
+        for (double[] p : points) {
+            double d = above(plane, p);
+            below &= d <= 1e-9;
+            over &= d >= -1e-9;
+        }
+        if (!below && !over) {
+            return;
+        }
+        if (!below) {
+            plane = new double[]{-plane[0], -plane[1], -plane[2], -plane[3]};
+        }
+        if (!blockSide(plane) && seen.add(key(plane))) {
+            planes.add(plane);
+        }
     }
 
     private static boolean blockSide(double[] plane) {
@@ -504,20 +529,7 @@ public final class ShellGeometry {
         for (int axis = 0; axis < 3; axis++) {
             for (int u = 0; u <= 1; u++) {
                 for (int w = 0; w <= 1; w++) {
-                    double[] a = new double[3];
-                    double[] b = new double[3];
-                    a[(axis + 1) % 3] = b[(axis + 1) % 3] = u;
-                    a[(axis + 2) % 3] = b[(axis + 2) % 3] = w;
-                    b[axis] = 1;
-                    double da = above(plane, a);
-                    double db = above(plane, b);
-                    if (da * db <= 0 && Math.abs(da - db) > 1e-12) {
-                        double t = da / (da - db);
-                        double[] p = {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
-                        if (points.stream().noneMatch(q -> Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]) < 1e-9)) {
-                            points.add(p);
-                        }
-                    }
+                    addCrossing(plane, axis, u, w, points);
                 }
             }
         }
@@ -532,10 +544,29 @@ public final class ShellGeometry {
         }
         double[] u = sub(points.getFirst(), middle);
         double[] v = cross(plane, u);
-        return points.stream().sorted(Comparator.comparingDouble(p -> {
-            double[] d = sub(p, middle);
-            return Math.atan2(dot(d, v), dot(d, u));
-        })).toList();
+        return points.stream().sorted(Comparator.comparingDouble(p -> angleAround(p, middle, u, v))).toList();
+    }
+
+    private static void addCrossing(double[] plane, int axis, int u, int w, List<double[]> points) {
+        double[] a = new double[3];
+        double[] b = new double[3];
+        a[(axis + 1) % 3] = b[(axis + 1) % 3] = u;
+        a[(axis + 2) % 3] = b[(axis + 2) % 3] = w;
+        b[axis] = 1;
+        double da = above(plane, a);
+        double db = above(plane, b);
+        if (da * db <= 0 && Math.abs(da - db) > 1e-12) {
+            double t = da / (da - db);
+            double[] p = {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+            if (points.stream().noneMatch(q -> Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]) < 1e-9)) {
+                points.add(p);
+            }
+        }
+    }
+
+    private static double angleAround(double[] p, double[] middle, double[] u, double[] v) {
+        double[] d = sub(p, middle);
+        return Math.atan2(dot(d, v), dot(d, u));
     }
 
     private static double above(double[] plane, double[] p) {
@@ -559,19 +590,24 @@ public final class ShellGeometry {
         double cell = 16.0 / STEPS;
         for (int k = 0; k < STEPS; k++) {
             for (int j = 0; j < STEPS; j++) {
-                int start = -1;
-                for (int i = 0; i <= STEPS; i++) {
-                    boolean inside = i < STEPS && below(planes, new double[]{(i + 0.5) / STEPS, (j + 0.5) / STEPS, (k + 0.5) / STEPS});
-                    if (inside && start < 0) {
-                        start = i;
-                    } else if (!inside && start >= 0) {
-                        shape = Shapes.or(shape, Block.box(start * cell, j * cell, k * cell, i * cell, (j + 1) * cell, (k + 1) * cell));
-                        start = -1;
-                    }
-                }
+                shape = steppedRow(planes, j, k, cell, shape);
             }
         }
         return shape.isEmpty() ? Block.box(0, 0, 0, cell, cell, cell) : shape.optimize();
+    }
+
+    private static VoxelShape steppedRow(double[][] planes, int j, int k, double cell, VoxelShape shape) {
+        int start = -1;
+        for (int i = 0; i <= STEPS; i++) {
+            boolean inside = i < STEPS && below(planes, new double[]{(i + 0.5) / STEPS, (j + 0.5) / STEPS, (k + 0.5) / STEPS});
+            if (inside && start < 0) {
+                start = i;
+            } else if (!inside && start >= 0) {
+                shape = Shapes.or(shape, Block.box(start * cell, j * cell, k * cell, i * cell, (j + 1) * cell, (k + 1) * cell));
+                start = -1;
+            }
+        }
+        return shape;
     }
 
     private static boolean below(double[][] planes, double[] p) {
