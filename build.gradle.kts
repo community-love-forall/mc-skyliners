@@ -110,6 +110,10 @@ sourceSets.main {
 }
 neoForge.ideSyncTask(generateModMetadata)
 
+if (file(".git").exists()) {
+    providers.exec { commandLine("git", "config", "core.hooksPath", ".githooks") }.result.get()
+}
+
 val fixtures = sourceSets.create("fixtures")
 neoForge.addModdingDependenciesTo(fixtures)
 fixtures.compileClasspath += sourceSets.main.get().output

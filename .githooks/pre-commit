@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+const { execFileSync, spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const { mkdtempSync, readdirSync, readFileSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join, relative } = require("node:path");
+
+const copy = mkdtempSync(join(tmpdir(), "skyliners-commit-"));
+const outsideGit = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+const runs = (command, args, quiet) =>
+  spawnSync(command, args, { cwd: copy, env: outsideGit, stdio: ["ignore", quiet ? "ignore" : "inherit", "inherit"] })
+    .status === 0;
+
+function filesUnder(dir) {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort();
+}
+
+function digestOf(dir) {
+  const hash = createHash("sha256");
+  filesUnder(dir).forEach((file) => hash.update(relative(dir, file)).update(readFileSync(file)));
+  return hash.digest("hex");
+}
+
+function check() {
+  execFileSync("git", ["checkout-index", "--all", `--prefix=${copy}/`]);
+  const before = digestOf(copy);
+  if (!runs("node", ["tools/generate_resources.mjs"], true)) {
+    return "tools/generate_resources.mjs fails on the staged files.";
+  }
+  if (digestOf(copy) !== before) {
+    return "tools/generate_resources.mjs writes different files from those staged: change the generator, rerun it and stage what it writes.";
+  }
+  return runs("./gradlew", ["check", "--console=plain", "-q"], false) ? null : "./gradlew check fails on the staged files.";
+}
+
+let problem;
+try {
+  problem = check();
+} finally {
+  rmSync(copy, { recursive: true, force: true });
+}
+if (problem) {
+  console.error(problem);
+  process.exit(1);
+}

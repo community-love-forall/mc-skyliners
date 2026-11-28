@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+const { readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+
+const TYPES = ["feat", "fix", "docs", "chore", "refactor", "perf", "test", "build", "ci", "style", "revert"];
+const CONVENTIONAL = new RegExp(`^(${TYPES.join("|")})(\\([a-z0-9-]+\\))?!?: \\S`);
+const UNCHECKED = /^(Merge |Revert "|fixup! |squash! |amend! )/;
+const BUMP = /^chore\(release\): bump version to (\S+)$/;
+
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+const merging = (() => {
+  try {
+    git("rev-parse", "-q", "--verify", "MERGE_HEAD");
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const text = readFileSync(process.argv[2], "utf8");
+const scissors = text.search(/^# -+ >8 -+$/m);
+const message = (scissors >= 0 ? text.slice(0, scissors) : text).split("\n").filter((line) => !line.startsWith("#"));
+const subject = (message.find((line) => line.trim() !== "") ?? "").trim();
+const staged = git("diff", "--cached", "--name-only").split("\n").filter(Boolean);
+const version = /^\+mod_version=(.+)$/m.exec(git("diff", "--cached", "-U0", "--", "gradle.properties"))?.[1];
+const bump = BUMP.exec(subject)?.[1];
+const unchecked = merging || UNCHECKED.test(subject);
+const lockEdits = git("diff", "--cached", "-U0", "--", "lint/protocol.lock").split("\n")
+  .filter((line) => line.startsWith("-") && !line.startsWith("---"));
+
+const problems = [];
+if (!unchecked && !CONVENTIONAL.test(subject)) {
+  problems.push(`"${subject}" is not a Conventional Commits subject: <type>(<scope>): <what changed>, the type one of ${TYPES.join(", ")}.`);
+}
+if (!unchecked && staged.length && version && bump === undefined) {
+  problems.push(`mod_version changes to ${version}: that goes in a commit of its own, "chore(release): bump version to ${version}".`);
+}
+if (!unchecked && staged.length && bump !== undefined && bump !== version) {
+  problems.push(`The subject bumps the version to ${bump}, but gradle.properties ${version ? `sets ${version}` : "keeps its mod_version"}.`);
+}
+const others = staged.filter((file) => file !== "gradle.properties");
+if (bump !== undefined && others.length) {
+  problems.push(`A version bump commits gradle.properties alone, not ${others.join(", ")}.`);
+}
+if (!merging && lockEdits.length) {
+  problems.push("lint/protocol.lock only grows: a protocol version keeps its fingerprint, so bump the version instead.");
+}
+if (problems.length) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}

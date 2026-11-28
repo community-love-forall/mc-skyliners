@@ -78,7 +78,8 @@ The settings are under Mods → Create: Skyliners → Config.
 - [The guide](docs/guide.md): a page on each ship's main features.
 - [Building](docs/building.md): how the mod is built and which classes do what. `./gradlew build` writes the jar to
   `build/libs/`.
-- `./gradlew check`: the rules the code keeps, as Checkstyle (`lint/`) and tests (`src/test`).
+- `./gradlew check`: the rules the code keeps, as Checkstyle (`lint/`) and tests (`src/test`). Any Gradle run switches
+  on the hooks in `.githooks`, which run it on the staged files before each commit and check the commit message.
 
 ## License
 
