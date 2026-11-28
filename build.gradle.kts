@@ -139,6 +139,12 @@ checkstyle {
 
 tasks.test {
     useJUnitPlatform()
+    testLogging.quiet {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStackTraces = false
+        showCauses = false
+    }
     dependsOn(tasks.compileJava, tasks.named(fixtures.classesTaskName))
     systemProperty("lint.mainClasses", sourceSets.main.get().output.classesDirs.asPath)
     systemProperty("lint.fixtureClasses", fixtures.output.classesDirs.asPath)
