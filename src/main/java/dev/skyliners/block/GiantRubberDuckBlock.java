@@ -118,26 +118,30 @@ public class GiantRubberDuckBlock extends HorizontalDirectionalBlock implements 
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             VoxelShape[] parts = new VoxelShape[PARTS];
             for (int part = 0; part < PARTS; part++) {
-                int[] at = place(part);
-                VoxelShape shape = Shapes.empty();
-                for (double[] box : RubberDuckBlock.BOXES) {
-                    double[] big = new double[6];
-                    for (int axis = 0; axis < 6; axis += 3) {
-                        big[axis] = (box[axis] - MIDDLE) * SCALE / PIXELS + 0.5 - at[0];
-                        big[axis + 1] = box[axis + 1] * SCALE / PIXELS - at[1];
-                        big[axis + 2] = (box[axis + 2] - MIDDLE) * SCALE / PIXELS + 0.5 - at[2];
-                    }
-                    double[] cut = {Math.max(big[0], 0), Math.max(big[1], 0), Math.max(big[2], 0), Math.min(big[3], 1), Math.min(big[4], 1), Math.min(big[5], 1)};
-                    if (cut[0] < cut[3] && cut[1] < cut[4] && cut[2] < cut[5]) {
-                        double[] turned = RubberDuckBlock.turn(cut, facing, 1);
-                        shape = Shapes.or(shape, Shapes.box(turned[0], turned[1], turned[2], turned[3], turned[4], turned[5]));
-                    }
-                }
-                parts[part] = shape.optimize();
+                parts[part] = partShape(part, facing);
             }
             shapes.put(facing, parts);
         }
         return shapes;
+    }
+
+    private static VoxelShape partShape(int part, Direction facing) {
+        int[] at = place(part);
+        VoxelShape shape = Shapes.empty();
+        for (double[] box : RubberDuckBlock.BOXES) {
+            double[] big = new double[6];
+            for (int axis = 0; axis < 6; axis += 3) {
+                big[axis] = (box[axis] - MIDDLE) * SCALE / PIXELS + 0.5 - at[0];
+                big[axis + 1] = box[axis + 1] * SCALE / PIXELS - at[1];
+                big[axis + 2] = (box[axis + 2] - MIDDLE) * SCALE / PIXELS + 0.5 - at[2];
+            }
+            double[] cut = {Math.max(big[0], 0), Math.max(big[1], 0), Math.max(big[2], 0), Math.min(big[3], 1), Math.min(big[4], 1), Math.min(big[5], 1)};
+            if (cut[0] < cut[3] && cut[1] < cut[4] && cut[2] < cut[5]) {
+                double[] turned = RubberDuckBlock.turn(cut, facing, 1);
+                shape = Shapes.or(shape, Shapes.box(turned[0], turned[1], turned[2], turned[3], turned[4], turned[5]));
+            }
+        }
+        return shape.optimize();
     }
 
     private static BlockPos origin(BlockPos pos, BlockState state) {

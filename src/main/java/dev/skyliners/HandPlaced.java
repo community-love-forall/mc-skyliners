@@ -143,14 +143,16 @@ public final class HandPlaced extends SavedData {
         if (marked.isEmpty() && gone.isEmpty()) {
             return;
         }
-        gone.forEach(pos -> {
-            placed.remove(pos);
-            goneSince.remove(pos);
-        });
+        gone.forEach(this::unmark);
         placed.putAll(marked);
         marked.keySet().forEach(goneSince::remove);
         setDirty();
         PacketDistributor.sendToPlayersInDimension(level, new HandPlacedBlocks(false, Map.copyOf(marked), List.copyOf(gone)));
+    }
+
+    private void unmark(BlockPos pos) {
+        placed.remove(pos);
+        goneSince.remove(pos);
     }
 
     private static HandPlaced load(CompoundTag tag, HolderLookup.Provider registries) {
@@ -167,13 +169,15 @@ public final class HandPlaced extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        placed.forEach((pos, block) -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putLong("Pos", pos.asLong());
-            entry.putString("Block", BuiltInRegistries.BLOCK.getKey(block).toString());
-            list.add(entry);
-        });
+        placed.forEach((pos, block) -> list.add(savedMark(pos, block)));
         tag.put("Placed", list);
         return tag;
+    }
+
+    private static CompoundTag savedMark(BlockPos pos, Block block) {
+        CompoundTag entry = new CompoundTag();
+        entry.putLong("Pos", pos.asLong());
+        entry.putString("Block", BuiltInRegistries.BLOCK.getKey(block).toString());
+        return entry;
     }
 }

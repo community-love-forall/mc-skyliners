@@ -110,14 +110,16 @@ public final class Transponders extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        ground.forEach((pos, shown) -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putLong("Pos", pos.asLong());
-            entry.putString("Icon", shown.icon().name());
-            entry.putString("Colour", shown.colour().name());
-            list.add(entry);
-        });
+        ground.forEach((pos, shown) -> list.add(savedGround(pos, shown)));
         tag.put("Ground", list);
         return tag;
+    }
+
+    private static CompoundTag savedGround(BlockPos pos, Ground shown) {
+        CompoundTag entry = new CompoundTag();
+        entry.putLong("Pos", pos.asLong());
+        entry.putString("Icon", shown.icon().name());
+        entry.putString("Colour", shown.colour().name());
+        return entry;
     }
 }

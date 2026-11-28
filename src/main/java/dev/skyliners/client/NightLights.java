@@ -266,15 +266,19 @@ public final class NightLights {
             for (int x = Math.max(minX, chunkX << 4); x <= Math.min(maxX, (chunkX << 4) + 15); x++) {
                 for (int y = Math.max(minY, sectionY << 4); y <= Math.min(maxY, (sectionY << 4) + 15); y++) {
                     for (int z = Math.max(minZ, chunkZ << 4); z <= Math.min(maxZ, (chunkZ << 4) + 15); z++) {
-                        BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                        Lamp lamp = lamp(state);
-                        if (lamp != null) {
-                            BlockPos at = pos.set(x, y, z).immutable();
-                            for (Direction out : shining(level, at, lamp, state)) {
-                                found.add(new Found(lamp, Tint.of(state), at, out));
-                            }
-                        }
+                        lampAt(level, section, pos, x, y, z);
                     }
+                }
+            }
+        }
+
+        private void lampAt(Level level, LevelChunkSection section, BlockPos.MutableBlockPos pos, int x, int y, int z) {
+            BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
+            Lamp lamp = lamp(state);
+            if (lamp != null) {
+                BlockPos at = pos.set(x, y, z).immutable();
+                for (Direction out : shining(level, at, lamp, state)) {
+                    found.add(new Found(lamp, Tint.of(state), at, out));
                 }
             }
         }
@@ -302,19 +306,21 @@ public final class NightLights {
                 cabins.remove();
             }
         }
-        wanted.forEach((frame, glows) -> {
-            Cabin cabin = CABINS.computeIfAbsent(frame, key -> new Cabin());
-            for (Glow glow : glows) {
-                if (!cabin.lights.containsKey(glow)) {
-                    Object light = add(glow);
-                    cabin.lights.put(glow, light);
-                    if (frame.equals(WORLD)) {
-                        VeilLights.place(light, set(MIDDLE, glow.middle()), set(ALONG, glow.along()), set(OUT, glow.out()));
-                    }
+        wanted.forEach(NightLights::lightCabin);
+    }
+
+    private static void lightCabin(UUID frame, Set<Glow> glows) {
+        Cabin cabin = CABINS.computeIfAbsent(frame, key -> new Cabin());
+        for (Glow glow : glows) {
+            if (!cabin.lights.containsKey(glow)) {
+                Object light = add(glow);
+                cabin.lights.put(glow, light);
+                if (frame.equals(WORLD)) {
+                    VeilLights.place(light, set(MIDDLE, glow.middle()), set(ALONG, glow.along()), set(OUT, glow.out()));
                 }
             }
-            cabin.anchor = frame.equals(WORLD) ? null : glows.iterator().next().middle();
-        });
+        }
+        cabin.anchor = frame.equals(WORLD) ? null : glows.iterator().next().middle();
     }
 
     private static boolean drawn(Candidate candidate) {
@@ -419,22 +425,24 @@ public final class NightLights {
             rows.computeIfAbsent(new Row(lamp.lamp(), lamp.tint(), lamp.out(), along, line), row -> new ArrayList<>()).add(lamp);
         }
         List<Glow> glows = new ArrayList<>();
-        rows.forEach((row, members) -> {
-            members.sort(Comparator.comparingInt(lamp -> lamp.pos().get(row.along())));
-            Found first = members.getFirst();
-            Found last = first;
-            for (Found lamp : members.subList(1, members.size())) {
-                int at = lamp.pos().get(row.along());
-                boolean nextRun = Math.floorDiv(at, MAX_RUN) != Math.floorDiv(first.pos().get(row.along()), MAX_RUN);
-                if (at - last.pos().get(row.along()) > MAX_GAP || nextRun) {
-                    glows.add(glow(row, first, last));
-                    first = lamp;
-                }
-                last = lamp;
-            }
-            glows.add(glow(row, first, last));
-        });
+        rows.forEach((row, members) -> runs(row, members, glows));
         return glows;
+    }
+
+    private static void runs(Row row, List<Found> members, List<Glow> glows) {
+        members.sort(Comparator.comparingInt(lamp -> lamp.pos().get(row.along())));
+        Found first = members.getFirst();
+        Found last = first;
+        for (Found lamp : members.subList(1, members.size())) {
+            int at = lamp.pos().get(row.along());
+            boolean nextRun = Math.floorDiv(at, MAX_RUN) != Math.floorDiv(first.pos().get(row.along()), MAX_RUN);
+            if (at - last.pos().get(row.along()) > MAX_GAP || nextRun) {
+                glows.add(glow(row, first, last));
+                first = lamp;
+            }
+            last = lamp;
+        }
+        glows.add(glow(row, first, last));
     }
 
     private static Glow glow(Row row, Found first, Found last) {

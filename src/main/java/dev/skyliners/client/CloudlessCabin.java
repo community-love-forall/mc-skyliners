@@ -27,10 +27,7 @@ public final class CloudlessCabin {
     private static final double STANDING_REACH = 48;
     private static final double REACH = 64;
     private static final List<Vec3> UP_AND_OUT = IntStream.range(0, 8)
-        .mapToObj(point -> {
-            double bearing = Math.toRadians(point * 45.0);
-            return new Vec3(Math.cos(bearing), 1, Math.sin(bearing)).normalize().scale(REACH);
-        })
+        .mapToObj(CloudlessCabin::upAndOut)
         .toList();
 
     private static boolean shutIn;
@@ -39,6 +36,11 @@ public final class CloudlessCabin {
     private static CloudStatus held;
 
     private CloudlessCabin() {
+    }
+
+    private static Vec3 upAndOut(int point) {
+        double bearing = Math.toRadians(point * 45.0);
+        return new Vec3(Math.cos(bearing), 1, Math.sin(bearing)).normalize().scale(REACH);
     }
 
     public static void stage(RenderLevelStageEvent event) {

@@ -217,15 +217,17 @@ public final class ControlSurfaces {
     private void measure(Direction nose) {
         Direction right = nose.getClockWise();
         reach.clear();
-        blocks.forEach((channel, offsets) -> {
-            boolean aileron = channel == Channel.ROLL_RIGHT || channel == Channel.ROLL_LEFT;
-            double outermost = offsets.stream().mapToDouble(offset -> across(offset, right)).max().orElse(1);
-            double[] worths = new double[offsets.size() + 1];
-            for (int i = 0; i < offsets.size(); i++) {
-                worths[i + 1] = worths[i] + (aileron ? across(offsets.get(i), right) / outermost : 1);
-            }
-            reach.put(channel, worths);
-        });
+        blocks.forEach((channel, offsets) -> reach.put(channel, worths(channel, offsets, right)));
+    }
+
+    private static double[] worths(Channel channel, List<BlockPos> offsets, Direction right) {
+        boolean aileron = channel == Channel.ROLL_RIGHT || channel == Channel.ROLL_LEFT;
+        double outermost = offsets.stream().mapToDouble(offset -> across(offset, right)).max().orElse(1);
+        double[] worths = new double[offsets.size() + 1];
+        for (int i = 0; i < offsets.size(); i++) {
+            worths[i + 1] = worths[i] + (aileron ? across(offsets.get(i), right) / outermost : 1);
+        }
+        return worths;
     }
 
     private static double across(BlockPos offset, Direction right) {

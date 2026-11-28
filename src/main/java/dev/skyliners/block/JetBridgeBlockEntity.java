@@ -171,20 +171,26 @@ public class JetBridgeBlockEntity extends AirstairControllerBlockEntity {
     @Nullable
     private Door nearestDoor(ServerLevel level) {
         for (int d = 1; d <= REACH; d++) {
-            Door nearest = null;
-            for (int s = -SEARCH; s <= SEARCH; s++) {
-                for (int h = 1 - SEARCH; h <= 1 + SEARCH; h++) {
-                    Door door = new Door(d, s, h);
-                    if ((nearest == null || door.miss() < nearest.miss()) && SableFlight.find(level, centre(d, s, h), DOOR) != null) {
-                        nearest = door;
-                    }
-                }
-            }
+            Door nearest = nearestDoorAt(level, d);
             if (nearest != null) {
                 return nearest;
             }
         }
         return null;
+    }
+
+    @Nullable
+    private Door nearestDoorAt(ServerLevel level, int d) {
+        Door nearest = null;
+        for (int s = -SEARCH; s <= SEARCH; s++) {
+            for (int h = 1 - SEARCH; h <= 1 + SEARCH; h++) {
+                Door door = new Door(d, s, h);
+                if ((nearest == null || door.miss() < nearest.miss()) && SableFlight.find(level, centre(d, s, h), DOOR) != null) {
+                    nearest = door;
+                }
+            }
+        }
+        return nearest;
     }
 
     private int end(ServerLevel level, Door door) {

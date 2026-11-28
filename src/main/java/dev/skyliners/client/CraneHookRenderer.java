@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public class CraneHookRenderer extends EntityRenderer<CraneHook> {
@@ -59,13 +60,15 @@ public class CraneHookRenderer extends EntityRenderer<CraneHook> {
         } else if (loaded) {
             slings(consumer, last, light, camera, hook, base);
         }
-        hook.cargoBlock().ifPresent(state -> {
-            pose.pushPose();
-            pose.translate(-0.5, 0, -0.5);
-            blocks.renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        });
+        hook.cargoBlock().ifPresent(state -> cargo(state, pose, buffers, light));
         super.render(hook, yaw, partialTick, pose, buffers, light);
+    }
+
+    private void cargo(BlockState state, PoseStack pose, MultiBufferSource buffers, int light) {
+        pose.pushPose();
+        pose.translate(-0.5, 0, -0.5);
+        blocks.renderSingleBlock(state, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        pose.popPose();
     }
 
     private static Vec3 drawnWinchOut(CraneHook hook, float partialTick) {

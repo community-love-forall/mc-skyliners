@@ -99,21 +99,25 @@ public class ThrustLeverBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (!level.isClientSide) {
-            Direction along = state.getValue(FACING).getClockWise();
-            for (int k = -QUADRANT; k <= QUADRANT; k++) {
-                BlockPos at = pos.relative(along, k);
-                BlockState other = level.getBlockState(at);
-                if (other.is(this) && other.getValue(FACING) == state.getValue(FACING)) {
-                    level.setBlock(at, other.setValue(THRUST, thrust), Block.UPDATE_ALL);
-                    if (level.getBlockEntity(at) instanceof ThrustLeverBlockEntity lever) {
-                        lever.drive(POWER[thrust]);
-                    }
-                }
-            }
+            moveQuadrant(level, pos, state, thrust);
             level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.6F + thrust * 0.1F);
             player.displayClientMessage(Component.translatable("message.skyliners.thrust", thrust * 25), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private void moveQuadrant(Level level, BlockPos pos, BlockState state, int thrust) {
+        Direction along = state.getValue(FACING).getClockWise();
+        for (int k = -QUADRANT; k <= QUADRANT; k++) {
+            BlockPos at = pos.relative(along, k);
+            BlockState other = level.getBlockState(at);
+            if (other.is(this) && other.getValue(FACING) == state.getValue(FACING)) {
+                level.setBlock(at, other.setValue(THRUST, thrust), Block.UPDATE_ALL);
+                if (level.getBlockEntity(at) instanceof ThrustLeverBlockEntity lever) {
+                    lever.drive(POWER[thrust]);
+                }
+            }
+        }
     }
 
     public static int power(BlockState state) {

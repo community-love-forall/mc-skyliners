@@ -64,20 +64,24 @@ final class DuckHunts extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        hunts.forEach((hunt, finders) -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putUUID("Hunt", hunt);
-            ListTag found = new ListTag();
-            finders.forEach((player, ducks) -> {
-                CompoundTag finder = new CompoundTag();
-                finder.putUUID("Player", player);
-                finder.putInt("Ducks", ducks);
-                found.add(finder);
-            });
-            entry.put("Finders", found);
-            list.add(entry);
-        });
+        hunts.forEach((hunt, finders) -> list.add(savedHunt(hunt, finders)));
         tag.put("Hunts", list);
         return tag;
+    }
+
+    private static CompoundTag savedHunt(UUID hunt, Map<UUID, Integer> finders) {
+        CompoundTag entry = new CompoundTag();
+        entry.putUUID("Hunt", hunt);
+        ListTag found = new ListTag();
+        finders.forEach((player, ducks) -> found.add(savedFinder(player, ducks)));
+        entry.put("Finders", found);
+        return entry;
+    }
+
+    private static CompoundTag savedFinder(UUID player, int ducks) {
+        CompoundTag finder = new CompoundTag();
+        finder.putUUID("Player", player);
+        finder.putInt("Ducks", ducks);
+        return finder;
     }
 }

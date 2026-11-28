@@ -103,10 +103,8 @@ public final class EvacuationSlide {
                 if (below == Cell.BLOCKED) {
                     return new Outcome(null, Refusal.BLOCKED);
                 }
-                for (float body : BODY) {
-                    if (ground.at(column, Mth.floor(y + body), z) != Cell.OPEN) {
-                        return new Outcome(null, Refusal.BLOCKED);
-                    }
+                if (!bodyClear(ground, column, y, z)) {
+                    return new Outcome(null, Refusal.BLOCKED);
                 }
                 if (below == Cell.GROUND) {
                     groundTop = Math.max(groundTop, under + 1);
@@ -132,6 +130,15 @@ public final class EvacuationSlide {
             return new Outcome(null, Refusal.BLOCKED);
         }
         return new Outcome(new Plan(angle, groundTop + LIFT, toe), null);
+    }
+
+    private static boolean bodyClear(Ground ground, int column, float y, int z) {
+        for (float body : BODY) {
+            if (ground.at(column, Mth.floor(y + body), z) != Cell.OPEN) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public record Point(float u, float y, float slope) {

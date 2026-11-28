@@ -186,18 +186,22 @@ public class CabinSeatBlock extends SeatBlock {
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             }
             if (!level.isClientSide) {
-                for (BlockPos at : new BlockPos[]{seat, seat.above()}) {
-                    BlockState half = level.getBlockState(at);
-                    if (half.is(this)) {
-                        level.setBlock(at, half.setValue(COLOR, color), Block.UPDATE_CLIENTS);
-                    }
-                }
+                dye(level, seat, color);
                 stack.consume(1, player);
                 level.playSound(null, pos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         return super.useItemOn(ItemStack.EMPTY, lower, level, seat, player, hand, hit);
+    }
+
+    private void dye(Level level, BlockPos seat, DyeColor color) {
+        for (BlockPos at : new BlockPos[]{seat, seat.above()}) {
+            BlockState half = level.getBlockState(at);
+            if (half.is(this)) {
+                level.setBlock(at, half.setValue(COLOR, color), Block.UPDATE_CLIENTS);
+            }
+        }
     }
 
     @Override
