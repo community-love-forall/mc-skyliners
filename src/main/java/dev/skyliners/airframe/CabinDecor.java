@@ -139,11 +139,12 @@ final class CabinDecor {
         BlockState rail = SkylinersRegistry.CABIN_RAIL.get().defaultBlockState();
         for (int x = tower.x() - 1; x <= tower.x() + 2; x++) {
             for (int z = tower.rim(); z <= tower.first() + 1; z++) {
-                if (tower.isDeck(x, z)) {
-                    layout.furnish(x, tower.top() - 1, z, tile);
-                    for (Direction edge : tower.railedEdges(x, z)) {
-                        railAlong(x, tower.top(), z, edge, rail);
-                    }
+                if (!tower.isDeck(x, z)) {
+                    continue;
+                }
+                layout.furnish(x, tower.top() - 1, z, tile);
+                for (Direction edge : tower.railedEdges(x, z)) {
+                    railAlong(x, tower.top(), z, edge, rail);
                 }
             }
         }
@@ -196,11 +197,8 @@ final class CabinDecor {
         }
         for (int atX = x - 1; atX <= x + 2; atX++) {
             for (int z = tower.rim(); z < tower.board(); z++) {
-                int above = tower.isStanding(atX, z) ? PLATFORM_HEADROOM : 1;
-                for (int y = tower.top() - 1; tower.isDeck(atX, z) && y < tower.top() + above; y++) {
-                    if (!isClear(atX, y, z)) {
-                        return false;
-                    }
+                if (!deckIsClear(tower, atX, z)) {
+                    return false;
                 }
             }
         }
@@ -211,6 +209,16 @@ final class CabinDecor {
         }
         for (int y = floor; y > floor - MIN_DEPTH; y--) {
             if (!isWater(x, y, tower.first()) || !isWater(x, y, tower.board())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean deckIsClear(Tower tower, int x, int z) {
+        int above = tower.isStanding(x, z) ? PLATFORM_HEADROOM : 1;
+        for (int y = tower.top() - 1; tower.isDeck(x, z) && y < tower.top() + above; y++) {
+            if (!isClear(x, y, z)) {
                 return false;
             }
         }
@@ -287,14 +295,7 @@ final class CabinDecor {
                 continue;
             }
             for (int x = port; x <= starboard; x++) {
-                if (isHanger(x, height, z)) {
-                    for (int y = height + 1; isHanger(x, y, z); y++) {
-                        layout.set(x, y, z, Blocks.AIR.defaultBlockState());
-                    }
-                    layout.set(x, height, z, panel);
-                } else {
-                    layout.furnish(x, height, z, panel);
-                }
+                starlightPanel(x, height, z, panel);
             }
             for (int side : new int[]{1, -1}) {
                 int x = layout.besideWall(side, height - 1, z);
@@ -303,6 +304,17 @@ final class CabinDecor {
                         .setValue(LightStripBlock.FACING, side > 0 ? Direction.EAST : Direction.WEST));
                 }
             }
+        }
+    }
+
+    private void starlightPanel(int x, int height, int z, BlockState panel) {
+        if (isHanger(x, height, z)) {
+            for (int y = height + 1; isHanger(x, y, z); y++) {
+                layout.set(x, y, z, Blocks.AIR.defaultBlockState());
+            }
+            layout.set(x, height, z, panel);
+        } else {
+            layout.furnish(x, height, z, panel);
         }
     }
 
@@ -327,15 +339,21 @@ final class CabinDecor {
         int height = floor + (int) Math.round(STARLIGHT_METRES * layout.scale());
         for (int z = fromZ; z <= toZ; z++) {
             for (int side : new int[]{1, -1}) {
-                for (int y = floor + MAIN_WINDOWS_TOP + 1; y <= height; y++) {
-                    int x = layout.besideWall(side, y, z);
-                    if (x != 0 && CabinWindowBlock.isPane(layout.stateAt(x + side, y, z))) {
-                        height = y - 1;
-                    }
-                }
+                height = underWindows(side, z, height);
             }
         }
         return height;
+    }
+
+    private int underWindows(int side, int z, int height) {
+        int under = height;
+        for (int y = floor + MAIN_WINDOWS_TOP + 1; y <= under; y++) {
+            int x = layout.besideWall(side, y, z);
+            if (x != 0 && CabinWindowBlock.isPane(layout.stateAt(x + side, y, z))) {
+                under = y - 1;
+            }
+        }
+        return under;
     }
 
     private boolean isCable(int x, int y, int z) {
@@ -386,12 +404,16 @@ final class CabinDecor {
                 if (x == 0 || keptForDivider(z) || !layout.isOpen(x, floor + 1, z)) {
                     continue;
                 }
-                layout.furnish(x, floor + 1, z, planter(PlanterBlock.Plant.FLOWERS, side));
-                for (int dz : new int[]{-1, 1}) {
-                    if (!keptForDivider(z + dz)) {
-                        layout.furnish(x, floor + 1, z + dz, planter(PlanterBlock.Plant.GREENERY, side));
-                    }
-                }
+                flowerBed(x, z, side);
+            }
+        }
+    }
+
+    private void flowerBed(int x, int z, int side) {
+        layout.furnish(x, floor + 1, z, planter(PlanterBlock.Plant.FLOWERS, side));
+        for (int dz : new int[]{-1, 1}) {
+            if (!keptForDivider(z + dz)) {
+                layout.furnish(x, floor + 1, z + dz, planter(PlanterBlock.Plant.GREENERY, side));
             }
         }
     }
@@ -413,12 +435,16 @@ final class CabinDecor {
         for (double station : AirframeShape.PASSENGER_DOORS) {
             int door = (int) Math.round(station * layout.scale());
             for (int z : new int[]{door - BAMBOO_FROM_DOOR, door + BAMBOO_FROM_DOOR}) {
-                for (int side : new int[]{1, -1}) {
-                    int x = layout.besideWall(side, floor + 1, z);
-                    if (x != 0 && !keptForDivider(z) && layout.isCabinFloor(0, floor, z)) {
-                        layout.furnish(x, floor + 1, z, planter(PlanterBlock.Plant.BAMBOO, side));
-                    }
-                }
+                bambooBesideDoor(z);
+            }
+        }
+    }
+
+    private void bambooBesideDoor(int z) {
+        for (int side : new int[]{1, -1}) {
+            int x = layout.besideWall(side, floor + 1, z);
+            if (x != 0 && !keptForDivider(z) && layout.isCabinFloor(0, floor, z)) {
+                layout.furnish(x, floor + 1, z, planter(PlanterBlock.Plant.BAMBOO, side));
             }
         }
     }

@@ -227,15 +227,17 @@ final class DuckHunt {
         IntSummaryStatistics stations = tops.keySet().stream().mapToInt(BlockPos::getZ).summaryStatistics();
         int middle = (stations.getMin() + stations.getMax()) / 2;
         return tops.entrySet().stream()
-            .map(column -> {
-                BlockPos top = column.getKey().atY(column.getValue());
-                return open(top.above()) ? top.above() : top;
-            })
+            .map(this::topOfBalls)
             .min(Comparator.comparingInt((BlockPos pos) -> open(pos) ? 0 : 1)
                 .thenComparingInt(pos -> fromMiddle(pos.getX()))
                 .thenComparingInt(pos -> Math.abs(pos.getZ() - middle)))
             .map(pos -> new Spot(pos, Direction.NORTH))
             .orElse(null);
+    }
+
+    private BlockPos topOfBalls(Map.Entry<BlockPos, Integer> column) {
+        BlockPos top = column.getKey().atY(column.getValue());
+        return open(top.above()) ? top.above() : top;
     }
 
     @Nullable

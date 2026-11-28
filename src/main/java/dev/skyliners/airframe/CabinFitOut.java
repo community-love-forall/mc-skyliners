@@ -163,10 +163,7 @@ final class CabinFitOut {
                 boolean inBasin = Math.abs(x) <= basin && z >= fromZ + 2 && z <= toZ - 2;
                 boolean rim = !inBasin && Math.abs(x) <= basin + 1 && z >= fromZ + 1 && z <= toZ - 1;
                 if (inBasin) {
-                    layout.refloor(x, floor, z, water);
-                    for (int y = floor - 1; y >= floor - 3 && layout.isOpen(x, y, z); y--) {
-                        layout.furnish(x, y, z, water);
-                    }
+                    fillBasin(x, z, water);
                 } else {
                     layout.refloor(x, floor, z, rim ? coping(x, z, basin, fromZ, toZ) : deck);
                 }
@@ -177,12 +174,7 @@ final class CabinFitOut {
             boolean endWall = z == fromZ + 1 || z == toZ - 1;
             for (int x = -basin - 1; x <= basin + 1; x++) {
                 boolean laneMiddle = endWall && Math.abs(x) <= basin && x % LANE_WIDTH == 0;
-                for (int y = floor - 4; y < floor; y++) {
-                    if (layout.isOpen(x, y, z) && touchesWater(x, y, z)) {
-                        boolean lit = y == floor - 1 && Math.floorMod(Math.abs(x) + z, 4) == 0;
-                        layout.furnish(x, y, z, isWater(x, y + 1, z) ? glass : lit ? light : laneMiddle ? lane : tile);
-                    }
-                }
+                poolWall(x, z, laneMiddle ? lane : tile, glass, light);
             }
         }
         for (int z = fromZ + 2; z <= toZ - 2; z++) {
@@ -216,6 +208,22 @@ final class CabinFitOut {
         for (int z = fromZ + 2; z <= toZ - 2; z += 5) {
             hangLight(-basin / 2, z, 6);
             hangLight(basin / 2, z, 6);
+        }
+    }
+
+    private void fillBasin(int x, int z, BlockState water) {
+        layout.refloor(x, floor, z, water);
+        for (int y = floor - 1; y >= floor - 3 && layout.isOpen(x, y, z); y--) {
+            layout.furnish(x, y, z, water);
+        }
+    }
+
+    private void poolWall(int x, int z, BlockState wall, BlockState glass, BlockState light) {
+        for (int y = floor - 4; y < floor; y++) {
+            if (layout.isOpen(x, y, z) && touchesWater(x, y, z)) {
+                boolean lit = y == floor - 1 && Math.floorMod(Math.abs(x) + z, 4) == 0;
+                layout.furnish(x, y, z, isWater(x, y + 1, z) ? glass : lit ? light : wall);
+            }
         }
     }
 

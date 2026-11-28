@@ -163,19 +163,23 @@ public final class AirframeBuild {
         for (int i = 0; i < positions.length; i++) {
             if (!states[i].isAir()) {
                 BlockPos pos = BlockPos.of(positions[i]).subtract(min);
-                for (int x : stretchesOver(pos.getX(), GLUE_ACROSS)) {
-                    for (int y : stretchesOver(pos.getY(), GLUE_UP)) {
-                        for (int z : stretchesOver(pos.getZ(), GLUE_ACROSS)) {
-                            stretches.add(new BlockPos(x, y, z));
-                        }
-                    }
-                }
+                addStretchesOver(pos, stretches);
             }
         }
         for (BlockPos stretch : stretches) {
             BlockPos from = min.offset(stretch.getX() * (GLUE_ACROSS - 1), stretch.getY() * (GLUE_UP - 1), stretch.getZ() * (GLUE_ACROSS - 1));
             BlockPos to = BlockPos.min(max, from.offset(GLUE_ACROSS - 1, GLUE_UP - 1, GLUE_ACROSS - 1));
             level.addFreshEntity(AirframeGlue.hers(new SuperGlueEntity(level, AABB.encapsulatingFullBlocks(from, to)), autopilot));
+        }
+    }
+
+    private static void addStretchesOver(BlockPos pos, Set<BlockPos> stretches) {
+        for (int x : stretchesOver(pos.getX(), GLUE_ACROSS)) {
+            for (int y : stretchesOver(pos.getY(), GLUE_UP)) {
+                for (int z : stretchesOver(pos.getZ(), GLUE_ACROSS)) {
+                    stretches.add(new BlockPos(x, y, z));
+                }
+            }
         }
     }
 

@@ -126,15 +126,22 @@ final class WcSigns {
         int top = shown.stream().mapToInt(wc -> wc.sign().getY()).max().orElseThrow();
         for (int y = top; y > layout.floorY(); y--) {
             for (int out = 1; out <= BESIDE_STEPS; out++) {
-                for (int x : new int[]{side * (AirframeLayout.STEPS_HALF_WIDTH + out), -side * (AirframeLayout.STEPS_HALF_WIDTH + out)}) {
-                    BlockPos at = new BlockPos(x, y, back + 1);
-                    if (fits(at, Direction.SOUTH)) {
-                        put(at, Direction.SOUTH, OverheadWcSignBlock.Arrow.AHEAD, shown);
-                        return;
-                    }
+                if (besideSteps(y, out, side, back, shown)) {
+                    return;
                 }
             }
         }
+    }
+
+    private boolean besideSteps(int y, int out, int side, int back, List<Wc> shown) {
+        for (int x : new int[]{side * (AirframeLayout.STEPS_HALF_WIDTH + out), -side * (AirframeLayout.STEPS_HALF_WIDTH + out)}) {
+            BlockPos at = new BlockPos(x, y, back + 1);
+            if (fits(at, Direction.SOUTH)) {
+                put(at, Direction.SOUTH, OverheadWcSignBlock.Arrow.AHEAD, shown);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void stairHead(int station, int side, List<Wc> wcs) {

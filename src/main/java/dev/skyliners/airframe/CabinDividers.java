@@ -132,11 +132,8 @@ final class CabinDividers {
         int step = Integer.signum(wall - hoop);
         for (int z = hoop + step; z != wall; z += step) {
             for (int y = board; y <= top; y++) {
-                for (int x = -AISLE; x <= AISLE; x++) {
-                    if (!layout.isOpen(x, y, z)) {
-                        return;
-                    }
-                    bracket.add(new BlockPos(x, y, z));
+                if (!bracketRow(y, z, bracket)) {
+                    return;
                 }
             }
         }
@@ -144,6 +141,16 @@ final class CabinDividers {
         for (int y = floor + 1; y < board; y++) {
             layout.set(0, y, hoop, Blocks.AIR.defaultBlockState());
         }
+    }
+
+    private boolean bracketRow(int y, int z, List<BlockPos> bracket) {
+        for (int x = -AISLE; x <= AISLE; x++) {
+            if (!layout.isOpen(x, y, z)) {
+                return false;
+            }
+            bracket.add(new BlockPos(x, y, z));
+        }
+        return true;
     }
 
     private boolean furnished(double[] room) {
@@ -393,11 +400,18 @@ final class CabinDividers {
     private boolean clear(int side, int inner, int fromZ, int toZ, int top) {
         for (int z = fromZ; z <= toZ; z++) {
             for (int y = floor + 1; y <= top; y++) {
-                for (int x = z == toZ ? inner + 1 : inner; x <= Math.abs(layout.besideWall(side, y, z)); x++) {
-                    if (!layout.isOpen(side * x, y, z)) {
-                        return false;
-                    }
+                if (!clearToWall(side, z == toZ ? inner + 1 : inner, y, z)) {
+                    return false;
                 }
+            }
+        }
+        return true;
+    }
+
+    private boolean clearToWall(int side, int inner, int y, int z) {
+        for (int x = inner; x <= Math.abs(layout.besideWall(side, y, z)); x++) {
+            if (!layout.isOpen(side * x, y, z)) {
+                return false;
             }
         }
         return true;

@@ -250,13 +250,17 @@ final class UpperDeck {
     private void doorways() {
         for (int z = start; z <= end; z++) {
             for (int side = -1; !whole(z) && side <= 1; side += 2) {
-                int x = layout.besideWall(side, deck, z);
-                for (; x != 0 && layout.isCabinFloor(x - side, deck, z) && onwards(x, z); x -= side) {
-                    for (int y = deck + 1; y <= deck + STANDING_ROOM; y++) {
-                        if (layout.stateAt(x, y, z).is(SkylinersRegistry.CABIN_PARTITION.get())) {
-                            layout.set(x, y, z, Blocks.AIR.defaultBlockState());
-                        }
-                    }
+                doorway(side, z);
+            }
+        }
+    }
+
+    private void doorway(int side, int z) {
+        int x = layout.besideWall(side, deck, z);
+        for (; x != 0 && layout.isCabinFloor(x - side, deck, z) && onwards(x, z); x -= side) {
+            for (int y = deck + 1; y <= deck + STANDING_ROOM; y++) {
+                if (layout.stateAt(x, y, z).is(SkylinersRegistry.CABIN_PARTITION.get())) {
+                    layout.set(x, y, z, Blocks.AIR.defaultBlockState());
                 }
             }
         }
@@ -287,11 +291,15 @@ final class UpperDeck {
                 if (!layout.isCabinFloor(x, deck, z)) {
                     continue;
                 }
-                for (Direction side : Direction.Plane.HORIZONTAL) {
-                    if (DeckStairs.dropsAway(layout, x + side.getStepX(), deck, z + side.getStepZ())) {
-                        DeckStairs.rail(layout, x, deck + 1, z, side);
-                    }
-                }
+                railEdges(x, z);
+            }
+        }
+    }
+
+    private void railEdges(int x, int z) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (DeckStairs.dropsAway(layout, x + side.getStepX(), deck, z + side.getStepZ())) {
+                DeckStairs.rail(layout, x, deck + 1, z, side);
             }
         }
     }
@@ -336,25 +344,30 @@ final class UpperDeck {
             int outer = Math.min(room(z), room(z + 1));
             for (int x = AISLE + 1; x < AISLE + 1 + across && x < outer; x++) {
                 for (int side : new int[]{1, -1}) {
-                    int at = side * x;
-                    if (!layout.isCabinFloor(at, deck, z) || !layout.isCabinFloor(at, deck, z + 1) || !layout.isOpen(at, deck + 1, z + 1)) {
-                        continue;
-                    }
-                    if (layout.seat(at, deck + 1, z, seat)) {
-                        rows.computeIfAbsent(z, ignored -> new TreeSet<>()).add(at);
-                    }
+                    seatAt(side * x, z, seat, rows);
                 }
             }
         }
         BlockState screen = SkylinersRegistry.PASSENGER_SCREEN.get().defaultBlockState().setValue(PassengerScreenBlock.FACING, Direction.SOUTH);
-        rows.forEach((z, seats) -> {
-            Set<Integer> behind = rows.get(z + PITCH);
-            for (int x : seats) {
-                if (behind != null && behind.contains(x)) {
-                    layout.furnish(x, deck + EYES, z + 1, screen);
-                }
+        rows.forEach((z, seats) -> seatBackScreens(rows, z, seats, screen));
+    }
+
+    private void seatAt(int at, int z, BlockState seat, TreeMap<Integer, Set<Integer>> rows) {
+        if (!layout.isCabinFloor(at, deck, z) || !layout.isCabinFloor(at, deck, z + 1) || !layout.isOpen(at, deck + 1, z + 1)) {
+            return;
+        }
+        if (layout.seat(at, deck + 1, z, seat)) {
+            rows.computeIfAbsent(z, ignored -> new TreeSet<>()).add(at);
+        }
+    }
+
+    private void seatBackScreens(TreeMap<Integer, Set<Integer>> rows, int z, Set<Integer> seats, BlockState screen) {
+        Set<Integer> behind = rows.get(z + PITCH);
+        for (int x : seats) {
+            if (behind != null && behind.contains(x)) {
+                layout.furnish(x, deck + EYES, z + 1, screen);
             }
-        });
+        }
     }
 
     private int room(int z) {

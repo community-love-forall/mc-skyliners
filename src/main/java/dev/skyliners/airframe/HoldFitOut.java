@@ -211,15 +211,19 @@ final class HoldFitOut {
                     nets.add(new BlockPos(side * edge, y, z));
                 }
             }
-            Direction facing = side > 0 ? Direction.WEST : Direction.EAST;
-            for (int y = bottom + 1; y <= Math.min(floor - 1, bottom + PILE_ROWS); y++) {
-                for (int x = side * (edge + 1); layout.isOpen(x, y, z); x += side) {
-                    if (crates && y == bottom + 1 && x == side * (edge + 1)) {
-                        crate(new BlockPos(x, y, z), facing);
-                    } else {
-                        suitcase(new BlockPos(x, y, z), facing, COLOURS[Math.floorMod(3 * x + 5 * y + 7 * z, COLOURS.length)]);
-                        (side > 0 ? starboard : port).add(new BlockPos(x, y, z));
-                    }
+            pileLuggage(side, edge, bottom, z, crates, side > 0 ? starboard : port);
+        }
+    }
+
+    private void pileLuggage(int side, int edge, int bottom, int z, boolean crates, List<BlockPos> cases) {
+        Direction facing = side > 0 ? Direction.WEST : Direction.EAST;
+        for (int y = bottom + 1; y <= Math.min(floor - 1, bottom + PILE_ROWS); y++) {
+            for (int x = side * (edge + 1); layout.isOpen(x, y, z); x += side) {
+                if (crates && y == bottom + 1 && x == side * (edge + 1)) {
+                    crate(new BlockPos(x, y, z), facing);
+                } else {
+                    suitcase(new BlockPos(x, y, z), facing, COLOURS[Math.floorMod(3 * x + 5 * y + 7 * z, COLOURS.length)]);
+                    cases.add(new BlockPos(x, y, z));
                 }
             }
         }
