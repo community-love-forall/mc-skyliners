@@ -498,19 +498,23 @@ public final class AirframeLayout implements Layout {
         for (int z = -1; z <= length; z++) {
             for (int y = -1; y <= height; y++) {
                 for (int x = -halfWidth; x <= halfWidth; x++) {
-                    if (!inFuselage(x, y, z)) {
-                        continue;
-                    }
-                    boolean skin = !inFuselage(x + 1, y, z) || !inFuselage(x - 1, y, z)
-                        || !inFuselage(x, y + 1, z) || !inFuselage(x, y - 1, z)
-                        || !inFuselage(x, y, z + 1) || !inFuselage(x, y, z - 1);
-                    if (skin) {
-                        set(x, y, z, palette.hull());
-                    } else {
-                        set(x, y, z, y == floorY ? palette.floor() : Blocks.AIR.defaultBlockState());
-                    }
+                    fuselageCell(x, y, z);
                 }
             }
+        }
+    }
+
+    private void fuselageCell(int x, int y, int z) {
+        if (!inFuselage(x, y, z)) {
+            return;
+        }
+        boolean skin = !inFuselage(x + 1, y, z) || !inFuselage(x - 1, y, z)
+            || !inFuselage(x, y + 1, z) || !inFuselage(x, y - 1, z)
+            || !inFuselage(x, y, z + 1) || !inFuselage(x, y, z - 1);
+        if (skin) {
+            set(x, y, z, palette.hull());
+        } else {
+            set(x, y, z, y == floorY ? palette.floor() : Blocks.AIR.defaultBlockState());
         }
     }
 
@@ -526,11 +530,15 @@ public final class AirframeLayout implements Layout {
             if (doorAt(z)) {
                 continue;
             }
-            for (int bottom : new int[]{mainRow, upperRow}) {
-                for (int y = bottom; y < bottom + WINDOW_HEIGHT; y++) {
-                    for (int side : new int[]{1, -1}) {
-                        window(side, y, z);
-                    }
+            windowColumn(z, mainRow, upperRow);
+        }
+    }
+
+    private void windowColumn(int z, int mainRow, int upperRow) {
+        for (int bottom : new int[]{mainRow, upperRow}) {
+            for (int y = bottom; y < bottom + WINDOW_HEIGHT; y++) {
+                for (int side : new int[]{1, -1}) {
+                    window(side, y, z);
                 }
             }
         }
@@ -673,16 +681,20 @@ public final class AirframeLayout implements Layout {
                     continue;
                 }
                 double half = thickness * airfoil(chordwise) / 2;
-                for (int y = (int) Math.floor((centre - half) * scale) - 1; y <= Math.ceil((centre + half) * scale); y++) {
-                    if (y != core && Math.abs((y + 0.5) / scale - centre) > half) {
-                        continue;
-                    }
-                    BlockState state = y == core ? palette.lift(Direction.UP, palette.hull()) : palette.hull();
-                    for (int side : new int[]{1, -1}) {
-                        if (!inFuselage(side * xb, y, z) && !has(side * xb, y, z)) {
-                            set(side * xb, y, z, state);
-                        }
-                    }
+                wingColumn(xb, z, centre, half, core);
+            }
+        }
+    }
+
+    private void wingColumn(int xb, int z, double centre, double half, int core) {
+        for (int y = (int) Math.floor((centre - half) * scale) - 1; y <= Math.ceil((centre + half) * scale); y++) {
+            if (y != core && Math.abs((y + 0.5) / scale - centre) > half) {
+                continue;
+            }
+            BlockState state = y == core ? palette.lift(Direction.UP, palette.hull()) : palette.hull();
+            for (int side : new int[]{1, -1}) {
+                if (!inFuselage(side * xb, y, z) && !has(side * xb, y, z)) {
+                    set(side * xb, y, z, state);
                 }
             }
         }
@@ -705,15 +717,19 @@ public final class AirframeLayout implements Layout {
                     continue;
                 }
                 double half = thickness * airfoil(chordwise) / 2;
-                int reach = (int) Math.ceil(half * scale);
-                for (int x = -reach; x <= reach; x++) {
-                    if (x != 0 && Math.abs(x / scale) > half || inFuselage(x, y, z) || has(x, y, z)) {
-                        continue;
-                    }
-                    Direction face = Math.floorMod(y + z, 2) == 0 ? Direction.EAST : Direction.WEST;
-                    set(x, y, z, x == 0 ? palette.lift(face, palette.livery()) : palette.livery());
-                }
+                finRow(y, z, half);
             }
+        }
+    }
+
+    private void finRow(int y, int z, double half) {
+        int reach = (int) Math.ceil(half * scale);
+        for (int x = -reach; x <= reach; x++) {
+            if (x != 0 && Math.abs(x / scale) > half || inFuselage(x, y, z) || has(x, y, z)) {
+                continue;
+            }
+            Direction face = Math.floorMod(y + z, 2) == 0 ? Direction.EAST : Direction.WEST;
+            set(x, y, z, x == 0 ? palette.lift(face, palette.livery()) : palette.livery());
         }
     }
 
@@ -725,27 +741,33 @@ public final class AirframeLayout implements Layout {
                 continue;
             }
             BlockPos pos = cell.getKey();
-            BlockState chosen = null;
-            int found = 0;
-            for (Direction out : Direction.Plane.HORIZONTAL) {
-                for (Direction vertical : new Direction[]{Direction.UP, Direction.DOWN}) {
-                    Direction along = out.getClockWise();
-                    boolean step = !cells.containsKey(pos.relative(out)) && !cells.containsKey(pos.relative(vertical))
-                        && !cells.containsKey(pos.relative(out).relative(vertical))
-                        && cells.containsKey(pos.relative(out.getOpposite())) && cells.containsKey(pos.relative(vertical.getOpposite()))
-                        && isSkin(pos.relative(along)) && isSkin(pos.relative(along.getOpposite()));
-                    if (step) {
-                        found++;
-                        chosen = fairing.setValue(FairingBlock.FACING, out)
-                            .setValue(FairingBlock.HALF, vertical == Direction.UP ? Half.TOP : Half.BOTTOM);
-                    }
-                }
-            }
-            if (found == 1) {
+            BlockState chosen = stepFairing(pos, fairing);
+            if (chosen != null) {
                 cut.put(pos, chosen);
             }
         }
         cells.putAll(cut);
+    }
+
+    @Nullable
+    private BlockState stepFairing(BlockPos pos, BlockState fairing) {
+        BlockState chosen = null;
+        int found = 0;
+        for (Direction out : Direction.Plane.HORIZONTAL) {
+            for (Direction vertical : new Direction[]{Direction.UP, Direction.DOWN}) {
+                Direction along = out.getClockWise();
+                boolean step = !cells.containsKey(pos.relative(out)) && !cells.containsKey(pos.relative(vertical))
+                    && !cells.containsKey(pos.relative(out).relative(vertical))
+                    && cells.containsKey(pos.relative(out.getOpposite())) && cells.containsKey(pos.relative(vertical.getOpposite()))
+                    && isSkin(pos.relative(along)) && isSkin(pos.relative(along.getOpposite()));
+                if (step) {
+                    found++;
+                    chosen = fairing.setValue(FairingBlock.FACING, out)
+                        .setValue(FairingBlock.HALF, vertical == Direction.UP ? Half.TOP : Half.BOTTOM);
+                }
+            }
+        }
+        return found == 1 ? chosen : null;
     }
 
     private boolean isSkin(BlockPos pos) {
@@ -821,13 +843,7 @@ public final class AirframeLayout implements Layout {
             Map<Integer, List<BlockPos>> rows = new HashMap<>();
             for (int y = 0; y <= HEIGHT * scale; y++) {
                 for (int z = 0; z <= last; z++) {
-                    for (int x = side > 0 ? 0 : -1; Math.abs(x) <= halfWidth; x += side) {
-                        BlockState state = stateAt(x, y, z);
-                        boolean skin = state.is(palette.hull().getBlock()) || state.is(palette.light().getBlock());
-                        if (skin && Windscreen.covers((y + 0.5) / scale, (z + 0.5) / scale)) {
-                            rows.computeIfAbsent(y, ignored -> new ArrayList<>()).add(new BlockPos(x, y, z));
-                        }
-                    }
+                    windscreenCells(side, y, z, halfWidth, rows);
                 }
             }
             for (double post : Windscreen.SIDE_POSTS) {
@@ -836,11 +852,25 @@ public final class AirframeLayout implements Layout {
                     .min(Comparator.comparingDouble(pos -> Math.abs(facing(pos) - post)))
                     .ifPresent(pos -> stations.put(post, pos.getZ()));
             }
-            for (List<BlockPos> row : rows.values()) {
-                for (BlockPos pos : row) {
-                    if (windscreenAt(pos)) {
-                        set(pos.getX(), pos.getY(), pos.getZ(), glass);
-                    }
+            glazeWindscreen(rows, glass);
+        }
+    }
+
+    private void windscreenCells(int side, int y, int z, int halfWidth, Map<Integer, List<BlockPos>> rows) {
+        for (int x = side > 0 ? 0 : -1; Math.abs(x) <= halfWidth; x += side) {
+            BlockState state = stateAt(x, y, z);
+            boolean skin = state.is(palette.hull().getBlock()) || state.is(palette.light().getBlock());
+            if (skin && Windscreen.covers((y + 0.5) / scale, (z + 0.5) / scale)) {
+                rows.computeIfAbsent(y, ignored -> new ArrayList<>()).add(new BlockPos(x, y, z));
+            }
+        }
+    }
+
+    private void glazeWindscreen(Map<Integer, List<BlockPos>> rows, BlockState glass) {
+        for (List<BlockPos> row : rows.values()) {
+            for (BlockPos pos : row) {
+                if (windscreenAt(pos)) {
+                    set(pos.getX(), pos.getY(), pos.getZ(), glass);
                 }
             }
         }
@@ -933,20 +963,24 @@ public final class AirframeLayout implements Layout {
             int z = station + dz;
             for (int y = 0; y < floorY; y++) {
                 if (stateAt(0, y, z).is(palette.hull().getBlock()) && isOpen(0, y + 1, z)) {
-                    BlockPos laid = new BlockPos(0, y, z);
-                    bay = laid;
-                    set(0, y, z, SkylinersRegistry.DROP_BAY.get().defaultBlockState());
-                    if (dropRelease != null) {
-                        BlockPos at = dropRelease;
-                        fittings.put(at, (blockEntity, rotation) -> {
-                            if (blockEntity instanceof DropReleaseBlockEntity control) {
-                                control.configure(laid.subtract(at).rotate(rotation));
-                            }
-                        });
-                    }
+                    layDropBay(y, z);
                     return;
                 }
             }
+        }
+    }
+
+    private void layDropBay(int y, int z) {
+        BlockPos laid = new BlockPos(0, y, z);
+        bay = laid;
+        set(0, y, z, SkylinersRegistry.DROP_BAY.get().defaultBlockState());
+        if (dropRelease != null) {
+            BlockPos at = dropRelease;
+            fittings.put(at, (blockEntity, rotation) -> {
+                if (blockEntity instanceof DropReleaseBlockEntity control) {
+                    control.configure(laid.subtract(at).rotate(rotation));
+                }
+            });
         }
     }
 
@@ -1017,11 +1051,7 @@ public final class AirframeLayout implements Layout {
             for (int side : new int[]{1, -1}) {
                 BlockState facingIn = SeatbeltSignBlock.plaque(sign, side > 0 ? Direction.WEST : Direction.EAST);
                 wallSign(side, z, new int[]{head, head + 1, head - 1}, facingIn, signs);
-                for (int at : new int[]{z, z + 1, z - 1}) {
-                    if (upperDeck != null && upperDeck.walkwayBeside(side, at) && wallSign(side, at, upperRows, facingIn, signs) != null) {
-                        break;
-                    }
-                }
+                upperDeckSign(side, z, upperRows, facingIn, signs);
             }
         }
         if (seatbeltSwitch == null || signs.isEmpty()) {
@@ -1029,14 +1059,25 @@ public final class AirframeLayout implements Layout {
         }
         BlockPos at = seatbeltSwitch;
         List<BlockPos> curtains = frontToBack(CurtainBlock::isCurtain);
-        fittings.put(at, (blockEntity, rotation) -> {
-            if (blockEntity instanceof LinkedControlBlockEntity control) {
-                control.configure(Map.of(SeatbeltSwitchBlock.SIGNS, offsets(at, signs, rotation)));
+        fittings.put(at, (blockEntity, rotation) -> fitSeatbeltSwitch(blockEntity, rotation, at, signs, curtains));
+    }
+
+    private void upperDeckSign(int side, int z, int[] upperRows, BlockState facingIn, List<BlockPos> signs) {
+        for (int at : new int[]{z, z + 1, z - 1}) {
+            if (upperDeck != null && upperDeck.walkwayBeside(side, at) && wallSign(side, at, upperRows, facingIn, signs) != null) {
+                return;
             }
-            if (blockEntity instanceof SeatbeltSwitchBlockEntity seatbelts) {
-                seatbelts.configureCurtains(offsets(at, curtains, rotation));
-            }
-        });
+        }
+    }
+
+    private void fitSeatbeltSwitch(BlockEntity blockEntity, Rotation rotation, BlockPos at, List<BlockPos> signs,
+                                   List<BlockPos> curtains) {
+        if (blockEntity instanceof LinkedControlBlockEntity control) {
+            control.configure(Map.of(SeatbeltSwitchBlock.SIGNS, offsets(at, signs, rotation)));
+        }
+        if (blockEntity instanceof SeatbeltSwitchBlockEntity seatbelts) {
+            seatbelts.configureCurtains(offsets(at, curtains, rotation));
+        }
     }
 
     @Nullable
@@ -1521,19 +1562,23 @@ public final class AirframeLayout implements Layout {
 
     private int cockpitDoorRows(int deck, int z) {
         for (int rows = CockpitDoorBlock.MOST_ROWS; rows >= CockpitDoorBlock.MOST_ROWS - 1; rows--) {
-            boolean fits = true;
-            for (int y = deck + 1; y <= deck + rows && fits; y++) {
-                for (int x = COCKPIT_DOOR_LEFT; x < COCKPIT_DOOR_LEFT + CockpitDoorBlock.COLUMNS && fits; x++) {
-                    for (int behind = 0; behind <= CockpitDoorBlock.PANEL_WIDTH && fits; behind++) {
-                        fits = isOpen(x, y, z + behind);
-                    }
-                }
-            }
-            if (fits) {
+            if (cockpitDoorFits(deck, z, rows)) {
                 return rows;
             }
         }
         return 0;
+    }
+
+    private boolean cockpitDoorFits(int deck, int z, int rows) {
+        boolean fits = true;
+        for (int y = deck + 1; y <= deck + rows && fits; y++) {
+            for (int x = COCKPIT_DOOR_LEFT; x < COCKPIT_DOOR_LEFT + CockpitDoorBlock.COLUMNS && fits; x++) {
+                for (int behind = 0; behind <= CockpitDoorBlock.PANEL_WIDTH && fits; behind++) {
+                    fits = isOpen(x, y, z + behind);
+                }
+            }
+        }
+        return fits;
     }
 
     private void autopilotScreen(int bottom, int z, BlockPos autopilot) {
@@ -1925,37 +1970,13 @@ public final class AirframeLayout implements Layout {
         for (int z = firstZ; z <= lastZ; z++) {
             for (int y = centreYb - reach; y <= centreYb + reach; y++) {
                 for (int xb = centreX - reach; xb <= centreX + reach; xb++) {
-                    if (!inNacelle(x, centreY, front, xb, y, z)) {
-                        continue;
-                    }
-                    BlockState state = palette.hull();
-                    if (!inNacelle(x, centreY, front, xb, y, z - 1)) {
-                        if (inMouth(x, centreY, front, xb, y, z)) {
-                            state = palette.intake();
-                        }
-                    } else if (!inNacelle(x, centreY, front, xb, y, z + 1)) {
-                        double radius = nacelleRadius((z + 0.5) / scale - front);
-                        double off = Math.hypot(xb / scale - x, (y + 0.5) / scale - centreY);
-                        if (off <= Math.max(0.85 * radius, 0.5 / scale)) {
-                            state = palette.engine().orElse(palette.intake());
-                            if (palette.engine().isPresent()) {
-                                fullThrust(new BlockPos(xb, y, z), SkylinersConfig.ENGINE_FLAMES.get());
-                                set(xb, y, z - 1, SkylinersRegistry.THRUST_RELAY.get().defaultBlockState());
-                                engineRelays.computeIfAbsent(x, ignored -> new ArrayList<>()).add(new BlockPos(xb, y, z - 1));
-                            }
-                        }
-                    }
-                    set(xb, y, z, state);
+                    nacelleCell(x, centreY, front, xb, y, z);
                 }
             }
         }
         engineRelays.getOrDefault(x, List.of()).stream()
             .min(Comparator.comparingDouble(relay -> Math.hypot(relay.getX() - x * scale, relay.getY() - centreY * scale)))
-            .ifPresent(core -> {
-                set(core.getX(), core.getY(), core.getZ(),
-                    SkylinersRegistry.ENGINE_CORE.get().defaultBlockState().setValue(EngineCoreBlock.FACING, Direction.NORTH));
-                fitIntake(core, x, centreY, front);
-            });
+            .ifPresent(core -> layEngineCore(core, x, centreY, front));
         int pylonFrom = (int) Math.floor((front + 1.5) * scale);
         int pylonTo = (int) Math.floor((front + NACELLE_LENGTH - 1) * scale);
         int pylonTop = (int) Math.ceil(wingY(Math.abs(x)) * scale);
@@ -1969,6 +1990,36 @@ public final class AirframeLayout implements Layout {
             }
         }
         roundNacelle(x, centreY, front);
+    }
+
+    private void nacelleCell(double x, double centreY, double front, int xb, int y, int z) {
+        if (!inNacelle(x, centreY, front, xb, y, z)) {
+            return;
+        }
+        BlockState state = palette.hull();
+        if (!inNacelle(x, centreY, front, xb, y, z - 1)) {
+            if (inMouth(x, centreY, front, xb, y, z)) {
+                state = palette.intake();
+            }
+        } else if (!inNacelle(x, centreY, front, xb, y, z + 1)) {
+            double radius = nacelleRadius((z + 0.5) / scale - front);
+            double off = Math.hypot(xb / scale - x, (y + 0.5) / scale - centreY);
+            if (off <= Math.max(0.85 * radius, 0.5 / scale)) {
+                state = palette.engine().orElse(palette.intake());
+                if (palette.engine().isPresent()) {
+                    fullThrust(new BlockPos(xb, y, z), SkylinersConfig.ENGINE_FLAMES.get());
+                    set(xb, y, z - 1, SkylinersRegistry.THRUST_RELAY.get().defaultBlockState());
+                    engineRelays.computeIfAbsent(x, ignored -> new ArrayList<>()).add(new BlockPos(xb, y, z - 1));
+                }
+            }
+        }
+        set(xb, y, z, state);
+    }
+
+    private void layEngineCore(BlockPos core, double x, double centreY, double front) {
+        set(core.getX(), core.getY(), core.getZ(),
+            SkylinersRegistry.ENGINE_CORE.get().defaultBlockState().setValue(EngineCoreBlock.FACING, Direction.NORTH));
+        fitIntake(core, x, centreY, front);
     }
 
     private void fitIntake(BlockPos core, double x, double centreY, double front) {
@@ -2000,19 +2051,26 @@ public final class AirframeLayout implements Layout {
             }
             for (int y = centreYb - reach; y <= centreYb + reach; y++) {
                 for (int xb = centreX - reach; xb <= centreX + reach; xb++) {
-                    BlockPos pos = new BlockPos(xb, y, z);
-                    int shape = nacelleShape(x, centreY, front, xb, y, z);
-                    boolean surface = inNacelle(x, centreY, front, xb, y, z)
-                        ? stateAt(xb, y, z).is(palette.hull().getBlock()) && openSurface(x, centreY, front, pos)
-                        : shape > ShellGeometry.WHOLE && !has(xb, y, z)
-                            && (inNacelle(x, centreY, front, xb - 1, y, z) || inNacelle(x, centreY, front, xb + 1, y, z));
-                    if (surface) {
-                        shaped.put(pos, ShellBlock.withShape(shell, Math.max(shape, ShellGeometry.WHOLE)));
-                    }
+                    shapeNacelleCell(x, centreY, front, new BlockPos(xb, y, z), shell, shaped);
                 }
             }
         }
         shaped.forEach((pos, state) -> set(pos.getX(), pos.getY(), pos.getZ(), state));
+    }
+
+    private void shapeNacelleCell(double x, double centreY, double front, BlockPos pos, BlockState shell,
+                                  Map<BlockPos, BlockState> shaped) {
+        int xb = pos.getX();
+        int y = pos.getY();
+        int z = pos.getZ();
+        int shape = nacelleShape(x, centreY, front, xb, y, z);
+        boolean surface = inNacelle(x, centreY, front, xb, y, z)
+            ? stateAt(xb, y, z).is(palette.hull().getBlock()) && openSurface(x, centreY, front, pos)
+            : shape > ShellGeometry.WHOLE && !has(xb, y, z)
+                && (inNacelle(x, centreY, front, xb - 1, y, z) || inNacelle(x, centreY, front, xb + 1, y, z));
+        if (surface) {
+            shaped.put(pos, ShellBlock.withShape(shell, Math.max(shape, ShellGeometry.WHOLE)));
+        }
     }
 
     private boolean openSurface(double x, double centreY, double front, BlockPos pos) {
@@ -2090,12 +2148,7 @@ public final class AirframeLayout implements Layout {
             doorwayFloors.add(new BlockPos(outer, bottom - 1, z));
             for (int row = 0; row < rows; row++) {
                 int y = bottom + row;
-                for (int x = outer - side; x != 0 && has(x, y, z) && !isOpen(x, y, z); x -= side) {
-                    set(x, y, z, Blocks.AIR.defaultBlockState());
-                    if (row == 0) {
-                        doorwayFloors.add(new BlockPos(x, y - 1, z));
-                    }
-                }
+                cutDoorway(side, outer, y, z, row == 0);
                 for (int x = outer; row == 0 && x != 0 && !has(x, y - 1, z); x -= side) {
                     set(x, y - 1, z, palette.hull());
                 }
@@ -2108,6 +2161,15 @@ public final class AirframeLayout implements Layout {
                 if (frame && !has(outer, y, z)) {
                     set(outer, y, z, palette.hull());
                 }
+            }
+        }
+    }
+
+    private void cutDoorway(int side, int outer, int y, int z, boolean bottomRow) {
+        for (int x = outer - side; x != 0 && has(x, y, z) && !isOpen(x, y, z); x -= side) {
+            set(x, y, z, Blocks.AIR.defaultBlockState());
+            if (bottomRow) {
+                doorwayFloors.add(new BlockPos(x, y - 1, z));
             }
         }
     }
@@ -2241,11 +2303,8 @@ public final class AirframeLayout implements Layout {
         int laid = length;
         fittings.put(controller, (blockEntity, rotation) -> {
             if (blockEntity instanceof AirstairBlockEntity airstairs) {
-                airstairs.configure(servedDoor.rotate(rotation), rise, laid, sections, inset, hatch.stream().map(part -> {
-                    BlockPos offset = part.offset().rotate(rotation);
-                    BlockState turned = part.state().rotate(blockEntity.getLevel(), blockEntity.getBlockPos().offset(offset), rotation);
-                    return new AirstairControllerBlockEntity.Step(offset, turned);
-                }).toList());
+                airstairs.configure(servedDoor.rotate(rotation), rise, laid, sections, inset,
+                    hatch.stream().map(part -> turnedStep(part, blockEntity, rotation)).toList());
             }
         });
 
@@ -2256,6 +2315,13 @@ public final class AirframeLayout implements Layout {
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.NORTH));
             callButton = new BlockPos(0, callY, noseZ - 1);
         }
+    }
+
+    private static AirstairControllerBlockEntity.Step turnedStep(AirstairControllerBlockEntity.Step part,
+                                                                 BlockEntity blockEntity, Rotation rotation) {
+        BlockPos offset = part.offset().rotate(rotation);
+        BlockState turned = part.state().rotate(blockEntity.getLevel(), blockEntity.getBlockPos().offset(offset), rotation);
+        return new AirstairControllerBlockEntity.Step(offset, turned);
     }
 
     private List<AirstairControllerBlockEntity.Step> stairHatch(HullDoor served, BlockPos controller) {
@@ -2731,20 +2797,22 @@ public final class AirframeLayout implements Layout {
     }
 
     private void assembler() {
-        palette.assembler().ifPresent(state -> {
-            if (assemblerSpot != null && isOpen(assemblerSpot.getX(), assemblerSpot.getY(), assemblerSpot.getZ())) {
-                set(assemblerSpot.getX(), assemblerSpot.getY(), assemblerSpot.getZ(), state);
-                assemblerAt = assemblerSpot;
+        palette.assembler().ifPresent(this::placeAssembler);
+    }
+
+    private void placeAssembler(BlockState state) {
+        if (assemblerSpot != null && isOpen(assemblerSpot.getX(), assemblerSpot.getY(), assemblerSpot.getZ())) {
+            set(assemblerSpot.getX(), assemblerSpot.getY(), assemblerSpot.getZ(), state);
+            assemblerAt = assemblerSpot;
+            return;
+        }
+        for (int z = (int) Math.round(0.7 * NOSE_LENGTH * scale); z < LENGTH * scale; z++) {
+            if (isOpen(0, floorY + 1, z) && isCabinFloor(0, floorY, z)) {
+                set(0, floorY + 1, z, state);
+                assemblerAt = new BlockPos(0, floorY + 1, z);
                 return;
             }
-            for (int z = (int) Math.round(0.7 * NOSE_LENGTH * scale); z < LENGTH * scale; z++) {
-                if (isOpen(0, floorY + 1, z) && isCabinFloor(0, floorY, z)) {
-                    set(0, floorY + 1, z, state);
-                    assemblerAt = new BlockPos(0, floorY + 1, z);
-                    return;
-                }
-            }
-        });
+        }
     }
 
     private void cabinControls() {
