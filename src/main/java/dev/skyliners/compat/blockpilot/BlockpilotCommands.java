@@ -71,54 +71,22 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
-/**
- * Commands Skyliners gives Blockpilot, for an agent play-testing its airframes, each run on the integrated server for
- * the player: what a zeppelin's autopilot is doing ({@code skyliners:zeppelin}, to sample through a flight), setting
- * the nearest autopilot as its settings screen would ({@code skyliners:autopilot}), and laying an airframe down in
- * front of the player and waiting until it stands ({@code skyliners:build}), which of a zeppelin's blocks its
- * assembly would leave behind ({@code skyliners:assembly}), and a fingerprint of an airframe's layout, to show a change
- * to how it is laid out moves no block ({@code skyliners:layout}), the blocks on an airframe's outside that hang in the
- * air off it ({@code skyliners:floating}), what stands through a zeppelin's flank screens and where they are not solid
- * ({@code skyliners:flankscreens}), repainting the nearest zeppelin
- * ({@code skyliners:livery}), and the space weather over the nearest rocket or freighter, or bringing some over her
- * ({@code skyliners:spaceweather}); and, on the client, whether the player sees from a laser cannon's sight
- * ({@code skyliners:gunner}), what it last drew of a laser bolt ({@code skyliners:bolts}) and of a freighter
- * stretching into a hyperspace jump and out of it ({@code skyliners:stretch}), whether a flare has its ship's
- * screens dark ({@code skyliners:screens}), and whether the orrery nearest draws its planetarium's sky
- * ({@code skyliners:planetarium}). Only loaded when
- * Blockpilot is installed (see {@link dev.skyliners.compat.Blockpilot}).
- */
 public final class BlockpilotCommands {
-    /** How far from the player an autopilot is looked for, in blocks: past a zeppelin's length. */
     private static final double REACH = 600;
-    /** How many of the blocks an assembly would leave behind are named, to find them by. */
     private static final int FIRST_LEFT = 5;
-    /** How many of the blocks found hanging on an airframe's outside are named, to find them by. */
     private static final int FIRST_HANGING = 40;
-    /**
-     * The sizes a zeppelin can be built at, as the build and layout commands name them, in the order of
-     * {@link ZeppelinSize}'s: "full" is a word Blockpilot keeps for itself.
-     */
     private static final List<String> SIZES = List.of("half", "whole");
-    /**
-     * Looking for dark spots: how far round the player across, below and above, in blocks; the least block light a
-     * spot should have; and the sky light from which a spot is out under the sky, even in a ship's shade, rather than
-     * shut in inside her, in light levels.
-     */
     private static final int DARK_RADIUS = 48;
     private static final int DARK_BELOW = 16;
     private static final int DARK_ABOVE = 24;
     private static final int DARK_LEAST = 4;
     private static final int DARK_SKY = 1;
-    /** How far round the nearest autopilot its airliner's laser switch is looked for, in blocks every way. */
     private static final int LASER_SWITCH_REACH = 12;
-    /** The kinds of space weather, as the space weather command names them. */
     private static final List<String> WEATHER_KINDS = Arrays.stream(SpaceWeather.Kind.values()).map(SpaceWeather.Kind::getSerializedName).toList();
 
     private BlockpilotCommands() {
     }
 
-    /** Gives Blockpilot the commands, while the mod loads (see {@link dev.skyliners.compat.Blockpilot#register}). */
     public static void register() {
         BlockpilotApi.register(Skyliners.MOD_ID, CommandSpec.query("zeppelin", (context, args) -> zeppelin())
             .onServer()
@@ -359,11 +327,6 @@ public final class BlockpilotCommands {
             .example("skyliners:build zeppelin"));
     }
 
-    /**
-     * The mod's blocks with a state that has a shape to aim at and none to bump into, asked for the player as they
-     * would bump into it: a block drawn with a body is solid as drawn, so only what must be walked through for what it
-     * does is listed.
-     */
     private static Result walkthrough() throws CommandException {
         CollisionContext walker = CollisionContext.of(player());
         List<String> through = new ArrayList<>();
@@ -377,7 +340,6 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("count", through.size()).tag("blocks", String.join(",", through)));
     }
 
-    /** The way the LED strip laid by hand at a block runs through it, as the strip query reads it. */
     private static Result strip(Args args) throws CommandException {
         BlockPos at = new BlockPos(args.intOption("x", 0), args.intOption("y", 0), args.intOption("z", 0));
         BlockState state = player().serverLevel().getBlockState(at);
@@ -391,15 +353,10 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("path", end(path.first()) + " " + end(path.second())).tag("wrap", wrap));
     }
 
-    /** An end of a strip's way as the strip query gives it: the face it lies on and the edge it leaves by. */
     private static String end(StripPath.End end) {
         return end.face().getSerializedName() + ":" + end.edge().getSerializedName();
     }
 
-    /**
-     * Whether a state has a shape to aim at but none to bump into, for whoever asks; one whose shapes cannot be asked
-     * for away from a level counts as such, so the block is named rather than the whole query failing.
-     */
     private static boolean hollow(BlockState state, CollisionContext walker) {
         try {
             return !state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, walker).isEmpty()
@@ -409,13 +366,11 @@ public final class BlockpilotCommands {
         }
     }
 
-    /** Whether the orrery this client drew nearest its player draws its sky, as the planetarium query reads it. */
     private static Result planetarium() {
         Boolean sky = OrreryBlockEntity.clientSkyNearest.get();
         return Result.ok(new Fields().tag("seen", sky != null).tag("sky", Boolean.TRUE.equals(sky)));
     }
 
-    /** What this client's player sees from a laser cannon's sight, on the client, as its gunner's view tells it. */
     private static Result gunner() {
         LaserCannonBlockEntity.Sighting sighting = LaserCannonBlockEntity.clientSighting.get();
         if (sighting == null) {
@@ -592,11 +547,6 @@ public final class BlockpilotCommands {
             .tag("first_stuck", firstStuck));
     }
 
-    /**
-     * The spots round the player inside the mod's ships someone could stand in, a floor of the mod's under them that
-     * holds them, room for their head and out of the sky's light, lit by lamps less than the least asked for; and of
-     * those unlit, the ones whose floor lets a monster spawn on it.
-     */
     private static Result dark(Args args) throws CommandException {
         ServerPlayer player = player();
         ServerLevel level = player.serverLevel();
@@ -618,10 +568,6 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("dark", dark.size()).tag("unlit", unlit).tag("spawnable", spawnable).tag("first", first));
     }
 
-    /**
-     * The block light at a spot someone could stand in inside one of the mod's ships, out of the sky's light; -1 for any
-     * other spot.
-     */
     private static int standableLight(ServerLevel level, BlockPos at) {
         BlockPos below = at.below();
         boolean room = level.getBlockState(at).getCollisionShape(level, at).isEmpty()
@@ -673,7 +619,6 @@ public final class BlockpilotCommands {
         return Result.error("no_laser_switch");
     }
 
-    /** The settings the screen offers, with what the command sets in place of them. */
     private static AutopilotBlockEntity.Settings settings(AutopilotBlockEntity.Settings offered, Args args) throws CommandException {
         int altitude = args.intOption("altitude", offered.altitude());
         int speed = args.intOption("speed", offered.speed());
@@ -714,7 +659,6 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("blocks", layout.size()).tag("fingerprint", Long.toHexString(sum[0])));
     }
 
-    /** The blocks on an airframe's outside that hang in the air, found in its layout (see {@link OutsideContact}). */
     private static Result floating(Args args) throws CommandException {
         OutsideContact.Findings found = OutsideContact.of(layout(args.word("what"), size(args)));
         List<OutsideContact.Hanging> hanging = new ArrayList<>(found.loose());
@@ -728,7 +672,6 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("loose", found.loose().size()).tag("floating", found.floating().size()).tag("kinds", kinds).tag("first", first));
     }
 
-    /** What stands through a zeppelin's flank screens and where they are open, found in her layout (see {@link ScreenContact}). */
     private static Result flankScreens(Args args) throws CommandException {
         ZeppelinSize size = size(args);
         ScreenContact.Findings found = ScreenContact.of(layout(args.word("what"), size), size);
@@ -739,14 +682,12 @@ public final class BlockpilotCommands {
         return Result.ok(new Fields().tag("through", found.through().size()).tag("open", found.open().size()).tag("tried", found.tried()).tag("first", first));
     }
 
-    /** Scrambles a number's bits (SplitMix64's finaliser), so a sum of scrambled numbers fingerprints a set of them. */
     private static long mix(long value) {
         long z = (value ^ (value >>> 30)) * 0xbf58476d1ce4e5b9L;
         z = (z ^ (z >>> 27)) * 0x94d049bb133111ebL;
         return z ^ (z >>> 31);
     }
 
-    /** The size a command asks a zeppelin to be built at: full size unless it says. */
     private static ZeppelinSize size(Args args) {
         int named = args.hasOption("size") ? SIZES.indexOf(args.option("size")) : -1;
         return named < 0 ? ZeppelinSize.FULL : ZeppelinSize.values()[named];
@@ -784,7 +725,6 @@ public final class BlockpilotCommands {
             : Result.ok(new Fields().tag("blocks", blocks).tag("nose", nose.getX() + "," + nose.getY() + "," + nose.getZ()));
     }
 
-    /** What this client last made of the newest laser bolt it was sent, on the client, as its drawing tells it. */
     private static Result bolts() {
         LaserBolt.Seen seen = LaserBolt.clientSeen.get();
         if (seen == null) {
@@ -796,7 +736,6 @@ public final class BlockpilotCommands {
         return Result.ok(at == null ? fields : fields.tag("from_camera", round(at.x) + "," + round(at.y) + "," + round(at.z)));
     }
 
-    /** What this client drew of a boarding ramp's latest swing. */
     private static Result ramp() {
         BoardingRamp.Drawn drawn = BoardingRamp.clientDrawn.get();
         if (drawn == null) {
@@ -806,7 +745,6 @@ public final class BlockpilotCommands {
             .tag("back", round(drawn.back())).tag("jump", round(drawn.jump())));
     }
 
-    /** What this client last drew of a freighter stretching into a jump and out of it, watched from outside. */
     private static Result stretch() {
         HyperspaceWake.Stretched seen = HyperspaceWake.clientStretched.get();
         if (seen == null) {
@@ -816,10 +754,6 @@ public final class BlockpilotCommands {
             .tag("coming", round(seen.coming())).tag("coming_frames", seen.comingFrames()));
     }
 
-    /**
-     * The repair board nearest the player, where it is in the world, and how it stands; given {@code every}, how long
-     * every ship flies between faults from now on, for play-testing, first.
-     */
     private static Result repairs(Args args) throws CommandException {
         ServerPlayer player = player();
         if (args.hasOption("every")) {
@@ -843,7 +777,6 @@ public final class BlockpilotCommands {
             .tag("flying", report.flying()).tag("flown", report.flown()).tag("next", report.nextAfter()).tag("spots", report.spots()));
     }
 
-    /** The player hosting the single player game Blockpilot drives. */
     private static ServerPlayer player() throws CommandException {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         ServerPlayer host = server == null || server.getSingleplayerProfile() == null ? null
@@ -854,7 +787,6 @@ public final class BlockpilotCommands {
         return host;
     }
 
-    /** The autopilot nearest the player, where it is in the world, within {@link #REACH}; null for none. */
     @Nullable
     private static AutopilotBlockEntity nearest(ServerPlayer player) {
         AutopilotBlockEntity nearest = null;

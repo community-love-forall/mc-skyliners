@@ -15,21 +15,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 
-/**
- * Lays down a launch pad for the rocket (see {@link LaunchPad}). Used on the ground, the deck takes the place of the
- * layer clicked, its front edge two blocks past the block clicked and centred on it, stretching away the way the player
- * faces. It refuses when anything stands over the deck, unless the player sneaks, which builds straight through it.
- * Held, it shows where the deck would go (see {@code BlueprintPreview}).
- */
 public class LaunchPadBlueprintItem extends Item {
-    /** How far past the block clicked the deck's front edge is, so the player is not standing on it. */
     private static final int AHEAD = 2;
 
     public LaunchPadBlueprintItem(Properties properties) {
         super(properties);
     }
 
-    /** The middle of the deck a pad built from a block, the way a player looks, would have. */
     public static BlockPos middle(BlockPos clicked, Direction along) {
         return clicked.relative(along, AHEAD + LaunchPad.halfAt(SkylinersConfig.SCALE.get()));
     }

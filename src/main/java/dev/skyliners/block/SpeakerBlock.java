@@ -8,10 +8,6 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-/**
- * A big black speaker cabinet for the secret techno room, its cones on the face FACING looks out of; the music comes
- * from the room as a whole (see the client's {@code TechnoRoom}), so it is only to look at.
- */
 public class SpeakerBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<SpeakerBlock> CODEC = simpleCodec(SpeakerBlock::new);
 
@@ -30,7 +26,6 @@ public class SpeakerBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Put down by hand, its cones face whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

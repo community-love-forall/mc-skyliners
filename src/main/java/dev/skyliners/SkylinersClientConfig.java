@@ -3,7 +3,6 @@ package dev.skyliners;
 import dev.skyliners.client.BurnerSmoke;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Client settings: what each player feels and sees aboard the airliner, and how much their computer draws for it. */
 public final class SkylinersClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue CAMERA_SHAKE;

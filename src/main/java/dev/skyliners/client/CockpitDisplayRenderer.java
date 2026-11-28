@@ -24,41 +24,15 @@ import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/**
- * Draws a panel of the flight deck's curved row from the block holding it (see {@link CockpitDisplayBlockEntity}): a
- * slim dark screen standing a block over the floor, turned toward the seats, on a desk whose top slopes down toward
- * them at 45 degrees (see {@link CockpitCasing}), with the touch keys on the slope (see {@link CockpitKeysArt}, {@link
- * AutopilotDeskArt} and {@link TillerArt}). On the screen, inside the bezel, what it shows: a pilot's flight display,
- * the same as the one set into the panel in older airliners (see {@link FlightDisplayRenderer}), as large as it fits;
- * the moving map, as the autopilot screen of older airliners draws it, with what the autopilot is doing over it and how
- * the airliner flies under it; the systems page's tiles; or an outside camera's live picture with its buttons, as on
- * the camera display (see {@link TailCameraDisplayRenderer}). The screen and the slope are each only drawn with the
- * camera in front of them; the casing shows from every side. Where the player looks at the screen or the slope from
- * within reach, a little pointer follows the look, and the key under it lights up as every touch panel's tiles do (see
- * {@link TouchPanelArt}), so whoever is about to touch it sees what the touch will work. The panel runs through its
- * blocks at a slant, so the block the crosshair rests on cannot say where on it the look falls: the look is carried on
- * to the screen's face and the slope instead, as the server carries it when the panel is touched.
- */
 public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDisplayBlockEntity> {
-    /** The casing round the glass, in blocks. */
     private static final float BEZEL = 0.06F;
-    /** Each layer of the face lifted off the one below. */
     private static final float LAYER = 0.002F;
     private static final float TEXT_LIFT = 0.01F;
-    /** Text size on the map panel: blocks per font pixel. */
     private static final float TEXT = 1 / 150F;
-    /**
-     * The map panel's lines of text: how far in from the bezel they start, in blocks, and the least gap between the
-     * text against one side and the text against the other, in font pixels; where they would come closer, both are
-     * drawn smaller, so a wide circle's radius or a long way out never writes one over the other.
-     */
     private static final double TEXT_INSET = 0.05;
     private static final int TEXT_GAP = 8;
-    /** The map panel's header and readout lines, how tall each is, in blocks. */
     private static final float LINE = 0.16F;
-    /** How far round the holding block the panel can reach, for whether it is in view, in blocks. */
     private static final double REACH = 4;
-    /** The pointer: its dot's radius and its dark ring's, in blocks. */
     private static final double POINTER = 0.022;
     private static final double POINTER_RING = 0.034;
     private static final int POINTER_DARK = 0xFF05080D;
@@ -66,27 +40,17 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
 
     private static final int GLASS = AutopilotScreenRenderer.GLASS;
 
-    /** Where the player's look meets the panel, within reach: on its screen or its slope, in blocks from its corner. */
     record Pointer(boolean onSlope, double across, double up) {
-        /**
-         * The key a pointer rests on among the keys of the slope or the screen, as touching there would work it; null
-         * for no pointer, or one on the other.
-         */
         @Nullable
         static CockpitKeys.Key key(@Nullable Pointer pointer, boolean onSlope, CockpitKeys.Keys keys) {
             return pointer == null || pointer.onSlope() != onSlope ? null : keys.at(pointer.across(), pointer.up());
         }
 
-        /**
-         * The camera button along the bottom of the screen's picture a pointer rests on: its place in the row (see
-         * {@link CameraButtons}); -1 for none.
-         */
         static int cameraButton(@Nullable Pointer pointer, int cameras) {
             return pointer == null || pointer.onSlope() ? -1 : CameraButtons.layout(cameras).at(pointer.across(), pointer.up());
         }
     }
 
-    /** Records the airliner's track for the map as long as the panel is near, seen or not. */
     @Override
     public boolean shouldRender(CockpitDisplayBlockEntity display, Vec3 camera) {
         Level level = display.getLevel();
@@ -105,7 +69,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         }
         float width = panel.width();
         pose.pushPose();
-        // Onto the floor under the screen's bottom left corner: x along it to the right, y up, z out toward the seats.
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-display.facing().toYRot()));
         pose.translate(panel.leftX(), 0, panel.leftZ());
@@ -119,10 +82,8 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
             face(display, level, pose, buffers, width, panel.height(), partialTick, pointer);
             pose.popPose();
         }
-        // The slope faces up and out at 45 degrees, through its front edge.
         if (panel.desk() > 0 && eye.y - (panel.bottom() - panel.desk()) + eye.z - panel.desk() > 0) {
             pose.pushPose();
-            // Onto the slope's front left corner: x along it, y up the slope toward the screen, z out of it.
             pose.translate(0, panel.bottom() - panel.desk(), panel.desk());
             pose.mulPose(Axis.XP.rotationDegrees(-45));
             if (display.desk() == CockpitDisplayBlockEntity.Desk.AUTOPILOT) {
@@ -140,10 +101,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         pose.popPose();
     }
 
-    /**
-     * Where the player's look meets the panel, on its screen or its slope, whichever it meets first, if it does within
-     * the player's reach; null otherwise. Worked out in the panel's own frame, the pose's, from the view.
-     */
     @Nullable
     private static Pointer pointer(PoseStack.Pose pose, CockpitDisplayBlockEntity.Panel panel) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -156,7 +113,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         double reach = player.blockInteractionRange();
         Pointer best = null;
         double nearest = reach;
-        // The screen's face: the plane z = 0, from its bottom edge up.
         double t = look.z < 0 ? -eye.z / look.z : -1;
         if (t > 0 && t < nearest && within(eye.x + look.x * t, eye.y + look.y * t - panel.bottom(), panel.width(), panel.height())) {
             best = new Pointer(false, eye.x + look.x * t, eye.y + look.y * t - panel.bottom());
@@ -165,7 +121,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         if (panel.desk() <= 0) {
             return best;
         }
-        // The slope: through its front edge, facing up and out at 45 degrees; up it runs back and up.
         double frontY = panel.bottom() - panel.desk();
         double facing = (look.y + look.z) / Math.sqrt(2);
         t = facing < 0 ? -((eye.y - frontY) + (eye.z - panel.desk())) / Math.sqrt(2) / facing : -1;
@@ -180,7 +135,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         return across >= 0 && across <= width && up >= 0 && up <= height;
     }
 
-    /** The pointer where the look meets the panel, a white dot ringed in black, over everything. */
     private static void pointer(PoseStack pose, MultiBufferSource buffers, CockpitDisplayBlockEntity.Panel panel, Pointer pointer) {
         pose.pushPose();
         if (pointer.onSlope()) {
@@ -191,16 +145,11 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         }
         Matrix4f matrix = pose.last().pose();
         VertexConsumer shapes = ScreenDrawing.shapes(buffers);
-        // Over everything a key shows, the autopilot's numbers and ghosts too (see AutopilotDeskArt).
         ScreenDrawing.disc(shapes, matrix, pointer.across(), pointer.up(), POINTER_RING, 12, 15 * LAYER, POINTER_DARK);
         ScreenDrawing.disc(shapes, matrix, pointer.across(), pointer.up(), POINTER, 12, 16 * LAYER, POINTER_LIGHT);
         pose.popPose();
     }
 
-    /**
-     * What the screen shows, on its face inside the bezel, from its bottom left corner, the pointer lighting up the key
-     * it rests on there.
-     */
     private static void face(CockpitDisplayBlockEntity display, Level level, PoseStack pose, MultiBufferSource buffers, float width, float height,
                              float partialTick, @Nullable Pointer pointer) {
         switch (display.shows()) {
@@ -211,13 +160,11 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         }
     }
 
-    /** How the airliner the panel is aboard flies; null while it stands as blocks. */
     @Nullable
     private static SableClient.Attitude attitude(CockpitDisplayBlockEntity display, float partialTick) {
         return SableClient.attitude(display, display.facing().getOpposite(), partialTick);
     }
 
-    /** The pilot's flight display, as large as fits inside the bezel, in the middle of the glass. */
     private static void flight(CockpitDisplayBlockEntity display, Level level, PoseStack pose, MultiBufferSource buffers, float width, float height,
                                @Nullable SableClient.Attitude attitude) {
         ScreenDrawing.rect(ScreenDrawing.shapes(buffers), pose.last().pose(), BEZEL, BEZEL, width - BEZEL, height - BEZEL, LAYER, GLASS);
@@ -229,10 +176,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         pose.popPose();
     }
 
-    /**
-     * The moving map, filling the glass but for a line over it saying what the autopilot is doing and one under it
-     * saying how the airliner flies.
-     */
     private static void map(CockpitDisplayBlockEntity display, Level level, PoseStack pose, MultiBufferSource buffers, float width, float height,
                             @Nullable SableClient.Attitude attitude) {
         Matrix4f matrix = pose.last().pose();
@@ -243,7 +186,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         Box map = new Box(BEZEL, BEZEL + LINE, width - BEZEL, height - BEZEL - LINE);
         AutopilotBlockEntity autopilot = display.autopilot();
         MovingMap.draw(fill, matrix, map, display.track(), display.range(), autopilot, here, heading, 2 * LAYER);
-        // Text last: it takes its own buffer, which ends the one the shapes went into.
         Font font = Minecraft.getInstance().font;
         double top = height - BEZEL - LINE / 2;
         double bottom = BEZEL + LINE / 2;
@@ -254,10 +196,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
             AutopilotScreenRenderer.GREY);
     }
 
-    /**
-     * A line of text over or under the map, centred on y: one text against the left of the glass and one against the
-     * right, both drawn smaller where at full size they would run into each other.
-     */
     private static void line(Font font, PoseStack pose, MultiBufferSource buffers, float width, double y, Component left, int leftColour, Component right,
                              int rightColour) {
         double room = width - 2 * (BEZEL + TEXT_INSET);
@@ -267,7 +205,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         ScreenDrawing.text(font, pose, buffers, right, width - BEZEL - TEXT_INSET, y, TEXT_LIFT, size, rightColour, ScreenDrawing.Align.RIGHT);
     }
 
-    /** The systems page: the glass, and its tiles over it, the one under the pointer lit up. */
     private static void systems(CockpitDisplayBlockEntity display, Level level, PoseStack pose, MultiBufferSource buffers, float width, float height,
                                 @Nullable Pointer pointer) {
         ScreenDrawing.rect(ScreenDrawing.shapes(buffers), pose.last().pose(), BEZEL, BEZEL, width - BEZEL, height - BEZEL, LAYER, GLASS);
@@ -277,10 +214,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         pose.popPose();
     }
 
-    /**
-     * An outside camera's live picture or test card over the whole face, and its buttons along the bottom unless they
-     * are on the slope, the one under the pointer lit up.
-     */
     private static void camera(CockpitDisplayBlockEntity display, PoseStack pose, MultiBufferSource buffers, float width, float height,
                                @Nullable Pointer pointer) {
         pose.pushPose();
@@ -291,10 +224,6 @@ public class CockpitDisplayRenderer implements BlockEntityRenderer<CockpitDispla
         pose.popPose();
     }
 
-    /**
-     * No outline round the block aimed at on a panel: the panel runs through its blocks at a slant, and a box round one
-     * of them would stand out of it.
-     */
     public static void hideOutline(RenderHighlightEvent.Block event) {
         Level level = Minecraft.getInstance().level;
         if (level != null && level.getBlockState(event.getTarget().getBlockPos()).getBlock() instanceof CockpitDisplayBlock) {

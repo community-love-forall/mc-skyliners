@@ -29,22 +29,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The laser crossbow's rack on the freighter's entry hall wall, by her ramp: a dark board with two brass pegs, the
- * crossbow lying across them while it is racked (LOADED), which the client's {@code CrossbowRackRenderer} draws there.
- * Use it with an empty hand to take the crossbow down, with a clack; use it holding a laser crossbow to rack it again.
- * An empty rack shows its bare pegs, so anyone sees at once whether the crossbow is there. A crossbow racked cools at
- * once: the one taken down is fresh. With the server config's {@code freighter.laserCrossbow} off it only clicks, as
- * the crossbow would not fire. FACING is the way it faces out from the wall. Its block entity keeps nothing; it is only
- * there for its renderer.
- */
 public class CrossbowRackBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CrossbowRackBlock> CODEC = simpleCodec(CrossbowRackBlock::new);
-    /** Whether the crossbow lies across its pegs. */
     public static final BooleanProperty LOADED = BooleanProperty.create("loaded");
-    /** How loud its clack is, taking the crossbow down or racking it. */
     private static final float CLACK_VOLUME = 0.8F;
-    /** Its board and pegs against the wall, to bump into, by the way it faces. */
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
 
     static {
@@ -69,7 +57,6 @@ public class CrossbowRackBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING, LOADED);
     }
 
-    /** Put up by hand, it faces whoever puts it there, empty. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite())
@@ -81,7 +68,6 @@ public class CrossbowRackBlock extends HorizontalDirectionalBlock implements Ent
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Holding a laser crossbow at an empty rack, it is racked; anything else held is used as it would be anywhere. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
         InteractionHand hand, BlockHitResult hit) {
@@ -98,10 +84,6 @@ public class CrossbowRackBlock extends HorizontalDirectionalBlock implements Ent
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * With an empty hand at a racked crossbow, it is taken down into that hand, the main one, as only an empty main hand
-     * comes here; with the crossbow switched off, only a click.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!state.getValue(LOADED)) {
@@ -118,7 +100,6 @@ public class CrossbowRackBlock extends HorizontalDirectionalBlock implements Ent
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The crossbow racked or taken down, with a clack. */
     private static void rack(Level level, BlockPos pos, BlockState state, boolean loaded) {
         level.setBlock(pos, state.setValue(LOADED, loaded), Block.UPDATE_ALL);
         SoundEvent clack = loaded ? SoundEvents.CROSSBOW_LOADING_END.value() : SoundEvents.ARMOR_EQUIP_IRON.value();

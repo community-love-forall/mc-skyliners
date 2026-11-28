@@ -16,19 +16,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Draws a deck robot's head (see {@link DeckRobotBlock}), turned about its neck toward whoever is nearest within
- * {@link #LOOK_RANGE} (see {@link #look}), all the way round if it must, its cyan visor following them, and back to
- * facing ahead once nobody is near; its body is its block's own model.
- */
 public class DeckRobotRenderer implements BlockEntityRenderer<DeckRobotBlockEntity> {
-    /** Its neck in its model drawn facing north, in pixels (see tools/generate_resources.mjs): its head turns about it. */
     private static final float NECK_X = 8;
     private static final float NECK_Y = 9;
     private static final float NECK_Z = 8;
-    /** How near a player has to be for its head to turn toward them, in blocks. */
     private static final double LOOK_RANGE = 6;
-    /** How far up in its block its head's middle is, and how far round it its head may reach, for leaving it out unseen. */
     private static final float MIDDLE = 0.7F;
     private static final float REACH = 0.6F;
 
@@ -54,7 +46,6 @@ public class DeckRobotRenderer implements BlockEntityRenderer<DeckRobotBlockEnti
         pose.popPose();
     }
 
-    /** Each client tick: its head turned a tick's way toward whoever is nearest within reach, or back to ahead. */
     public static void look(DeckRobotBlockEntity robot) {
         Level level = robot.getLevel();
         if (level == null) {

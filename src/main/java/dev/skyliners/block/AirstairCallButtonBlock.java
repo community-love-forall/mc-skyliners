@@ -9,12 +9,7 @@ import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 
-/**
- * A button for the ground crew, on the nose gear: pressing it works the nearest airstair controller, so someone
- * standing under a closed-up airliner can call its stairs down. Like any button it also powers what it is on.
- */
 public class AirstairCallButtonBlock extends ButtonBlock {
-    /** Far enough to reach the forward door from the nose gear even on the largest airliner. */
     private static final int REACH = 32;
 
     public AirstairCallButtonBlock(BlockSetType type, Properties properties) {

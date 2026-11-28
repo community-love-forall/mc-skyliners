@@ -10,10 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
-/**
- * The porthole lying flat in a floor or a roof, as the Porthole sets it there by hand (see {@link FlatWindowBlock}): a
- * round skylight or a round window in a floor, a block across; it gives back a Porthole.
- */
 public class FlatPortholeBlock extends FlatWindowBlock {
     private static final MapCodec<FlatPortholeBlock> CODEC = simpleCodec(FlatPortholeBlock::new);
 
@@ -32,14 +28,12 @@ public class FlatPortholeBlock extends FlatWindowBlock {
         builder.add(FACING, ALONG, DIM);
     }
 
-    /** A porthole is a block wide, so it keeps no column. */
     @Nullable
     @Override
     protected IntegerProperty columnProperty() {
         return null;
     }
 
-    /** A porthole is a block long, so it keeps no row. */
     @Nullable
     @Override
     protected IntegerProperty rowProperty() {

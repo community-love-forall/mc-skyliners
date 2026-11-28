@@ -3,11 +3,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 
-// Run from anywhere: node tools/generate_icon.mjs
-// Draws the mod's icon as 64x64 pixel art in the round, cog-framed style of Create and its add-ons: a brass cogwheel
-// round a window of sky, the airliner climbing out through it, her tail and wing over the cog. Writes it scaled 8x for
-// the CurseForge project and the README (docs/icon.png) and 2x as the logo the mod list shows
-// (assets/skyliners/icon.png).
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const outputs = [
   { path: resolve(ROOT, "docs/icon.png"), scale: 8 },
@@ -16,7 +11,6 @@ const outputs = [
 const SIZE = 64;
 const CENTRE = 32;
 
-// ---------- PNG ----------
 function crcOf(n) {
   let c = n;
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -55,9 +49,7 @@ function encodePng(image) {
   ]);
 }
 
-// ---------- drawing ----------
 const canvas = (w = SIZE, h = SIZE) => ({ w, h, px: new Uint8Array(w * h * 4) });
-// Calls visit(x, y) for every pixel of an image's size, row by row.
 function eachPixel(image, visit) {
   for (let y = 0; y < image.h; y++) {
     for (let x = 0; x < image.w; x++) visit(x, y);
@@ -84,7 +76,6 @@ function overPixel(target, layer, x, y) {
 const over = (target, layer) => eachPixel(layer, (x, y) => overPixel(target, layer, x, y));
 const touchesOpaque = (layer, x, y) =>
   alphaAt(layer, x - 1, y) || alphaAt(layer, x + 1, y) || alphaAt(layer, x, y - 1) || alphaAt(layer, x, y + 1);
-// A dark one-pixel outline round everything opaque in a layer, so it reads at small sizes.
 function outline(layer, colour) {
   const result = canvas(layer.w, layer.h);
   eachPixel(layer, (x, y) => !alphaAt(layer, x, y) && touchesOpaque(layer, x, y) && put(result, x, y, colour));
@@ -102,34 +93,28 @@ function noise(x, y, seed = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 const rampAt = (colours, t) => colours[Math.round(clamp(t) * (colours.length - 1))];
-// An ordered dither, so the sky's bands blend into each other a pixel at a time, and how many bands it has.
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
   .map((row) => row.map((v) => (v + 0.5) / 16));
 const SKY_BANDS = 5;
-// Where the light comes from: the upper left and out of the picture, as on Create's own icons.
 const unit = (v) => v.map((c) => c / Math.hypot(...v));
 const LIGHT = unit([-0.5, -0.75, 0.45]);
 
-// Create's brass, its cogs' metal, lit from the upper left; an iron rim inside it.
 const BRASS = ["#5a3417", "#7f4c1f", "#a8682a", "#c98a34", "#e2ab45", "#f3cc63", "#fde89a"].map(hex);
 const IRON = ["#1f2328", "#33393f", "#4b5258"].map(hex);
 const SKY = [[0, hex("#2b5aa8")], [0.55, hex("#5b93d6")], [1, hex("#b5dcf6")]];
 const CLOUD = ["#9fb4cc", "#c8d6e6", "#e6eef7", "#ffffff"].map(hex);
-// The airliner's own colours: white skin with grey shading, her navy tail and window bands.
 const SKIN = ["#7d8794", "#a9b2bd", "#d3d9df", "#f4f6f8", "#ffffff"].map(hex);
 const NAVY = ["#0f1f45", "#1a3270", "#27489c"].map(hex);
 const WINDOW = hex("#24406e");
 const ENGINE = ["#4f5965", "#6f7a87"].map(hex);
 const OUTLINE = hex("#140d08");
 
-// ---------- the cogwheel ----------
 const TEETH = 12;
 const TIP_RADIUS = 31.2;
 const ROOT_RADIUS = 27.4;
 const WINDOW_RADIUS = 22.6;
 const RIM = 1.6;
 
-// Whether a point at this angle and distance lies on a tooth, tapering from its root to its tip.
 function onTooth(angle, d) {
   if (d > TIP_RADIUS) return false;
   if (d <= ROOT_RADIUS) return true;
@@ -138,8 +123,6 @@ function onTooth(angle, d) {
   const half = pitch * (0.3 - 0.08 * (d - ROOT_RADIUS) / (TIP_RADIUS - ROOT_RADIUS));
   return Math.abs(along) <= half;
 }
-// The cog's colour at a pixel, or null off it: an iron rim round the window, then brass, its inner edge bevelled in
-// shadow above and lit below, as a ring sunk round a window would be.
 function cogAt(x, y) {
   const dx = x + 0.5 - CENTRE, dy = y + 0.5 - CENTRE, d = Math.hypot(dx, dy);
   if (d <= WINDOW_RADIUS || !onTooth(Math.atan2(dy, dx), d)) return null;
@@ -148,7 +131,6 @@ function cogAt(x, y) {
   const lit = 0.55 - (dx / TIP_RADIUS) * 0.3 - (dy / TIP_RADIUS) * 0.35 + (noise(x, y, 3) - 0.5) * 0.1;
   return rampAt(BRASS, lit + bevel);
 }
-// A layer drawn by a function giving each pixel's colour, or null where it leaves it clear.
 function painted(colourAt) {
   const layer = canvas();
   const paint = (x, y, colour) => colour && put(layer, x, y, colour);
@@ -157,8 +139,6 @@ function painted(colourAt) {
 }
 const cog = () => outline(painted(cogAt), OUTLINE);
 
-// ---------- the sky in the window ----------
-// The sky's colour at a pixel inside the window, deep blue above and pale near the horizon, banded and dithered.
 function skyAt(x, y) {
   if (Math.hypot(x + 0.5 - CENTRE, y + 0.5 - CENTRE) > WINDOW_RADIUS + 0.5) return null;
   const p = clamp((y - (CENTRE - WINDOW_RADIUS)) / (2 * WINDOW_RADIUS));
@@ -178,7 +158,6 @@ function sky() {
   return layer;
 }
 
-// A puff of cloud, a ball lit from the upper left, kept inside the window.
 function puff(layer, p, seed) {
   for (let y = Math.floor(p.y - p.r); y <= Math.ceil(p.y + p.r); y++) {
     for (let x = Math.floor(p.x - p.r); x <= Math.ceil(p.x + p.r); x++) {
@@ -191,8 +170,6 @@ function puff(layer, p, seed) {
   }
 }
 
-// ---------- the airliner, in side view, nose to the right, climbing ----------
-// Her parts in her own frame: x along her from tail to nose, y up, in pixels.
 const NOSE = 21;
 const TAIL = -21;
 function fuselageTop(x) {
@@ -216,7 +193,6 @@ const TAILPLANE = [[-14.5, -0.2], [-20.5, -2.6], [-22.5, -2.6], [-19.5, -0.2]];
 const WING = [[6, -2.4], [-6, -2.8], [-12, -10.5], [-7.5, -10.5]];
 const ENGINES = [{ x: 1, y: -5.8, rx: 3.6, ry: 1.9 }, { x: -5.4, y: -8.9, rx: 3.1, ry: 1.6 }];
 
-// The colour of her at a point in her own frame, or null where she is not.
 function airlinerAt(x, y) {
   for (const e of ENGINES) {
     if (inEllipse(x, y, e.x, e.y, e.rx, e.ry)) return x > e.x + e.rx - 1.4 ? IRON[0] : ENGINE[y > e.y ? 1 : 0];
@@ -233,7 +209,6 @@ function fuselageAt(x, y) {
   const share = (y - fuselageBottom(x)) / Math.max(0.1, fuselageTop(x) - fuselageBottom(x));
   return rampAt(SKIN, 0.2 + share * 0.85);
 }
-// The airliner, her middle at a pixel, climbing at so many degrees: each pixel turned back into her own frame.
 function airliner(centreX, centreY, degrees) {
   const angle = (degrees * Math.PI) / 180;
   const cos = Math.cos(angle), sin = Math.sin(angle);

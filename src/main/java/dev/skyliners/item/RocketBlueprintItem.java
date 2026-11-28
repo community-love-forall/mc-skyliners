@@ -16,12 +16,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Lays down the rocket as any airframe's blueprint does, but used on a launch pad (see {@link LaunchPadBlockEntity}),
- * anywhere on it and from any side, it sets her down in the pad's very middle, her axis over its hub, her fins' feet on
- * their plates and her door to the pad's front, so her airstairs come down on its walkway. Held and aimed at a pad, its
- * preview shows her there at her full size.
- */
 public class RocketBlueprintItem extends AirframeBlueprintItem {
     public RocketBlueprintItem(Supplier<Layout> layout, Supplier<BlockState> model, float modelMiddle, String tooltip, Properties properties) {
         super(layout, model, modelMiddle, tooltip, properties);

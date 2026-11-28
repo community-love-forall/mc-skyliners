@@ -38,59 +38,22 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
-/**
- * The towed banner, as this client draws it, streaming from a zeppelin's tail while its cleat in her control car lets
- * it out (see {@link BannerCleatBlockEntity}): a manila tow rope from the tip of her tail and, on it, a long banner of
- * sail cloth with her christened name across it in big capitals, or the airship line's name before she has one,
- * reading the right way round from either side. Still, it hangs straight down from her tail; the faster she flies the
- * further back it streams, the wind's drag on it against its weight, near level at her cruising speeds, and the harder
- * it flutters, so its angle shows how fast she goes. It only streams while she is well clear of the ground, and not
- * at all with the {@code towedBanner} switch off.
- *
- * <p>Each streaming banner's zeppelin, her frame and her name are looked for once a second, not every frame, as
- * finding her frame searches her blocks for her autopilot.
- */
 public final class TowedBanner {
-    /**
-     * How long the tow rope is, from her tail to the banner, and how tall the banner is and how long, in blocks: sized
-     * to read against a full-size zeppelin's 490-block hull, and as big behind a half-size one.
-     */
     private static final double ROPE = 24;
     private static final double HEIGHT = 14;
     private static final double LONGEST = 100;
     private static final double SHORTEST = 34;
-    /**
-     * How the banner streams back with her speed: the tangent of its angle from hanging straight down for each square
-     * block a second, so it streams some 80 degrees back at 10 blocks a second; and slower than this, in blocks a
-     * second, it hangs as she is turned rather than back along the way she moves.
-     */
     private static final double DRAG = 0.0567;
     private static final double STILL = 0.5;
-    /**
-     * How much higher over the ground under it her tail must be than the rope and banner reach down as they stream,
-     * all their length hanging straight down while she is still and less the faster she flies, for it to stream, in
-     * blocks.
-     */
     private static final double CLEARANCE = 8;
-    /**
-     * How far its free end flutters either way at most, in blocks, at {@link #FAST} or faster, in blocks a second; how
-     * many waves run along it; and how fast they run, in radians a tick.
-     */
     private static final double FLUTTER = 2.5;
     private static final double FAST = 12;
     private static final double WAVES = 2.5;
     private static final double WAVE_SPEED = 0.6;
-    /** How many strips it is drawn in along it, to bend with its waves. */
     private static final int STRIPS = 24;
-    /** The rope's half thickness, in blocks, and its manila colour. */
     private static final float ROPE_HALF = 0.06F;
     private static final int ROPE_COLOUR = 0xFFC9B27A;
-    /** How far apart its two faces are drawn, in blocks, so each reads from its own side. */
     private static final double FACES_APART = 0.02;
-    /**
-     * Its picture: how tall in pixels, how wide its margin either side of the name, and its colours: the sail cloth,
-     * its red edging and the dark letters; and how big the letters are, as a share of its height.
-     */
     private static final int PICTURE_HEIGHT = 32;
     private static final int MARGIN = 12;
     private static final int EDGE = 3;
@@ -98,22 +61,14 @@ public final class TowedBanner {
     private static final int EDGING = 0xFFC8282C;
     private static final float LETTERS = 0.62F;
     private static final int INK = 0xFF1C1C22;
-    /** What it reads before she is christened. */
     private static final String UNNAMED = "AEROLARGE";
 
-    /** How often a streaming banner's zeppelin, her frame and her name are looked for again, in ticks. */
     private static final int LOOK_TICKS = 20;
-    /** How many names' pictures are kept; the one longest unused is let go. */
     private static final int KEPT = 8;
 
-    /** Each name's picture, made once as a texture of its own, and how long a banner it makes. */
     private record Picture(ResourceLocation texture, double length) {
     }
 
-    /**
-     * A streaming banner's zeppelin as last looked for, at a tick of {@link #ticks}: her frame, none when it is not
-     * aboard an assembled one, and her banner's picture.
-     */
     private record Tow(@Nullable SableClient.Frame frame, Picture picture, long lookedAt) {
     }
 
@@ -128,13 +83,11 @@ public final class TowedBanner {
         }
     };
     private static final Map<BannerCleatBlockEntity, Tow> TOWS = new HashMap<>();
-    /** This client's own count of ticks: the game's time is set back now and then. */
     private static long ticks;
 
     private TowedBanner() {
     }
 
-    /** Once a tick: the streaming banners loaded, each one's zeppelin looked for as it starts and once a second. */
     public static void tick(ClientTickEvent.Post event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !SkylinersConfig.TOWED_BANNER.get()) {
@@ -158,14 +111,12 @@ public final class TowedBanner {
         TOWS.clear();
     }
 
-    /** A streaming banner's zeppelin as she is now: her frame and her banner's picture. */
     private static Tow look(ClientLevel level, BannerCleatBlockEntity cleat) {
         AutopilotBlockEntity zeppelin = AutopilotBlockEntity.zeppelinFraming(level, cleat.getBlockPos());
         SableClient.Frame frame = zeppelin == null ? null : SableClient.frame(zeppelin);
         return new Tow(frame, picture(zeppelin == null ? UNNAMED : name(level, zeppelin)), ticks);
     }
 
-    /** After the entities are drawn: every streaming banner, its rope and its cloth. */
     public static void stage(RenderLevelStageEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || level == null) {
@@ -181,7 +132,6 @@ public final class TowedBanner {
         }
     }
 
-    /** One zeppelin's banner, where she is well clear of the ground. */
     private static void stream(ClientLevel level, BannerCleatBlockEntity cleat, Tow tow, Vec3 camera, float partialTick, PoseStack pose,
                                MultiBufferSource.BufferSource buffers) {
         SableClient.Frame frame = tow.frame();
@@ -216,12 +166,10 @@ public final class TowedBanner {
         cloth(buffers, pose, camera, level, picture, head, along, up, side, flutter, time);
     }
 
-    /** The top of the ground, or of what stands on it, under a point in the world. */
     private static double ground(ClientLevel level, Vec3 over) {
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(over.x), Mth.floor(over.z));
     }
 
-    /** The tow rope from her tail to the banner, a thin strip turned to face the camera. */
     private static void rope(MultiBufferSource.BufferSource buffers, PoseStack pose, Vec3 camera, Vec3 from, Vec3 to, ClientLevel level) {
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(FlatQuads.WHITE));
         Vec3 way = to.subtract(from);
@@ -235,10 +183,6 @@ public final class TowedBanner {
         buffers.endBatch(RenderType.entityCutoutNoCull(FlatQuads.WHITE));
     }
 
-    /**
-     * The banner's cloth from its head, where the rope holds it, back along the way it streams and down from its top,
-     * waving across more the further from its head; its two faces each read the right way round from their own side.
-     */
     private static void cloth(MultiBufferSource.BufferSource buffers, PoseStack pose, Vec3 camera, ClientLevel level, Picture picture, Vec3 head,
                               Vec3 along, Vec3 up, Vec3 side, double flutter, float time) {
         RenderType type = RenderType.entityCutout(picture.texture());
@@ -253,7 +197,6 @@ public final class TowedBanner {
         buffers.endBatch(type);
     }
 
-    /** One strip of one face of the cloth, wound so it is seen only from that face's side. */
     private static void quad(VertexConsumer consumer, PoseStack.Pose at, Vec3 camera, Picture picture, Vec3 head, Vec3 along, Vec3 up, Vec3 side,
                              double flutter, float time, int strip, int face, int light) {
         float from = strip / (float) STRIPS;
@@ -262,7 +205,6 @@ public final class TowedBanner {
         Vec3 topTo = onCloth(head, along, up, side, flutter, time, to, 0, face, picture);
         Vec3 bottomTo = onCloth(head, along, up, side, flutter, time, to, 1, face, picture);
         Vec3 bottomFrom = onCloth(head, along, up, side, flutter, time, from, 1, face, picture);
-        // Each face reads from its own side: the far one's picture mirrored, and wound the other way round.
         float uFrom = face > 0 ? from : 1 - from;
         float uTo = face > 0 ? to : 1 - to;
         if (face > 0) {
@@ -278,7 +220,6 @@ public final class TowedBanner {
         }
     }
 
-    /** A point on the cloth so far along it and down it, both shares, as it waves now, on one face of it. */
     private static Vec3 onCloth(Vec3 head, Vec3 along, Vec3 up, Vec3 side, double flutter, float time, float share, float down, int face,
                                 Picture picture) {
         double wave = flutter * share * Mth.sin((float) (share * WAVES * 2 * Math.PI - time * WAVE_SPEED));
@@ -290,7 +231,6 @@ public final class TowedBanner {
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(at, 0, 1, 0);
     }
 
-    /** Her christened name, from her plaque; the airship line's before she has one. */
     private static String name(ClientLevel level, AutopilotBlockEntity zeppelin) {
         BoundingBox frame = zeppelin.frame();
         for (ShipsPlaqueBlockEntity plaque : ShipsPlaqueBlockEntity.loaded(level)) {
@@ -301,7 +241,6 @@ public final class TowedBanner {
         return UNNAMED;
     }
 
-    /** A name's picture: the name in bold serif capitals on the sail cloth between its red edging, made once. */
     private static Picture picture(String name) {
         return PICTURES.computeIfAbsent(name, TowedBanner::paint);
     }
@@ -330,7 +269,6 @@ public final class TowedBanner {
         for (int y = 0; y < PICTURE_HEIGHT; y++) {
             for (int x = 0; x < width; x++) {
                 int argb = drawn.getRGB(x, y);
-                // NativeImage keeps its pixels as ABGR.
                 image.setPixelRGBA(x, y, argb & 0xFF00FF00 | (argb & 0xFF) << 16 | argb >> 16 & 0xFF);
             }
         }

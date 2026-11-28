@@ -20,34 +20,17 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws a rocket's stairs button's airstairs as {@link AirstairRenderer} draws any (see
- * {@link RocketStairsBlockEntity}), and the sliding airlock doors it keeps across her doorway (see
- * {@link AirlockDoors}): two leaves meeting in the doorway's middle, each a thick plate, faced outside in her skin's
- * own weave and colour, whatever livery she wears, a stripe of her fins' colour round the doorway, a rubber seal down
- * the meeting edge with latch dogs across it, a tall slim window in a steel frame beside it and hazard chevrons
- * along the foot; inside, ribbed brushed steel with a grab bar under each window and a hazard kick plate (see the
- * airlock_door pictures in tools/generate_textures.mjs, each of the whole doorway). Opening, they slide apart into her
- * skin either side, only what is still in the doorway drawn, so they disappear into the jambs; open, nothing of them
- * shows.
- */
 public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlockEntity> {
-    /** The leaves' pictures outside, one over another: her skin's weave, the stripe and the parts in their colours. */
     private static final ResourceLocation SKIN = block("airlock_door_skin");
     private static final ResourceLocation STRIPE = block("airlock_door_stripe");
     private static final ResourceLocation TRIM = block("airlock_door_trim");
-    /** The leaves' picture inside, and their edges' steel. */
     private static final ResourceLocation INSIDE = block("airlock_door_inside");
     private static final ResourceLocation EDGE = block("airlock_post");
-    /** What makes a block's tint, which has no alpha, a colour drawn solid; and the colour a picture is drawn as is. */
     private static final int OPAQUE = 0xFF000000;
     private static final int PLAIN = 0xFFFFFFFF;
-    /** The leaves' plate, across the middle of the doorway's blocks, in blocks out from their inner faces. */
     private static final float BACK = (8 - AirlockDoorBlock.THICKNESS / 2F) / 16;
     private static final float FRONT = (8 + AirlockDoorBlock.THICKNESS / 2F) / 16;
-    /** How far each picture over the skin outside stands off the one under it, in blocks, so it is drawn over it. */
     private static final float LAYER = 0.004F;
-    /** Shown narrower than this, in blocks, a leaf has gone into the jamb. */
     private static final float GONE = 0.001F;
 
     private final AirstairRenderer<RocketStairsBlockEntity> airstairs = new AirstairRenderer<>();
@@ -83,18 +66,10 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
         pose.popPose();
     }
 
-    /** The colours the leaves' skin and stripe are drawn in: her cover's and her fins'. */
     private record Look(int skin, int stripe) {
     }
 
-    /**
-     * One leaf, drawn in the doorway's frame (x across to the right seen from outside, y up from the sill, z out, the
-     * doorway's outer face at z 1): its place in the doorway shut, from {@code from} to {@code to} across, slid this
-     * far across toward its jamb, and how wide and tall the doorway is; only what is still in its place in the doorway
-     * is drawn, each picture moving with it.
-     */
     private record Leaf(PoseStack.Pose pose, VertexConsumer consumer, int light, float from, float to, float slid, float width, int rows) {
-        /** Its faces outside, one picture over another, its face inside and its edges. */
         void draw(Look look) {
             float left = Math.max(from, from + slid);
             float right = Math.min(to, to + slid);
@@ -110,7 +85,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
             edges(sprite(EDGE), left, right);
         }
 
-        /** A face outside, from so far to so far across, its picture from so far to so far across the doorway's. */
         private void outside(TextureAtlasSprite sprite, int colour, float left, float right, float u0, float u1, float z) {
             vertex(sprite, colour, left, 0, z, u0, 1, 0, 0, 1);
             vertex(sprite, colour, right, 0, z, u1, 1, 0, 0, 1);
@@ -118,7 +92,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
             vertex(sprite, colour, left, rows, z, u0, 0, 0, 0, 1);
         }
 
-        /** The face inside, its picture as seen from inside, its left over the doorway's right seen from outside. */
         private void inside(TextureAtlasSprite sprite, float left, float right, float uLeft, float uRight) {
             vertex(sprite, PLAIN, right, 0, BACK, uRight, 1, 0, 0, -1);
             vertex(sprite, PLAIN, left, 0, BACK, uLeft, 1, 0, 0, -1);
@@ -126,7 +99,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
             vertex(sprite, PLAIN, right, rows, BACK, uRight, 0, 0, 0, -1);
         }
 
-        /** Its top and foot, and its sides, the one in the jamb out of sight. */
         private void edges(TextureAtlasSprite sprite, float left, float right) {
             vertex(sprite, PLAIN, left, rows, FRONT, 0, 0, 0, 1, 0);
             vertex(sprite, PLAIN, right, rows, FRONT, 1, 0, 0, 1, 0);
@@ -140,7 +112,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
             side(sprite, right, 1);
         }
 
-        /** A side of the leaf, up from the sill, facing across the doorway one way or the other. */
         private void side(TextureAtlasSprite sprite, float x, float facing) {
             float near = facing > 0 ? FRONT : BACK;
             float far = facing > 0 ? BACK : FRONT;
@@ -164,7 +135,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
         return ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "block/" + name);
     }
 
-    /** Drawn whether or not the section its button stands in is, as the airstairs are. */
     @Override
     public boolean shouldRenderOffScreen(RocketStairsBlockEntity stairs) {
         return airstairs.shouldRenderOffScreen(stairs);
@@ -175,7 +145,6 @@ public class RocketStairsRenderer implements BlockEntityRenderer<RocketStairsBlo
         return airstairs.getViewDistance();
     }
 
-    /** Everything round the button the stairs reach, the doorway among it. */
     @Override
     public AABB getRenderBoundingBox(RocketStairsBlockEntity stairs) {
         return airstairs.getRenderBoundingBox(stairs);

@@ -23,20 +23,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The Lookout's Glass in a zeppelin's control car: a ship's telescope, its blue lens set back in a sunshade forward,
- * its leather-wrapped tube and brass draw tubes stepping down to the eyepiece aft, swung on a brass yoke atop a teak
- * post. Used, the player looks through it, the land far below brought near (see the client's {@code LookoutView}), and
- * marks a spot on it to fly to, which drops a flag with their face on the autopilot's map (see {@link
- * LookoutGlassBlockEntity}). FACING is the way the glass points.
- */
 public class LookoutGlassBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<LookoutGlassBlock> CODEC = simpleCodec(LookoutGlassBlock::new);
-    /**
-     * Its shape for each way it points, as its model is drawn: its foot, post and yoke, and its glass tilted up between
-     * the yoke's arms, in four steps along it each about as high and low as the glass reaches there, the sunshade and
-     * the eyecup reaching past its block as they are drawn.
-     */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Shapes.or(
         Block.box(4, 0, 4, 12, 1, 12),
         Block.box(7, 1, 7, 9, 15, 9),
@@ -63,7 +51,6 @@ public class LookoutGlassBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING);
     }
 
-    /** Put down by hand, it points the way whoever puts it down looks. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -74,17 +61,11 @@ public class LookoutGlassBlock extends HorizontalDirectionalBlock implements Ent
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /**
-     * Drawn by its block entity, so whoever looks through it does not see it (see the client's LookoutGlassRenderer).
-     */
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
-    /**
-     * Used, the player looks through it, on their own client; nothing with the server's {@code lookout} switched off.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!SkylinersConfig.LOOKOUT.get()) {

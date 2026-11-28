@@ -7,15 +7,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A block's shape, or a point of it, drawn facing north, turned to face each way, as its model is turned by the
- * blockstate.
- */
 public final class TurnedShapes {
     private TurnedShapes() {
     }
 
-    /** The shape for each horizontal facing, turned a quarter at a time clockwise, seen from above, from north. */
     public static Map<Direction, VoxelShape> of(VoxelShape north) {
         Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -36,7 +31,6 @@ public final class TurnedShapes {
         return shapes;
     }
 
-    /** A point given in pixels across and along the model drawn facing north, turned the given way: in blocks. */
     static Vec3 point(Direction facing, double x, double z) {
         return switch (facing) {
             case SOUTH -> new Vec3(16 - x, 0, 16 - z).scale(1.0 / 16);

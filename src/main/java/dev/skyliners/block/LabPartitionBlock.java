@@ -20,19 +20,11 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A glazed partition dividing the rocket's lab into its parts, as a lab's clean room is screened off: glass in a slim
- * steel frame through the middle of its block, a mullion at each side, a steel kick plate along its foot (ROW
- * {@code bottom}), a frosted band at eye height (ROW {@code middle}) and a head rail along its top (ROW {@code top}).
- * FACING is the way one of its faces looks; it is the same from both sides. Broken, it gives itself back, row and all.
- */
 public class LabPartitionBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<LabPartitionBlock> CODEC = simpleCodec(LabPartitionBlock::new);
     public static final EnumProperty<Row> ROW = EnumProperty.create("row", Row.class);
-    /** The panel through the middle of its block, drawn facing north, two pixels thick. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Block.box(0, 0, 7, 16, 16, 9));
 
-    /** Which row of the partition a block is: its foot, between, or its top. */
     public enum Row implements StringRepresentable {
         BOTTOM, MIDDLE, TOP;
 
@@ -57,18 +49,15 @@ public class LabPartitionBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, ROW);
     }
 
-    /** A row of the partition, its faces looking the way given and the opposite way. */
     public BlockState of(Row row, Direction facing) {
         return defaultBlockState().setValue(ROW, row).setValue(FACING, facing);
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
-    /** Itself, with its row, the way one broken comes back; the middle row is left plain, so they stack. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         ItemStack stack = super.getCloneItemStack(level, pos, state);

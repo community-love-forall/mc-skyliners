@@ -11,11 +11,9 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Where the drop bay the release works is, as an offset from the release, set when the airliner is built. */
 public class DropReleaseBlockEntity extends BlockEntity {
     @Nullable
     private BlockPos bay;
-    /** Whether its link to the bay has been looked at since it was loaded, to mend it (see {@link Turning#mend}). */
     private boolean linkChecked;
 
     public DropReleaseBlockEntity(BlockPos pos, BlockState state) {
@@ -28,7 +26,6 @@ public class DropReleaseBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** The bay it works, if it is still there. */
     @Nullable
     DropBayBlockEntity bay() {
         if (bay == null || level == null) {
@@ -38,7 +35,6 @@ public class DropReleaseBlockEntity extends BlockEntity {
         return level.getBlockEntity(worldPosition.offset(bay)) instanceof DropBayBlockEntity found ? found : null;
     }
 
-    /** Once after loading, as the release is first worked, mends its link to the bay if it leads nowhere. */
     private void mendLink() {
         if (!linkChecked && level != null && bay != null) {
             linkChecked = true;
@@ -46,7 +42,6 @@ public class DropReleaseBlockEntity extends BlockEntity {
         }
     }
 
-    /** Turns the link to the bay, mending it. */
     private void turnLink(Rotation turn) {
         bay = Turning.turn(bay, turn);
         setChanged();

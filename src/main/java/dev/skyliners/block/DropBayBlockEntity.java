@@ -23,27 +23,10 @@ import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * What waits in the drop bay: anything, in a dispenser's nine slots, loaded from the hold through its screen (see
- * {@link DropBayMenu}). Each time the flight deck releases it, one item leaves from the first slot that holds any,
- * under the airliner at its own speed (under its wheels, once it is assembled), the way its kind leaves (see
- * {@link BayDrops}).
- */
 public class DropBayBlockEntity extends BaseContainerBlockEntity {
-    /** How many slots the bay has: a dispenser's three by three. */
     public static final int SLOTS = 9;
-    /** How far under the bay's middle a load leaves, in blocks, standing as blocks in the world. */
     private static final double DROP_BELOW = 1.2;
-    /**
-     * How far under the bottom of an assembled airliner's wheels a load leaves, in blocks: clear of the whole airliner,
-     * a load as tall as a crate and all. Leaving at the airliner's speed, a load sweeps forward a few blocks a tick, and
-     * just under the belly that swept a falling bomb through the main gear ahead of the bay, where it went off.
-     */
     private static final double CLEARANCE = 1.5;
-    /**
-     * The key a bay saved before it had slots kept its loads under: a list, one item each, the last of them dropped
-     * first.
-     */
     private static final String OLD_LOADS = "Loads";
 
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
@@ -77,7 +60,6 @@ public class DropBayBlockEntity extends BaseContainerBlockEntity {
         return new DropBayMenu(containerId, inventory, this);
     }
 
-    /** Drops one item from the first slot that holds any, if one does, and says what happened. */
     public Component release(@Nullable Player by) {
         ItemStack next = items.stream().filter(stack -> !stack.isEmpty()).findFirst().orElse(ItemStack.EMPTY);
         if (!(level instanceof ServerLevel server) || next.isEmpty()) {
@@ -99,12 +81,10 @@ public class DropBayBlockEntity extends BaseContainerBlockEntity {
         return Component.translatable("message.skyliners.drop_bay.away", name, left());
     }
 
-    /** How many items are left in the bay, all its slots together. */
     private int left() {
         return items.stream().mapToInt(ItemStack::getCount).sum();
     }
 
-    /** Opens or closes the bay doors. */
     public void setOpen(boolean open) {
         BlockState state = getBlockState();
         if (level != null && state.getValue(DropBayBlock.OPEN) != open) {
@@ -127,10 +107,6 @@ public class DropBayBlockEntity extends BaseContainerBlockEntity {
         loadOldLoads(tag, registries);
     }
 
-    /**
-     * Takes in the loads of a bay saved before it had slots, from the first slot on in the order they would have
-     * dropped, so the one that was to go next still does. There were never more than fit.
-     */
     private void loadOldLoads(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag loads = tag.getList(OLD_LOADS, Tag.TAG_COMPOUND);
         for (int slot = 0; slot < loads.size() && slot < items.size(); slot++) {

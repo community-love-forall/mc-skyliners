@@ -25,17 +25,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The towed banner's cleat on the back wall of a zeppelin's control car: a brass cleat with the tow rope made fast to
- * it, coiled round it while the banner is hauled in and run out to the tail while it streams. Used, it streams the
- * banner out behind her tail or hauls it in again (see the client's {@code TowedBanner}, which draws it). STREAMING is
- * whether the banner is out; its block entity only lets the clients find it.
- */
 public class BannerCleatBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<BannerCleatBlock> CODEC = simpleCodec(BannerCleatBlock::new);
     public static final BooleanProperty STREAMING = BooleanProperty.create("streaming");
     private static final VoxelShape SHAPE = Block.box(3, 3, 3, 13, 13, 13);
-    /** The pitch of the rope running through its block as the banner goes out and as it comes in, and of its cloth. */
     private static final float RUNNING_OUT = 0.8F;
     private static final float HAULING_IN = 1.0F;
     private static final float FILLING = 0.7F;
@@ -55,7 +48,6 @@ public class BannerCleatBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING, STREAMING);
     }
 
-    /** Put up by hand only on a wall, facing out from it: set down on a floor, it stood in the air. */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -68,10 +60,6 @@ public class BannerCleatBlock extends HorizontalDirectionalBlock implements Enti
         return SHAPE;
     }
 
-    /**
-     * The banner streamed out or hauled in, the rope heard running through its block either way, lower going out, and
-     * the cloth heard to fill as it goes; with the {@code towedBanner} switch off, nothing.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!SkylinersConfig.TOWED_BANNER.get()) {

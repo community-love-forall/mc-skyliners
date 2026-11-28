@@ -48,114 +48,47 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * The rocket's tardigrade: a water bear the size of an elephant, kept in a glass tank in her lab (see
- * {@link dev.skyliners.block.HabitatHatchBlockEntity}, its keeper, in the tank's feeding hatch). It lives among her
- * blocks, in her plot (its type is in {@code #sable:retain_in_sub_level}), so Sable carries it as she flies, and goes
- * with her when she goes.
- *
- * <p>Its keeper hands it, every tick, the line it paces along the tank, the point on it where it can turn round (if
- * the tank is deep enough anywhere) and where the hatch is. It lumbers slowly along the line, rests, turns round there
- * and looks at whoever is near, and nothing moves it: it cannot be hurt, pushed or led. Fed moss through the hatch, or
- * straight from the hand, it comes to the hatch and munches it; touched with an empty hand, it wriggles and purrs. At
- * night it settles down to sleep with a drowsy purr, its eyes shut and its breath slow, snoring softly, a "z" rising
- * from it now and then; at daybreak it wakes with a stretch and a purr. Fed or touched in the night it wakes to come to the
- * hatch, and drifts off again a while after. High over the top of the world, where she flies through space, it curls up
- * into a tun, the dry barrel real tardigrades survive space in, and uncurls once she is back down (its keeper says
- * when); curled up it neither sleeps nor wakes. Whatever is thrown into its tank, it goes for along its line and
- * sucks in with a slurp, the thing flying to its mouth, chews it with bits of it falling, and burps; it burps after
- * every meal. And now and then, resting awake, it jumps away through the spore drive, as its cousin on the starship
- * does: glowing as spores swirl in round it with a rising hum, gone in a burst of them with a whump, and back where it
- * was a few seconds later in another, whooshing in. A babycino sets the drive off at once. An ice cream does more: it
- * goes down in a gulp, the creature swells up and lets out a massive burp that shakes the ship for everyone on her, and
- * then it stretches out long and thin and is gone to hyperspace in a streak of light. Nothing hurts it, but a player
- * attacking it startles it into a jump straight away, and then it stays away a minute or two.
- *
- * <p>The freighter keeps a small cousin of it, a quarter its size and mint green, in a tank in her lounge: the same
- * creature made small (see {@link #setSize}), which does all it does, its voice higher and its burp a hiccup that
- * hardly rocks her.
- *
- * <p>Left without its keeper a while, as when its tank is broken, it goes; one never kept, as one summoned, stays.
- */
 public class Tardigrade extends PathfinderMob {
-    /** How far the creature turns its head from its body at most, in degrees, across and up or down. */
     private static final int MAX_HEAD_YAW = 50;
     private static final int MAX_HEAD_PITCH = 20;
-    /**
-     * How fast it lumbers forward and shuffles back, in blocks a tick, and how many ticks it takes to come up to it.
-     */
     private static final double WALK_SPEED = 0.035;
     private static final double BACK_SPEED = 0.02;
     private static final int EASE = 12;
-    /** How close to where it is going it has come once there, in blocks. */
     private static final double THERE = 0.05;
-    /** How far it turns each tick it turns round, in degrees: half a turn in four and a half seconds. */
     private static final float TURN_RATE = 2.0F;
-    /** How long it rests between walks, from and to, in ticks, and how often it turns round where it can after one. */
     private static final int REST_FROM = 80;
     private static final int REST_TO = 260;
     private static final float TURN_CHANCE = 0.35F;
-    /**
-     * How much higher its voice is and how much softer the smaller it is, each as a power of its size: a quarter the
-     * size, half again as high and half as loud.
-     */
     private static final double VOICE_RISE = 0.3;
     private static final double VOICE_FALL = 0.5;
-    /** How long it stays at the hatch after coming to it, in ticks. */
     private static final int AT_HATCH = 100;
-    /** How long it munches, and how often it takes a bite, in ticks; how long it wriggles when touched. */
     public static final int MUNCH_TICKS = 60;
     private static final int BITE_EVERY = 15;
-    /**
-     * How often bits of moss fall from its mouth as it munches, in ticks, how many, and how fast they fly off, in
-     * blocks a tick.
-     */
     private static final int CRUMBS_EVERY = 4;
     private static final int CRUMBS = 3;
     private static final double CRUMB_SPREAD = 0.12;
     public static final int WIGGLE_TICKS = 30;
-    /** How long it takes to curl up into a tun, or out of one, in ticks. */
     public static final int CURL_TICKS = 40;
-    /** How long it may go without its keeper before it goes, in ticks. */
     private static final int UNKEPT = 200;
-    /** How often it purrs, at least, in ticks, and how loud. */
     private static final int PURR_EVERY = 400;
     private static final float VOLUME = 0.7F;
-    /**
-     * How far from its middle its mouth is, ahead and up, in blocks, and how near the hatch it has come to be touched
-     * there, each at its full size (see {@link #setSize}).
-     */
     private static final double MOUTH_AHEAD = 2.9;
     private static final double MOUTH_UP = 1.3;
     private static final double AT_REACH = 1.6;
-    /** How far it looks for whoever is near to look at, in blocks. */
     private static final float LOOK_RANGE = 10.0F;
-    /** What the client is told as it munches and as it wriggles. */
     private static final byte MUNCHING = 80;
     private static final byte WIGGLING = 81;
-    /** When night falls in its tank and when day breaks, in the ticks of a day: as the sky darkens and lightens. */
     private static final int NIGHT_FROM = 13000;
     private static final int NIGHT_TO = 23000;
     private static final int DAY = 24000;
-    /** How long it stays awake after being fed or touched in the night, in ticks, before it drifts off again. */
     private static final int ROUSED_TICKS = 600;
-    /** How long it takes to settle down asleep, or to get up again, in ticks. */
     public static final int SETTLE_TICKS = 40;
-    /** How often it snores asleep, in ticks, and how loud; the pitch of its drowsy purr settling down. */
     private static final int SNORE_EVERY = 90;
     private static final float SNORE_VOLUME = 0.35F;
     private static final float DROWSY_PITCH = 0.6F;
-    /** How often a "z" rises from it asleep, in ticks, how high over its middle and how fast, in blocks a tick. */
     private static final int Z_EVERY = 35;
     private static final double Z_UP = 2.6;
     private static final double Z_RISE = 0.025;
-    /**
-     * How far it looks for what is thrown into its tank, in blocks: out from where it stands as far as the tank of the
-     * biggest rocket reaches from its line, and up as high as a tank is; and how often, in ticks. How near its mouth
-     * a thing is when it starts sucking it in, in blocks; how fast it flies in, in blocks a tick; how near its mouth it
-     * is swallowed; and how long it is sucked at most before it is swallowed anyway, in ticks, as when something holds
-     * it.
-     */
     private static final double MEAL_RANGE = 24;
     private static final double MEAL_UP = 12;
     private static final int MEAL_LOOK_EVERY = 10;
@@ -163,30 +96,16 @@ public class Tardigrade extends PathfinderMob {
     private static final double SUCK_SPEED = 0.2;
     private static final double SWALLOWED = 0.5;
     private static final int SUCK_LONGEST = 60;
-    /** How far over a thing lying in the tank its look at it ends, in blocks, past the floor's carpet of moss. */
     private static final double LOOKED_OVER = 0.25;
-    /** How long after it has done chewing it burps, in ticks. */
     private static final int BURP_AFTER = 10;
-    /**
-     * Its spore drive: how likely it is to jump each tick it rests awake (about once in four minutes of it), how long
-     * it charges up before it goes, how long it stays away, from and to, and how long before it comes back its return
-     * is heard, in ticks.
-     */
     private static final float JUMP_CHANCE = 1 / 4800F;
     private static final int CHARGE_TICKS = 22;
     private static final int AWAY_FROM = 60;
     private static final int AWAY_TO = 120;
     private static final int RETURN_HEARD = 10;
-    /** How long it stays away when a player has attacked it, at least and at most, in ticks; and its yelp's pitch. */
     private static final int FLED_FROM = 1200;
     private static final int FLED_TO = 2400;
     private static final float YELP_PITCH = 1.7F;
-    /**
-     * How many spores swirl in round it each tick it charges, from how far off, in blocks, how much of the way in they
-     * fly each tick, and how fast they swirl round it, in blocks a tick; how many burst from it as it goes and as it
-     * comes back, how fast, in blocks a tick, and how far out from its middle they burst, in ticks of their flight; and
-     * how much of their spread lies under its middle, the rest over it, round its back.
-     */
     private static final int SWIRL = 3;
     private static final double SWIRL_FROM = 3.5;
     private static final double SWIRL_IN = 0.08;
@@ -195,62 +114,39 @@ public class Tardigrade extends PathfinderMob {
     private static final double BURST_SPEED = 0.25;
     private static final double BURST_OUT = 8;
     private static final double UNDER_MIDDLE = 0.3;
-    /** How many puffs leave its mouth as it burps, and how fast. */
     private static final int BURP_PUFFS = 6;
     private static final double BURP_SPEED = 0.06;
-    /** What the client is told as it burps, and as it jumps away or comes back. */
     private static final byte BURPED = 82;
     private static final byte JUMPED = 83;
-    /**
-     * An ice cream: how long it swells after the gulp before its massive burp, how long after the burp it starts to
-     * stretch out, and how long it takes to stretch out and be gone, as long as the drive's hum takes to its whump, all
-     * in ticks.
-     */
     private static final int SWELL_TICKS = 30;
     private static final int STRETCH_AFTER = 30;
     private static final int STRETCH_TICKS = CHARGE_TICKS;
-    /**
-     * Its massive burp: how far off it is heard, as a sound's volume, and the pitches of its two voices; the rumble of
-     * the ship shaking under it, its volume and pitch.
-     */
     private static final float BIG_BURP_VOLUME = 4.0F;
     private static final float BIG_BURP_PITCH = 0.5F;
     private static final float BIG_BURP_SECOND_PITCH = 0.62F;
     private static final float RUMBLE_VOLUME = 1.5F;
     private static final float RUMBLE_PITCH = 0.5F;
-    /** How many puffs leave its mouth as it lets it out, how fast, in blocks a tick, and how many bits of ice cream. */
     private static final int BIG_BURP_PUFFS = 70;
     private static final double BIG_BURP_SPEED = 0.3;
     private static final int BIG_BURP_BITS = 14;
-    /**
-     * The shake it sends through the ship: how far from it it is felt, in blocks, about the whole of a default rocket;
-     * how hard, as rough air's strength (1 being the roughest of clear skies); and how long, in ticks.
-     */
     private static final double SHAKE_REACH = 128;
     private static final float SHAKE_STRENGTH = 2.0F;
     private static final int SHAKE_TICKS = 40;
-    /** How many streaks of light it leaves going to hyperspace, how fast they fly ahead, in blocks a tick. */
     private static final int STREAKS = 60;
     private static final double STREAK_SPEED = 1.5;
-    /** What the client is told as it gulps an ice cream, lets out its massive burp and goes to hyperspace. */
     private static final byte GULPED = 84;
     private static final byte BIG_BURPED = 85;
     private static final byte STREAKED = 86;
 
     private static final EntityDataAccessor<Boolean> CURLED = SynchedEntityData.defineId(Tardigrade.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ASLEEP = SynchedEntityData.defineId(Tardigrade.class, EntityDataSerializers.BOOLEAN);
-    /** What it last ate, for the bits falling from its mouth as it chews; and where it is in a jump. */
     private static final EntityDataAccessor<ItemStack> EATEN = SynchedEntityData.defineId(Tardigrade.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Integer> JUMP = SynchedEntityData.defineId(Tardigrade.class, EntityDataSerializers.INT);
 
-    /** Where it is in a jump: here, charging up to go, away, or stretching out to go to hyperspace. */
     public enum Jump {
         HERE, CHARGING, AWAY, STRETCHING
     }
 
-    /**
-     * Its line's ends, the point where it turns round and the hatch's inside, among her blocks; null before it is kept.
-     */
     @Nullable
     private Vec3 from;
     @Nullable
@@ -259,63 +155,37 @@ public class Tardigrade extends PathfinderMob {
     private Vec3 turnAt;
     @Nullable
     private Vec3 hatch;
-    /** Whether it has ever had a keeper, and the game tick it last heard from it. */
     private boolean kept;
     private long keptAt;
-    /**
-     * What it was called to the hatch for, if it was, and what it is on its way there for, once it comes: true to be
-     * fed, false to be touched. Put off on the way (by a meal, a jump or curling up), the call is made again.
-     */
     @Nullable
     private Boolean called;
     @Nullable
     private Boolean coming;
-    /** What it was called to the hatch to be fed, which it gets once it is there. */
     private ItemStack calledWith = new ItemStack(Items.MOSS_CARPET);
-    /** Whether it is to burp when it is back from this jump, having jumped straight after a babycino. */
     private boolean burpOnReturn;
-    /** Whether it is charging up to flee a player who attacked it, to stay away the longer. */
     private boolean fleeing;
-    /**
-     * How many ticks of munching it has left; how far it has still to turn round, in degrees; how long it has walked.
-     */
     private int munching;
     private float turning;
     private int walked;
-    /** How long it stays awake yet, roused in the night, in ticks. */
     private int roused;
-    /**
-     * What it has found thrown into its tank and goes for; how long it has sucked it in, in ticks; whether it stands
-     * where it goes for it to suck it in; and how long until it burps after a meal.
-     */
     @Nullable
     private ItemEntity meal;
     private int sucked;
     private boolean atMeal;
     private int burpIn;
-    /** How long is left of its charging up or of its time away, in ticks. */
     private int jumpTicks;
-    /** After an ice cream: how long until its massive burp, and from then until it stretches out, in ticks. */
     private int bigBurpIn;
     private int stretchIn;
-    /**
-     * On the client: how far it has curled up, now and a tick ago, from 0 to 1, and how long it still munches and
-     * wriggles.
-     */
     private float curl;
     private float curlBefore;
     private int munchShown;
     private int wiggleShown;
-    /** On the client: how far it has settled down asleep, now and a tick ago, from 0 to 1. */
     private float sleep;
     private float sleepBefore;
-    /** On the client: how far it has charged up to jump, now and a tick ago, from 0 to 1. */
     private float charge;
     private float chargeBefore;
-    /** On the client: how far it has stretched out for hyperspace, now and a tick ago, from 0 to 1. */
     private float stretch;
     private float stretchBefore;
-    /** On the client: how long it swells yet before its massive burp, in ticks. */
     private int swellShown;
 
     public Tardigrade(EntityType<? extends Tardigrade> type, Level level) {
@@ -329,11 +199,6 @@ public class Tardigrade extends PathfinderMob {
             .add(Attributes.FOLLOW_RANGE, LOOK_RANGE);
     }
 
-    /**
-     * Makes it so many times its full size, every part of it with it: its body and the box it stands in, its mouth and
-     * its reach, its stride and the clouds it lets out, its voice higher and softer. The game's scale attribute holds
-     * it, so it is saved and told to clients with the rest of its attributes; 1, the rocket's elephant, unless set.
-     */
     public void setSize(double size) {
         AttributeInstance scale = getAttribute(Attributes.SCALE);
         if (scale != null) {
@@ -341,23 +206,19 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Its voice, higher and softer the smaller it is (see {@link #setSize}). */
     @Override
     public void playSound(SoundEvent sound, float volume, float pitch) {
         super.playSound(sound, softer(volume), higher(pitch));
     }
 
-    /** How loud a sound of its is, softer the smaller it is. */
     private float softer(float volume) {
         return (float) (volume * Math.pow(getScale(), VOICE_FALL));
     }
 
-    /** How high a sound of its is, higher the smaller it is. */
     private float higher(float pitch) {
         return (float) (pitch * Math.pow(getScale(), -VOICE_RISE));
     }
 
-    /** Gives the creature its attributes as the game asks for every living thing's. */
     public static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(SkylinersRegistry.TARDIGRADE.get(), createAttributes().build());
     }
@@ -378,7 +239,6 @@ public class Tardigrade extends PathfinderMob {
         goalSelector.addGoal(3, new RandomLookAroundGoal(this));
     }
 
-    /** Its body stays along its line, turned only as it turns round; its head turns from it no further than it can. */
     @Override
     protected BodyRotationControl createBodyControl() {
         return new BodyRotationControl(this) {
@@ -400,10 +260,6 @@ public class Tardigrade extends PathfinderMob {
         return MAX_HEAD_PITCH;
     }
 
-    /**
-     * Kept by its keeper this tick, among her blocks: its line's ends, the point where it can turn round (null where it
-     * cannot, when it faces the line's end at the hatch), and the hatch's inside.
-     */
     public void keep(long tick, Vec3 lineFrom, Vec3 lineTo, @Nullable Vec3 turnPoint, Vec3 hatchInside) {
         from = lineFrom;
         to = lineTo;
@@ -417,16 +273,10 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Whether it is at the hatch with its mouth: near enough to be touched or fed there. */
     public boolean atHatch() {
         return hatch != null && mouth().distanceTo(hatch) < AT_REACH * getScale();
     }
 
-    /**
-     * Called to the hatch, to be fed or to be touched: it comes, and once there munches or wriggles; touched where it
-     * is, at the hatch already, it wriggles at once, or wakes, asleep. Whether it heeds it: not curled up in its tun,
-     * nor away through the spore drive.
-     */
     public boolean call(boolean feed) {
         if (isCurled() || jump() != Jump.HERE) {
             return false;
@@ -442,7 +292,6 @@ public class Tardigrade extends PathfinderMob {
         return true;
     }
 
-    /** Called to the hatch to be fed this, as {@link #call} calls it; whether it heeds it. */
     public boolean feed(ItemStack food) {
         boolean heeded = call(true);
         if (heeded) {
@@ -451,7 +300,6 @@ public class Tardigrade extends PathfinderMob {
         return heeded;
     }
 
-    /** Where it is in a jump through the spore drive, on either side. */
     public Jump jump() {
         return Jump.values()[Math.floorMod(entityData.get(JUMP), Jump.values().length)];
     }
@@ -460,32 +308,26 @@ public class Tardigrade extends PathfinderMob {
         entityData.set(JUMP, jump.ordinal());
     }
 
-    /** How far it has charged up to jump this frame, from 0 to 1, on the client. */
     public float charge(float partialTick) {
         return Mth.lerp(partialTick, chargeBefore, charge);
     }
 
-    /** How far it has stretched out for hyperspace this frame, from 0 to 1, on the client. */
     public float stretch(float partialTick) {
         return Mth.lerp(partialTick, stretchBefore, stretch);
     }
 
-    /** How far it has swollen toward its massive burp this frame, from 0 to 1, on the client. */
     public float swell(float partialTick) {
         return swellShown == 0 ? 0 : 1 - Math.max(0, swellShown - partialTick) / SWELL_TICKS;
     }
 
-    /** Whether it is asleep, on either side. */
     public boolean isAsleep() {
         return entityData.get(ASLEEP);
     }
 
-    /** How far it has settled down asleep this frame, from 0 to 1, on the client. */
     public float sleep(float partialTick) {
         return Mth.lerp(partialTick, sleepBefore, sleep);
     }
 
-    /** Woken, if asleep, to stay awake a while: fed or touched. Whether it woke. */
     private boolean rouse() {
         roused = ROUSED_TICKS;
         if (!isAsleep()) {
@@ -495,17 +337,11 @@ public class Tardigrade extends PathfinderMob {
         return true;
     }
 
-    /** Wakes with a stretch and a purr, on the server. */
     private void wake() {
         entityData.set(ASLEEP, false);
         wiggle();
     }
 
-    /**
-     * One tick of its sleep, on the server: asleep at night in its tank, but roused, called or on its way to the hatch,
-     * munching, going for a meal, curled up in its tun or away through the spore drive; settling down with a drowsy
-     * purr, snoring now and then, and waking at daybreak.
-     */
     private void sleepOrWake() {
         roused = Math.max(0, roused - 1);
         boolean drowsy = night() && roused == 0 && munching == 0 && called == null && coming == null && meal == null && !isCurled()
@@ -520,7 +356,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Whether it is night in its tank: from dusk to dawn, in a world whose sky turns. */
     private boolean night() {
         if (level().dimensionType().hasFixedTime()) {
             return false;
@@ -529,15 +364,10 @@ public class Tardigrade extends PathfinderMob {
         return time >= NIGHT_FROM && time < NIGHT_TO;
     }
 
-    /** Whether it is curled up in its tun, on either side. */
     public boolean isCurled() {
         return entityData.get(CURLED);
     }
 
-    /**
-     * Curls it up into its tun, with a bloop, or out of it, with a purr; curling up, it leaves off its meal and its
-     * call to the hatch.
-     */
     public void setCurled(boolean curled) {
         if (curled == isCurled()) {
             return;
@@ -554,55 +384,39 @@ public class Tardigrade extends PathfinderMob {
         forgetMeal();
     }
 
-    /** How far it has curled up into its tun this frame, from 0 to 1, on the client. */
     public float curl(float partialTick) {
         return Mth.lerp(partialTick, curlBefore, curl);
     }
 
-    /** How much of its munching it has still to do this frame, from 1 to 0, on the client. */
     public float munchShown(float partialTick) {
         return Math.max(0, munchShown - partialTick) / MUNCH_TICKS;
     }
 
-    /** How much of its wriggle it has still to do this frame, from 1 to 0, on the client. */
     public float wiggleShown(float partialTick) {
         return Math.max(0, wiggleShown - partialTick) / WIGGLE_TICKS;
     }
 
-    /** How far ahead of its middle its mouth is, as big as it is, in blocks. */
     private double mouthAhead() {
         return MOUTH_AHEAD * getScale();
     }
 
-    /** How far over its feet its mouth is, as big as it is, in blocks. */
     private double mouthUp() {
         return MOUTH_UP * getScale();
     }
 
-    /** Where its mouth is, in front of its head, among her blocks. */
     public Vec3 mouth() {
         return position().add(Vec3.directionFromRotation(0, yBodyRot).scale(mouthAhead())).add(0, mouthUp(), 0);
     }
 
-    /**
-     * A point in the world as the creature sees it, in her frame while it lives among her blocks (where its own place
-     * is), the point itself otherwise.
-     */
     private Vec3 seen(Vec3 point) {
         return WatchVisitors.seen(this, point);
     }
 
-    /** Whether something held is what it eats: moss, a babycino or an ice cream, never refused (see {@link #chew}). */
     public static boolean eats(ItemStack stack) {
         return stack.is(Items.MOSS_BLOCK) || stack.is(Items.MOSS_CARPET) || stack.is(SkylinersRegistry.BABYCINO.get())
             || stack.is(SkylinersRegistry.ICE_CREAM.get());
     }
 
-    /**
-     * Fed straight from the hand, as through the open hatch, or touched with an empty one: it munches the moss or
-     * gulps the babycino or the ice cream, or wriggles (or wakes, asleep), where it is. In its tun, or away through the
-     * spore drive, it heeds neither.
-     */
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
@@ -622,12 +436,6 @@ public class Tardigrade extends PathfinderMob {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
-    /**
-     * Chews what it was fed or has swallowed, on the server: a bite at once and every so often, the client shown it and
-     * bits of it falling from its mouth, and a burp once it is done. A babycino it does not chew: it goes straight to
-     * its spore drive (see {@link #gulpAndJump}). Nor an ice cream, which goes straight to its belly (see
-     * {@link #gulpAndSwell}).
-     */
     private void chew(ItemStack eaten) {
         entityData.set(EATEN, eaten);
         if (eaten.is(SkylinersRegistry.BABYCINO.get())) {
@@ -643,10 +451,6 @@ public class Tardigrade extends PathfinderMob {
         level().broadcastEntityEvent(this, MUNCHING);
     }
 
-    /**
-     * A little secret of its keepers: a babycino is gone in one gulp, and the frothed milk sets off its spore drive,
-     * however it was busy. It charges up at once and jumps, and burps when it is back.
-     */
     private void gulpAndJump() {
         munching = 0;
         burpIn = 0;
@@ -656,10 +460,6 @@ public class Tardigrade extends PathfinderMob {
         chargeUp();
     }
 
-    /**
-     * Its keepers' bigger secret: an ice cream goes down in one gulp, however it was busy, and it swells up with it,
-     * toward a massive burp (see {@link #bigBurp}).
-     */
     private void gulpAndSwell() {
         munching = 0;
         burpIn = 0;
@@ -670,18 +470,15 @@ public class Tardigrade extends PathfinderMob {
         level().broadcastEntityEvent(this, GULPED);
     }
 
-    /** Whether an ice cream is still going down: from the gulp until it stretches out for hyperspace. */
     private boolean iceCreamGoingDown() {
         return bigBurpIn > 0 || stretchIn > 0;
     }
 
-    /** Leaves off an ice cream going down, as when it curls up or is startled away. */
     private void settleIceCream() {
         bigBurpIn = 0;
         stretchIn = 0;
     }
 
-    /** One tick of an ice cream going down, on the server: on to its massive burp, and from that on to hyperspace. */
     private void iceCreamDown() {
         if (bigBurpIn > 0 && --bigBurpIn == 0) {
             bigBurp();
@@ -691,10 +488,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /**
-     * Its massive burp, on the server: its burp's voice an octave down with another over it, the ship's rumble under
-     * them, the client shown a great cloud from its mouth, and the ship shaken for everyone on her.
-     */
     private void bigBurp() {
         playSound(SkylinersRegistry.TARDIGRADE_BURP.get(), BIG_BURP_VOLUME, BIG_BURP_PITCH);
         playSound(SkylinersRegistry.TARDIGRADE_BURP.get(), BIG_BURP_VOLUME, BIG_BURP_SECOND_PITCH);
@@ -703,10 +496,6 @@ public class Tardigrade extends PathfinderMob {
         shakeShip();
     }
 
-    /**
-     * Shakes the view of everyone near it, as rough air does, as far and as hard as it is big: players are in the world,
-     * it among her blocks.
-     */
     private void shakeShip() {
         Vec3 here = SableFlight.toWorld(level(), position());
         float size = getScale();
@@ -717,7 +506,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Starts stretching out for hyperspace, on the server, with the drive's rising hum. */
     private void stretchOut() {
         munching = 0;
         burpIn = 0;
@@ -726,13 +514,11 @@ public class Tardigrade extends PathfinderMob {
         playSound(SkylinersRegistry.TARDIGRADE_JUMP.get(), VOLUME, 1.0F);
     }
 
-    /** Burps after its meal, on the server, the client shown a puff from its mouth. */
     private void burp() {
         playSound(SkylinersRegistry.TARDIGRADE_BURP.get(), VOLUME, 0.9F + random.nextFloat() * 0.2F);
         level().broadcastEntityEvent(this, BURPED);
     }
 
-    /** Wriggles with a purr, on the server, the client shown it. */
     private void wiggle() {
         level().broadcastEntityEvent(this, WIGGLING);
         playSound(SkylinersRegistry.TARDIGRADE_MRRP.get(), VOLUME, 1.2F);
@@ -781,10 +567,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /**
-     * The client's side of it: its curling, settling down asleep, munching and wriggling played out, bits of moss
-     * falling as it munches and a "z" rising from it now and then asleep.
-     */
     private void animate() {
         curlBefore = curl;
         curl = Mth.approach(curl, isCurled() ? 1 : 0, 1.0F / CURL_TICKS);
@@ -811,10 +593,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /**
-     * A few bits of what it ate falling from its mouth as it munches, on the client: moss, unless it ate something
-     * else.
-     */
     private void crumbs() {
         Vec3 mouth = mouth();
         ItemStack eaten = entityData.get(EATEN);
@@ -825,7 +603,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** A puff of air from its mouth as it burps, on the client, and a little shake. */
     private void burpPuff() {
         Vec3 mouth = mouth();
         Vec3 ahead = Vec3.directionFromRotation(0, yBodyRot);
@@ -837,7 +614,6 @@ public class Tardigrade extends PathfinderMob {
         wiggleShown = WIGGLE_TICKS / 2;
     }
 
-    /** A great cloud from its mouth as it lets out its massive burp, on the client, bits of the ice cream in it. */
     private void bigBurpCloud() {
         swellShown = 0;
         wiggleShown = WIGGLE_TICKS;
@@ -855,7 +631,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Streaks of light flying on ahead from all along it as it goes to hyperspace, on the client. */
     private void hyperspaceStreaks() {
         Vec3 ahead = Vec3.directionFromRotation(0, yBodyRot);
         double reach = mouthAhead();
@@ -866,7 +641,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Spores swirling in round it as it charges up to jump, on the client, from all round toward its middle. */
     private void sporeSwirl() {
         double size = getScale();
         Vec3 middle = position().add(0, mouthUp(), 0);
@@ -879,7 +653,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** A burst of spores from all over it as it jumps away or comes back, on the client. */
     private void sporeBurst() {
         double size = getScale();
         for (int spore = 0; spore < BURST; spore++) {
@@ -890,11 +663,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /**
-     * One tick of its spore drive, on the server: now and then, resting awake in its tank, it charges up and jumps
-     * away, and a few seconds later comes back where it was, its return heard as it comes; away, it is not to be seen.
-     * It burps as it comes back from a jump a babycino set off.
-     */
     private void sporeDrive() {
         switch (jump()) {
             case HERE -> {
@@ -923,7 +691,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Gone, on the server, for as long as it stays away, the client shown it go as this says. */
     private void goAway(byte shown) {
         setJump(Jump.AWAY);
         jumpTicks = fleeing ? FLED_FROM + random.nextInt(FLED_TO - FLED_FROM) : AWAY_FROM + random.nextInt(AWAY_TO - AWAY_FROM);
@@ -932,10 +699,6 @@ public class Tardigrade extends PathfinderMob {
         level().broadcastEntityEvent(this, shown);
     }
 
-    /**
-     * Attacked by a player, on the server: nothing happens to it, but it yelps, woken if it slept, and jumps away at
-     * once for a long while. Curled up in its tun it does not notice, and away there is nothing to hit.
-     */
     private void flee() {
         if (level().isClientSide || isCurled() || jump() == Jump.AWAY) {
             return;
@@ -951,14 +714,12 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Starts charging up to jump, with the spore drive's rising hum. */
     private void chargeUp() {
         setJump(Jump.CHARGING);
         jumpTicks = CHARGE_TICKS;
         playSound(SkylinersRegistry.TARDIGRADE_JUMP.get(), VOLUME, 1.0F);
     }
 
-    /** Back from a jump, where it was. */
     private void back() {
         setJump(Jump.HERE);
         setInvisible(false);
@@ -969,16 +730,11 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /** Whether it may jump: kept in its tank, resting awake, with nothing to eat or do and standing still. */
     private boolean mayJump() {
         return from != null && !isCurled() && !isAsleep() && munching == 0 && burpIn == 0 && !iceCreamGoingDown() && meal == null && called == null
             && coming == null && turning == 0 && walked == 0;
     }
 
-    /**
-     * Now and then a look for what has been thrown into its tank, on the server, the nearest it sees to go for; what it
-     * went for, gone or out of its tank, it forgets, letting it fall again.
-     */
     private void lookForMeal() {
         if (meal != null && (!meal.isAlive() || jump() != Jump.HERE || !inTank(itemPoint(meal)))) {
             forgetMeal();
@@ -1011,7 +767,6 @@ public class Tardigrade extends PathfinderMob {
         atMeal = false;
     }
 
-    /** The things lying round it: among her blocks, where it lives, and in the world round her. */
     private List<ItemEntity> itemsNear() {
         Set<ItemEntity> near = new HashSet<>(level().getEntitiesOfClass(ItemEntity.class, getBoundingBox().inflate(MEAL_RANGE, MEAL_UP, MEAL_RANGE)));
         Vec3 world = SableFlight.toWorld(level(), position());
@@ -1021,29 +776,19 @@ public class Tardigrade extends PathfinderMob {
         return List.copyOf(near);
     }
 
-    /** Where a thing is as it sees it, among her blocks, where it lives itself. */
     private Vec3 itemPoint(ItemEntity item) {
         return SableFlight.inPlot(item) ? item.position() : seen(item.position());
     }
 
-    /**
-     * Whether a point is in its tank: nothing solid between it and its head, so not beyond its glass, her skin or
-     * the hatch.
-     */
     private boolean inTank(Vec3 at) {
         ClipContext look = new ClipContext(overHead(mouthUp()), at.add(0, LOOKED_OVER, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this);
         return level().clip(look).getType() == HitResult.Type.MISS;
     }
 
-    /** Over its head, halfway out to its mouth, so high over its middle, among her blocks. */
     private Vec3 overHead(double up) {
         return position().add(Vec3.directionFromRotation(0, yBodyRot).scale(mouthAhead() / 2)).add(0, up, 0);
     }
 
-    /**
-     * One tick of going for its meal, on the server: along its line to where its mouth is level with it, looking at
-     * it.
-     */
     private void goToMeal() {
         Vec3 at = itemPoint(meal);
         getLookControl().setLookAt(at);
@@ -1059,10 +804,6 @@ public class Tardigrade extends PathfinderMob {
         atMeal = walkTo(from.add(along.scale(stand)));
     }
 
-    /**
-     * Sucks its meal in once its mouth is near it, or it stands as near as it comes, on the server: a slurp, and the
-     * thing flies to its mouth, out of anyone's reach, and is swallowed there.
-     */
     private void suckIn() {
         if (meal == null || munching > 0) {
             return;
@@ -1088,7 +829,6 @@ public class Tardigrade extends PathfinderMob {
         meal.hasImpulse = true;
     }
 
-    /** Swallows its meal, the whole of it, and chews it. */
     private void swallow() {
         ItemStack eaten = meal.getItem().copyWithCount(1);
         meal.discard();
@@ -1098,7 +838,6 @@ public class Tardigrade extends PathfinderMob {
         chew(eaten);
     }
 
-    /** The way along its line it faces when facing the hatch's end, or the other end, in degrees. */
     private float lineYaw(boolean towardHatch) {
         if (from == null || to == null) {
             return getYRot();
@@ -1107,18 +846,15 @@ public class Tardigrade extends PathfinderMob {
         return (float) (Mth.atan2(along.z, along.x) * Mth.RAD_TO_DEG) - 90.0F;
     }
 
-    /** Whether it faces the end of its line at the hatch. */
     private boolean facesHatch() {
         return Math.abs(Mth.wrapDegrees(getYRot() - lineYaw(true))) < 90;
     }
 
-    /** Stands still where it is. */
     private void halt() {
         walked = 0;
         setDeltaMovement(0, getDeltaMovement().y, 0);
     }
 
-    /** One tick of walking to a point without turning, forward or back; whether it is there. */
     private boolean walkTo(Vec3 point) {
         Vec3 off = point.subtract(position()).multiply(1, 0, 1);
         double distance = off.length();
@@ -1134,7 +870,6 @@ public class Tardigrade extends PathfinderMob {
         return false;
     }
 
-    /** One tick of turning round where it stands; whether it has turned all the way. */
     private boolean turnRound() {
         if (turning == 0) {
             turning = 180;
@@ -1149,7 +884,6 @@ public class Tardigrade extends PathfinderMob {
         return true;
     }
 
-    /** At the hatch it was called to: it eats what it was fed or wriggles at being touched. */
     private void arrive(boolean fed) {
         if (fed) {
             chew(calledWith);
@@ -1158,10 +892,6 @@ public class Tardigrade extends PathfinderMob {
         }
     }
 
-    /**
-     * It cannot be hurt, but by what passes every protection: an operator's kill or falling out of the world. A
-     * player's attack, by hand, by blade or by arrow, only sends it fleeing (see {@link #flee}).
-     */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
@@ -1178,7 +908,6 @@ public class Tardigrade extends PathfinderMob {
         return false;
     }
 
-    /** Away through the spore drive, there is nothing of it to touch. */
     @Override
     public boolean isPickable() {
         return jump() != Jump.AWAY && super.isPickable();
@@ -1235,7 +964,6 @@ public class Tardigrade extends PathfinderMob {
         return null;
     }
 
-    /** Its body reaches well past the box it stands in, its head and its tail out ahead and behind. */
     @Override
     public AABB getBoundingBoxForCulling() {
         return getBoundingBox().inflate(mouthAhead(), 0, mouthAhead());
@@ -1249,10 +977,6 @@ public class Tardigrade extends PathfinderMob {
         tag.putBoolean("Kept", kept);
     }
 
-    /**
-     * Loaded again, it waits for its keeper as long as it would have from now, sleeps on if it was asleep, and is back
-     * from any jump.
-     */
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
@@ -1263,24 +987,16 @@ public class Tardigrade extends PathfinderMob {
         setInvisible(false);
     }
 
-    /** Gone, as when its tank is broken, it lets go of a meal it was sucking in, to fall again. */
     @Override
     public void remove(RemovalReason reason) {
         forgetMeal();
         super.remove(reason);
     }
 
-    /**
-     * Its life in the tank: resting, lumbering to somewhere along its line and back, turning round where it can, and
-     * coming to the hatch when called there, turning round first if it faces away. A walk is a few steps, each a point
-     * to walk to or a turn; nothing at all while it is curled up, asleep or away through the spore drive.
-     */
     private static final class TankLife extends Goal {
-        /** A step of a walk: to a point, or turning round where it stands. */
         private record Step(@Nullable Vec3 to) {
         }
 
-        /** How long a step may take before it is given up, in ticks, as when something stands in the way. */
         private static final int STEP_LONGEST = 600;
 
         private final Tardigrade creature;
@@ -1303,10 +1019,6 @@ public class Tardigrade extends PathfinderMob {
             return true;
         }
 
-        /**
-         * Stopped, as when it curls up or jumps away: standing still, squared to its line if it was turning round, and
-         * called to the hatch again if it was on its way there.
-         */
         @Override
         public void stop() {
             putOff();
@@ -1346,7 +1058,6 @@ public class Tardigrade extends PathfinderMob {
             }
         }
 
-        /** Resting between walks, and once rested, off on another. */
         private void rest() {
             creature.halt();
             if (resting > 0) {
@@ -1356,7 +1067,6 @@ public class Tardigrade extends PathfinderMob {
             }
         }
 
-        /** Leaves off its walk, to come to the hatch again afterwards if it was on its way there. */
         private void putOff() {
             steps.clear();
             stepTicks = 0;
@@ -1366,7 +1076,6 @@ public class Tardigrade extends PathfinderMob {
             }
         }
 
-        /** Once the last step of a walk is done: at the hatch if it was called there, then a rest. */
         private void arrived() {
             if (!steps.isEmpty()) {
                 return;
@@ -1380,14 +1089,12 @@ public class Tardigrade extends PathfinderMob {
             resting = REST_FROM + creature.random.nextInt(REST_TO - REST_FROM);
         }
 
-        /** While munching or resting by the hatch, it looks at the hatch. */
         private void lookAtHatch() {
             if (creature.munching > 0 && creature.hatch != null) {
                 creature.getLookControl().setLookAt(creature.hatch);
             }
         }
 
-        /** A walk to the hatch, turning round on the way if it faces away and can, to be fed or touched there. */
         private void comeToHatch(boolean feed) {
             steps.clear();
             stepTicks = 0;
@@ -1400,7 +1107,6 @@ public class Tardigrade extends PathfinderMob {
             creature.coming = feed;
         }
 
-        /** A walk of its own: now and then round about where it can turn, else to somewhere along its line. */
         private void wander() {
             if (creature.turnAt != null && creature.random.nextFloat() < TURN_CHANCE) {
                 steps.add(new Step(creature.turnAt));

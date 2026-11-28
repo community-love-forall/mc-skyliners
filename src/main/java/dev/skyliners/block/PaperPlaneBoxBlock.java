@@ -18,11 +18,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A box of folded paper planes on the zeppelin's Sky Deck, never empty, a paper plane painted on its front: using it
- * hands one over, with the rustle of paper, to throw from the top of the airship and watch glide down hundreds of
- * blocks (see {@link dev.skyliners.entity.PaperPlane}). FACING is the way its front looks.
- */
 public class PaperPlaneBoxBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<PaperPlaneBoxBlock> CODEC = simpleCodec(PaperPlaneBoxBlock::new);
 
@@ -41,7 +36,6 @@ public class PaperPlaneBoxBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Put down by hand, its front looks at whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

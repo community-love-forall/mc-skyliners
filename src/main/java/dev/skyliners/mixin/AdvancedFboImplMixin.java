@@ -16,17 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Lets a Veil framebuffer that draws into another one's depth texture see whether that texture has a stencil. Once
- * any mod asks for a stencil (Supplementaries does), NeoForge gives the window's depth one, and Veil gives the depth it
- * draws the hand into one too. Veil's lights draw the hand through a framebuffer that borrows that depth texture, and
- * it took the texture for plain depth whatever it was. So clearing it before the hand was drawn failed, logged as a GL
- * error every frame Veil's lights were drawn. And the hand and what it held were drawn against the depth of the
- * frames before, partly hidden as they moved.
- *
- * <p>The format is asked of the texture itself, through direct state access, which is also the only way Veil's
- * clearing takes that goes wrong (without it, Veil clears through the framebuffer, whatever the format).
- */
 @Mixin(AdvancedFboImpl.class)
 abstract class AdvancedFboImplMixin {
     @Shadow

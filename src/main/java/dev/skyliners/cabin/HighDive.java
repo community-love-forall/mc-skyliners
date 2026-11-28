@@ -13,44 +13,26 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-/**
- * Diving: a player who comes down into water just after bouncing off a springboard, or after a long enough fall,
- * goes in with a big splash. Dived aboard an airliner flying well clear of the ground, into its moon pool, that is
- * the Cannonball milestone (see {@link FirstFlight}). Its water is aboard, not in the world: the world under an
- * airliner standing on its blocks has the airliner itself on top, so only a pool flying high over the ground is that
- * far above it.
- * <p>
- * The server learns of a player's moves from their client a tick at a time, and a move that ends in water already
- * forgets the fall; so each player's fall and whether they were in water are kept from one tick to the next.
- */
 public final class HighDive {
-    /** How long after a springboard's bounce, in ticks, coming down into water still counts as a dive off it. */
     private static final int AFTER_BOUNCE = 60;
-    /** A fall of at least this many blocks into water is a dive, wherever it started: off the tower's platform too. */
     private static final float DIVE_FALL = 3;
-    /** How high above the ground below the pool has to be, in metres scaled like the airliner: well clear of a runway. */
     private static final double AIRBORNE_METRES = 15;
-    /** The splash: how many drops, how far they spread across and up, and how fast they fly. */
     private static final int DROPS = 60;
     private static final double SPREAD = 0.8;
     private static final double SPREAD_UP = 0.3;
     private static final double DROP_SPEED = 0.4;
-    /** The splash's sound: louder and deeper than an ordinary one. */
     private static final float SPLASH_VOLUME = 1.5F;
     private static final float SPLASH_PITCH = 0.7F;
 
     private record Fall(float distance, boolean inWater) {
     }
 
-    /** Each player's fall and whether they were in water at the end of their last tick; gone with the player. */
     private static final Map<ServerPlayer, Fall> LAST_TICK = new WeakHashMap<>();
-    /** When each player last bounced off a springboard, in game ticks. */
     private static final Map<ServerPlayer, Long> BOUNCED = new WeakHashMap<>();
 
     private HighDive() {
     }
 
-    /** A player has just bounced off a springboard: if they come down in water next, they dived. */
     public static void bounced(ServerPlayer player) {
         BOUNCED.put(player, player.level().getGameTime());
     }

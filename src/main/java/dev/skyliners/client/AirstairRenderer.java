@@ -25,19 +25,8 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/**
- * Draws integral airstairs from their controller, wherever they are between stowed and down (see
- * {@link AirstairFlight}): an airliner's or a rocket's hatch below its door, and the flight with its treads, stringers
- * and handrails, with the machinery working it (its dark steel rails and ram barrels, yellow carriage and lugs, and
- * chrome rods) and a rocket's bridge plate, as the controller's clock says between the last tick and this one. Drawn
- * in the stairs' own frame (see {@link Airstairs}), the served door's, a zeppelin's lower deck's at the head of her
- * boarding stairs or a rocket's front door's, so they come out the right way whichever way the airframe was built, and
- * aboard one assembled wherever it stands. Each part is lit by the light where it is.
- */
 public class AirstairRenderer<T extends BlockEntity & Airstairs> implements BlockEntityRenderer<T> {
-    /** How far off the stairs are still drawn, in blocks: they are big enough to see from across the apron. */
     private static final int VIEW_DISTANCE = 256;
-    /** How far the stairs and their bay reach from the controller, in blocks, past the flight's own length. */
     private static final int REACH_MARGIN = 16;
     private static final Map<AirstairFlight.Part, ResourceLocation> TEXTURES = new EnumMap<>(Map.of(
         AirstairFlight.Part.TREAD, texture("airstair_tread"),
@@ -50,7 +39,6 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
         AirstairFlight.Part.CARRIAGE, texture("airstair_nosing"),
         AirstairFlight.Part.ROD, texture("airstair_rail")
     ));
-    /** The hatch's edges and inside: the plain skin it is cut from. */
     private static final ResourceLocation SKIN = texture("airframe_panel");
 
     private static ResourceLocation texture(String name) {
@@ -77,10 +65,6 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
         pose.popPose();
     }
 
-    /**
-     * Drawn whether or not the section its controller stands in is: the controller is in the hull's jamb, and seen from
-     * close by outside the hull hides that section, while the stairs out on the apron are in plain view.
-     */
     @Override
     public boolean shouldRenderOffScreen(T airstairs) {
         return true;
@@ -91,7 +75,6 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
         return VIEW_DISTANCE;
     }
 
-    /** Everything round the controller, as far as the stairs reach down and out, and the bay reaches in. */
     @Override
     public AABB getRenderBoundingBox(T airstairs) {
         AirstairFlight.Motion motion = airstairs.motion(0);
@@ -99,10 +82,6 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
         return new AABB(airstairs.getBlockPos()).inflate(reach);
     }
 
-    /**
-     * Where the boxes go: the buffer, and the light each is drawn with, found where its middle is, from the stairs'
-     * frame (x across to the right, y up, z out with the hull's face at z 1) back to the block it is in.
-     */
     private record Painter(VertexConsumer consumer, Level level, BlockPos frame, Direction out, Direction right) {
         TextureAtlasSprite sprite(ResourceLocation texture) {
             return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(texture);
@@ -114,13 +93,6 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
             return SableClient.light(level, at);
         }
 
-        /**
-         * A box, every face textured by the block: as much of its texture as the face is big, from its corner, so a
-         * part shows its texture at the airliner's own pixel size. The hatch shows its whole picture outside, and
-         * plain skin round its edges and inside. A box wholly behind the camera is left out: a flight is many boxes,
-         * drawn whenever any of the wide box round it is in view, and seen from the cabin above it or the deck beside
-         * it much of it is at the camera's back.
-         */
         void box(PoseStack stack, Matrix4f box, Vector3f min, Vector3f max, AirstairFlight.Part part) {
             stack.pushPose();
             stack.mulPose(box);
@@ -155,15 +127,10 @@ public class AirstairRenderer<T extends BlockEntity & Airstairs> implements Bloc
             stack.popPose();
         }
 
-        /** How far across a sprite a length is, 0 to 1: a block is the whole sprite, a pixel of texture a pixel. */
         private static float px(float length) {
             return Math.min(1, length);
         }
 
-        /**
-         * A quad facing (nx, ny, nz), its four corners each (x, y, z, u, v) with u and v across the sprite, 0 to 1. Its
-         * normal is turned into the view once for all four corners, not at each.
-         */
         void quad(PoseStack.Pose pose, TextureAtlasSprite sprite, int light, float nx, float ny, float nz, float... corners) {
             Vector3f normal = pose.transformNormal(nx, ny, nz, new Vector3f());
             for (int i = 0; i < 4; i++) {

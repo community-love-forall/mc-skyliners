@@ -19,13 +19,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The tower's weather screen, its ATIS (automatic terminal information service) as a real tower's is: on the same
- * monitor and desk stand as the radar screen, the airfield's current report, under its letter ("INFORMATION B", see
- * {@link AtisScreenBlockEntity}): the time, the sky with a little picture of it, the wind (see
- * {@link dev.skyliners.airport.Wind}) and how far one sees, drawn by {@code AtisScreenRenderer}. FACING is the way its
- * screen looks, toward whoever placed it.
- */
 public class AtisScreenBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<AtisScreenBlock> CODEC = simpleCodec(AtisScreenBlock::new);
 
@@ -49,7 +42,6 @@ public class AtisScreenBlock extends HorizontalDirectionalBlock implements Entit
         return TowerRadarBlock.monitor(context, defaultBlockState());
     }
 
-    /** The radar screen's monitor, on its stand or hung on a wall. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return TowerRadarBlock.monitorShape(state);
@@ -61,7 +53,6 @@ public class AtisScreenBlock extends HorizontalDirectionalBlock implements Entit
         return new AtisScreenBlockEntity(pos, state);
     }
 
-    /** On the server only: it watches the sky for a new report. */
     @Nullable
     @Override
     @SuppressWarnings("unchecked")

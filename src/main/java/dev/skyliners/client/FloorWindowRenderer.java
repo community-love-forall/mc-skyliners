@@ -36,56 +36,25 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/**
- * Draws a round floor window (see {@link FloorWindowBlock}), its blocks having no model of their own, as one crisp
- * circle however square its blocks, as the rocket's oculus ring is (see {@link OculusRing}). Each block is drawn as if
- * it lay in a floor, its face up, and turned to the face it was set into, so a window in a wall or a ceiling is the
- * same window looking out another way. Every block draws the floor it blends into over its face and its back but for
- * the iris's round hole, opening from the window's middle out as it is told to open (see {@link
- * FloorWindowBlockEntity}): the floor in strips across the block, each strip's ends on the circle itself, cut again
- * wherever the circle turns or crosses the block's edge, so the hole is round without a step. Where a block's side
- * stands open, at the edge of a floor or over a gap, it draws that side of the floor too, so the window reads as solid
- * floor from any side and nothing of it is seen through its edge. The window's middle block draws what spans the whole
- * window, in flat faces round it: the iris's steel wall down the depth of the floor round the hole, and on down its
- * shaft where it has one; a thin steel ring round the edge of the glass, so the window can be found shut; and in the
- * hole the faintly blue glass, flush with the floor, two glints across it. Its faces are shaded as the world's blocks
- * are, by the way they face, so it matches the floor round it. Left out while out of sight.
- */
 public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlockEntity> {
-    /** How much of the way open or shut the iris comes each tick: all the way in a second and a bit. */
     private static final double IRIS_PER_TICK = 1.0 / 24;
-    /** How many flat faces go round the iris's wall, its glass and the ring. */
     private static final int FACES = 64;
     private static final double[] COS = new double[FACES + 1];
     private static final double[] SIN = new double[FACES + 1];
-    /** How many strips the floor is cut into across a block at least, so the circle between their ends is straight. */
     private static final int STRIPS = 16;
-    /** How wide the steel ring round the glass is, in blocks. */
     private static final double RING = 1.5 / 16;
-    /** How high over the block's foot the glass lies, in blocks: just under the floor's top, flush with it. */
     private static final float GLASS_Y = 0.994F;
-    /** How thin the ring and the glints stand proud of what they lie on, in blocks. */
     private static final float PROUD = 0.002F;
-    /** The smallest iris drawn open, in blocks: any less and it is shut. */
     private static final double SHUT = 0.01;
-    /**
-     * The glass's two glints, streaks across it from its front left to its back right, so it is seen to be glass to
-     * stand on: how far from its middle line each runs, and how wide either side of its line it is, in blocks, on a
-     * full-sized window, and nearer and thinner on a smaller one.
-     */
     private static final double[] GLINTS = {-1.4, 0.9};
     private static final double GLINT_HALF = 0.22;
     private static final int STEEL = 0xFF9AA1A8;
     private static final int STEEL_DARK = 0xFF5C636B;
     private static final int GLASS = 0x40A8D8F0;
     private static final int GLINT = 0x70F4FCFF;
-    /** How often the light round each block of a window, and which of its sides stand open, is looked at again, in ticks. */
     private static final long LIGHT_EVERY = 10;
-    /** Each block of a window's light and open sides, and when they were looked at, in ticks. */
     private static final Map<FloorWindowBlockEntity, Lit> LIT = new WeakHashMap<>();
-    /** How each way a window can look out turns it from lying in a floor. */
     private static final Map<Direction, Frame> FRAMES = new EnumMap<>(Direction.class);
-    /** The random a model is asked for a side with: the same every time, so its look is too. */
     private static final RandomSource SAME = RandomSource.create();
 
     static {
@@ -98,11 +67,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /**
-     * How a window looking out one way is turned from lying in a floor: the turn itself; the ways in the world its own
-     * x and z run, and its face; and, in its own frame, the way that is up in the world, which its flat faces are lit
-     * from, so each is as bright as the world's own blocks facing its way.
-     */
     private record Frame(Quaternionf turn, Direction alongX, Direction alongZ, Direction out, Vector3f worldUp) {
         static Frame of(Direction out) {
             Quaternionf turn = out.getRotation();
@@ -112,47 +76,32 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
             return new Frame(turn, Direction.getNearest(x.x, x.y, x.z), Direction.getNearest(z.x, z.y, z.z), out, up);
         }
 
-        /** Turns a pose at a block's corner so that what is drawn after lies as in a floor, looking out this way. */
         void apply(PoseStack pose) {
             pose.translate(0.5F, 0.5F, 0.5F);
             pose.mulPose(turn);
             pose.translate(-0.5F, -0.5F, -0.5F);
         }
 
-        /** A point of the block in its own frame, from its corner, in the block's frame in the world. */
         Vector3f toWorld(float x, float y, float z) {
             return turn.transform(new Vector3f(x - 0.5F, y - 0.5F, z - 0.5F)).add(0.5F, 0.5F, 0.5F);
         }
 
-        /** How far across the block, in its own frame from its corner, an offset in half blocks reaches along x. */
         float x(BlockPos halfBlocks) {
             return 0.5F + WindowDisc.halfBlocks(halfBlocks, alongX) / 2F;
         }
 
-        /** The same along z. */
         float z(BlockPos halfBlocks) {
             return 0.5F + WindowDisc.halfBlocks(halfBlocks, alongZ) / 2F;
         }
     }
 
-    /**
-     * A block of a window's light at the corners of its face and its back, each open side and the light at its corners,
-     * and when they were looked at, in ticks.
-     */
     private record Lit(Corners over, Corners under, List<Side> sides, long at) {
     }
 
-    /** An open side of a block of a window: the way it faces, and the light at its corners (see {@link #sideAxes}). */
     private record Side(Direction toward, Corners light) {
     }
 
-    /**
-     * The floor's look over a face of a block, in the window's own frame, which the strips are drawn in: its texture as
-     * it lies on that face of the floor in the world, where its corner falls and how far it runs along x and z, in the
-     * block atlas, the colour it is drawn in, tinted and shaded, and the light at its corners.
-     */
     private record Cover(float u, float uX, float uZ, float v, float vX, float vZ, int colour, Corners light) {
-        /** The floor's look over the block's face, y 1 in its own frame, or its back, y 0, looking out the way given. */
         static Cover of(FloorWindowBlockEntity window, Frame frame, Direction face, float y, Corners light) {
             BlockState floor = window.floor();
             Level level = window.getLevel();
@@ -168,7 +117,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** A strip of floor across a block, from one point along it to another, and at each where it starts and stops. */
     private record Strip(float near, float far, float nearFrom, float nearTo, float farFrom, float farTo) {
     }
 
@@ -201,10 +149,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         pose.popPose();
     }
 
-    /**
-     * What the window's middle block draws across the whole window, from the window's middle so far across its own
-     * frame: the ring, and while open the iris's wall, the shaft under it, the glass and its glints.
-     */
     private static void middleParts(MultiBufferSource buffers, PoseStack.Pose at, FloorWindowBlockEntity window, Frame frame, int light,
                                     float middleX, float middleZ, double radius) {
         int shade = shade(window.getLevel(), frame.out());
@@ -224,12 +168,7 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /**
-     * The window's middle, so far across its middle block's own frame from its corner, and the way up in the world in
-     * that frame, which its flat faces are lit from.
-     */
     private record Round(float x, float z, Vector3f up) {
-        /** A point round the middle: on a face's first corner, so far out. */
         float x(int face, double out) {
             return (float) (x + COS[face] * out);
         }
@@ -239,16 +178,11 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /**
-     * The window's middle block, whose iris every block of the window draws, so all of them open and shut as one, even
-     * where one of them was out of sight for a while; the block itself where its middle is gone.
-     */
     private static FloorWindowBlockEntity middleOf(FloorWindowBlockEntity window) {
         Level level = window.getLevel();
         return level != null && level.getBlockEntity(window.middle()) instanceof FloorWindowBlockEntity middle ? middle : window;
     }
 
-    /** The middle block draws the whole window; every other block only its own. */
     @Override
     public AABB getRenderBoundingBox(FloorWindowBlockEntity window) {
         AABB own = new AABB(window.getBlockPos());
@@ -256,10 +190,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return window.toMiddle().equals(BlockPos.ZERO) ? own.inflate(across).expandTowards(0, -window.shaft(), 0) : own;
     }
 
-    /**
-     * The floor over a block's face and its back, in the window's own frame, but for the iris's hole round the window's
-     * middle, so far across from the block's corner.
-     */
     private static void floor(VertexConsumer cover, PoseStack.Pose at, FloorWindowBlockEntity window, Frame frame, Lit lit, float middleX,
                               float middleZ, double radius) {
         Cover over = Cover.of(window, frame, frame.out(), 1, lit.over());
@@ -269,11 +199,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /**
-     * The floor of a block but for the iris's hole round the window's middle, given from the block's corner: strips
-     * across the block, cut wherever the circle reaches its furthest along the block or crosses its edge, so each
-     * strip's ends follow the circle in a straight line from its one edge to its other.
-     */
     private static List<Strip> strips(double middleX, double middleZ, double iris) {
         if (iris < SHUT) {
             return List.of(new Strip(0, 1, 0, 1, 0, 1));
@@ -298,10 +223,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return strips;
     }
 
-    /**
-     * Where the floor of a block is cut across: its edges, every sixteenth of it, where the circle reaches furthest
-     * along the block, and where it crosses the block's two edges along it; in order, each kept within the block.
-     */
     private static double[] cuts(double middleX, double middleZ, double iris) {
         double[] cuts = new double[STRIPS + 7];
         int count = 0;
@@ -322,7 +243,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return Arrays.copyOf(cuts, count);
     }
 
-    /** How far either side of the window's middle the iris's hole reaches across a block at a point along it. */
     private static double halfWidth(double middleZ, double iris, double along) {
         double across = iris * iris - (along - middleZ) * (along - middleZ);
         return across > 0 ? Math.sqrt(across) : 0;
@@ -332,10 +252,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return (float) Mth.clamp(across, 0, 1);
     }
 
-    /**
-     * A strip of the floor, on the face lit as what stands before the block is and on the back as what lies behind it,
-     * smoothly across the block as a floor's own faces are; nothing where it has no width at either end.
-     */
     private static void strip(VertexConsumer cover, PoseStack.Pose at, Vector3f up, Cover over, Cover under, Strip strip) {
         if (strip.nearTo() <= strip.nearFrom() && strip.farTo() <= strip.farFrom()) {
             return;
@@ -350,10 +266,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         corner(cover, at, up, under, strip.farFrom(), 0, strip.far());
     }
 
-    /**
-     * A corner of a strip of the floor, on the face or the back, in the window's own frame, its texture laid as the
-     * floor's own is on that face, lit from the world's up so its shade is its colour's alone.
-     */
     private static void corner(VertexConsumer cover, PoseStack.Pose at, Vector3f up, Cover face, float x, float y, float z) {
         float u = face.u() + face.uX() * x + face.uZ() * z;
         float v = face.v() + face.vX() * x + face.vZ() * z;
@@ -361,11 +273,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
             .setNormal(at, up.x, up.y, up.z);
     }
 
-    /**
-     * The sides of a block that stand open, at the edge of a floor or over a gap in it, each drawn as the floor's own
-     * side, in the block's frame in the world, shaded and lit as the world's blocks are, so the window's edge is solid
-     * floor and nothing of its well shows through it.
-     */
     private static void sides(VertexConsumer cover, PoseStack.Pose at, FloorWindowBlockEntity window, Lit lit) {
         if (lit.sides().isEmpty()) {
             return;
@@ -382,7 +289,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** The colour a quad of a block's model is drawn in at a place: white, or its tint there; white where there is no level. */
     private static int tint(BakedQuad quad, BlockState block, @Nullable Level level, BlockPos at) {
         if (!quad.isTinted() || level == null) {
             return 0xFFFFFFFF;
@@ -390,7 +296,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return 0xFF000000 | Minecraft.getInstance().getBlockColors().getColor(block, level, at, quad.getTintIndex());
     }
 
-    /** One quad of the floor's model on an open side, its corners where the model has them, lit up from the world's up. */
     private static void sideQuad(VertexConsumer cover, PoseStack.Pose at, BakedQuad quad, int colour, Side side) {
         int[] data = quad.getVertices();
         Direction[] axes = sideAxes(side.toward());
@@ -406,7 +311,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** The two ways across a side of a block, each running the positive way along its axis, for its light's corners. */
     private static Direction[] sideAxes(Direction toward) {
         return switch (toward.getAxis()) {
             case X -> new Direction[] {Direction.SOUTH, Direction.UP};
@@ -415,7 +319,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         };
     }
 
-    /** How far along a positive way across a block a point of it lies, from the block's corner. */
     private static float along(Direction way, float x, float y, float z) {
         return switch (way.getAxis()) {
             case X -> x;
@@ -424,10 +327,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         };
     }
 
-    /**
-     * A block of a window's light and open sides, looked at again every so often, as the light and the blocks round it
-     * seldom change.
-     */
     private static Lit lit(FloorWindowBlockEntity window, Frame frame, int own) {
         long now = DrawingClock.wholeTicks();
         Lit known = LIT.get(window);
@@ -442,10 +341,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return known;
     }
 
-    /**
-     * The sides of a block of a window, of the four across its face, that stand open: where no other window's block
-     * stands beside it and what does stand there leaves the floor's side to be seen, as the world would draw it.
-     */
     private static List<Side> openSides(FloorWindowBlockEntity window, Frame frame, int own) {
         Level level = window.getLevel();
         if (level == null) {
@@ -464,12 +359,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return open;
     }
 
-    /**
-     * The light at the four corners of a face of a block, each the mean of the four blocks before the face that meet
-     * there, as smooth lighting has it, so the window's floor shades into the floor round it with no edge between
-     * blocks: in a three by three grid round the block before the face, running the two ways across it given; the
-     * window's own light everywhere where there is no level.
-     */
     private static Corners corners(@Nullable Level level, BlockPos before, Direction first, Direction second, int own) {
         int[] blocks = new int[9];
         int[] sky = new int[9];
@@ -482,7 +371,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return new Corners(cornerMean(blocks), cornerMean(sky));
     }
 
-    /** The mean at each of a block's corners, near left, near right, far left, far right, of a three by three grid. */
     private static float[] cornerMean(int[] grid) {
         float[] corners = new float[4];
         for (int corner = 0; corner < 4; corner++) {
@@ -493,16 +381,10 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         return corners;
     }
 
-    /** The light at the corners of a block's face, block and sky apart: near left, near right, far left, far right. */
     private record Corners(float[] block, float[] sky) {
-        /** How far apart two levels of light are in the light map, and where its sky light is packed. */
         private static final float LEVEL = 16;
         private static final int SKY_SHIFT = 16;
 
-        /**
-         * The light at a point of the face, from its near left corner, blended from its corners, packed as the light
-         * map takes it, in sixteenths of a level, so it shades smoothly between levels.
-         */
         int at(float x, float z) {
             return Math.round(blend(block, x, z) * LEVEL) | Math.round(blend(sky, x, z) * LEVEL) << SKY_SHIFT;
         }
@@ -512,21 +394,15 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /**
-     * How bright the world draws a block's face facing the way given, out of 255: full facing up, darker facing
-     * sideways and darkest facing down, as the level has it; full where there is no level.
-     */
     private static int shade(@Nullable Level level, Direction facing) {
         return level == null ? 255 : Math.round(level.getShade(facing, true) * 255);
     }
 
-    /** A colour shaded by so much out of 255, its alpha kept. */
     private static int shaded(int colour, int shade) {
         return FastColor.ARGB32.color(FastColor.ARGB32.alpha(colour), FastColor.ARGB32.red(colour) * shade / 255,
             FastColor.ARGB32.green(colour) * shade / 255, FastColor.ARGB32.blue(colour) * shade / 255);
     }
 
-    /** The steel ring round the glass's edge, on the face, standing just proud of the floor. */
     private static void ring(VertexConsumer steel, PoseStack.Pose at, int light, int colour, Round round, double inner) {
         double outer = inner + RING;
         float y = 1 + PROUD;
@@ -537,22 +413,16 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** The iris's steel wall round its hole, from the floor's back up to the glass, facing in. */
     private static void irisWall(VertexConsumer steel, PoseStack.Pose at, int light, Round round, double iris) {
         tube(steel, at, light, round, iris, 0, GLASS_Y);
     }
 
-    /** The shaft under the window, a steel tube as wide as its glass, so many blocks down from the floor's back. */
     private static void shaft(VertexConsumer steel, PoseStack.Pose at, int light, Round round, double out, int depth) {
         if (depth > 0) {
             tube(steel, at, light, round, out, -depth, 0);
         }
     }
 
-    /**
-     * A steel tube round the window's middle, so far out, from one height to another, facing in, each corner lit as
-     * the tube's own round face there is, so it shades smoothly round without showing its flat faces.
-     */
     private static void tube(VertexConsumer steel, PoseStack.Pose at, int light, Round round, double out, float foot, float head) {
         for (int face = 0; face < FACES; face++) {
             tubeCorner(steel, at, light, round, face, out, foot);
@@ -562,13 +432,11 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** A corner of a tube's face, on a face's first corner round it, so far out and so high, facing in. */
     private static void tubeCorner(VertexConsumer steel, PoseStack.Pose at, int light, Round round, int face, double out, float y) {
         steel.addVertex(at, round.x(face, out), y, round.z(face, out)).setColor(STEEL_DARK).setUv(0.5F, 0.5F).setOverlay(OverlayTexture.NO_OVERLAY)
             .setLight(light).setNormal(at, (float) -COS[face], 0, (float) -SIN[face]);
     }
 
-    /** The glass in the iris's hole, flush with the floor, a wedge for each face round it. */
     private static void glass(VertexConsumer glass, PoseStack.Pose at, int light, int colour, Round round, double iris) {
         Vector3f up = round.up();
         for (int face = 0; face < FACES; face++) {
@@ -577,7 +445,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
         }
     }
 
-    /** A glint across the glass, so far from its middle line and so wide either side of it, its ends on the iris's edge. */
     private static void glint(VertexConsumer glass, PoseStack.Pose at, int light, int colour, Round round, double iris, double off, double half) {
         double from = off - half;
         double to = off + half;
@@ -593,10 +460,6 @@ public class FloorWindowRenderer implements BlockEntityRenderer<FloorWindowBlock
             glintX(round, to, -toHalf), y, glintZ(round, to, -toHalf));
     }
 
-    /**
-     * A point of a glint, from the window's middle block's corner: so far across the glass's middle line, which runs
-     * from its front left to its back right, and so far along it.
-     */
     private static float glintX(Round round, double across, double along) {
         return (float) (round.x() + (across + along) * Mth.SQRT_OF_TWO / 2);
     }

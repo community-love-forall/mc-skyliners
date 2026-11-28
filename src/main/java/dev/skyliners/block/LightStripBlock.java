@@ -20,13 +20,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A strip of LED light along the top of a wall, where it meets the ceiling: the cabin's modern indirect lighting.
- * FACING is the wall it is fixed to; strips side by side run on as one. As bright as the flight deck's dimmer has it,
- * or red for the alarm. The cabin's strip has no item of its own: only the blueprints put it up, and broken or picked
- * it gives an LED strip, which a player lays on any face (see {@link LedStripLineBlock}). The fairy lights are this
- * block too, with an item of their own, put up by hand on a wall.
- */
 public class LightStripBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<LightStripBlock> CODEC = simpleCodec(LightStripBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
@@ -51,7 +44,6 @@ public class LightStripBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, Brightness.PROPERTY, Brightness.ALARM);
     }
 
-    /** Put up by hand only on a wall, fixed to it: set down on a floor, it stood in the air at the top of its block. */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -59,7 +51,6 @@ public class LightStripBlock extends HorizontalDirectionalBlock {
         return wall == null ? null : defaultBlockState().setValue(FACING, wall);
     }
 
-    /** The cabin's strip picked, an LED strip, which lays a strip as a player lays one; fairy lights, themselves. */
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
         return state.is(SkylinersRegistry.LIGHT_STRIP.get()) ? new ItemStack(SkylinersRegistry.LED_STRIP_ITEM.get())

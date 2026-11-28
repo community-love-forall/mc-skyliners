@@ -24,36 +24,24 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-/**
- * What is packed in a suitcase: a row of a chest's slots. A golden suitcase hidden in the hold also knows which of
- * the hold's golden suitcases it is, one to {@link #GOLDEN_SUITCASES}: opening it counts that one toward the player's
- * Lost and Found advancement, with a fanfare and a shower of sparkles the first time. One placed by hand is none of
- * them.
- */
 public class SuitcaseBlockEntity extends RandomizableContainerBlockEntity {
-    /** How many golden suitcases an airliner's hold hides: the Lost and Found advancement has a criterion for each. */
     public static final int GOLDEN_SUITCASES = 3;
-    /** The sparkles as a golden suitcase is found. */
     private static final int SPARKLES = 40;
-    /** A suitcase holds one row of a chest's slots. */
     private static final int SLOTS = 9;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
-    /** Which of the hold's golden suitcases this is, from 1; 0 for none. */
     private int golden;
 
     public SuitcaseBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.SUITCASE_ENTITY.get(), pos, state);
     }
 
-    /** Packs the suitcase from a loot table when it is first opened, and makes it the given golden suitcase, from 1. */
     public void pack(ResourceKey<LootTable> loot, int goldenSuitcase) {
         setLootTable(loot, 0);
         golden = goldenSuitcase;
         setChanged();
     }
 
-    /** Counts this golden suitcase as found by the player, with a fanfare the first time; nothing for any other. */
     void found(ServerPlayer player) {
         if (golden <= 0 || !(level instanceof ServerLevel server)) {
             return;

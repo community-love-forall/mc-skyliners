@@ -18,26 +18,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 
-/**
- * Draws the nose wheel tiller on the flight deck's sloped touch panel (see {@link dev.skyliners.block.CockpitKeys}) as
- * the ground it steers on, seen from above, so that whoever cannot read can taxi too: dark tarmac between strips of
- * grass, the airliner's white nose at the bottom with its nose wheel's black tyre turned the way it is set, and five
- * yellow taxi lines fanning out from the wheel, a hard curl and a gentle bend either way and straight on between them.
- * The line set is bright and solid, the others faint and dashed; touched, a line is set at once. Pointed at, a line
- * brightens before it is touched, and the tarmac with it, as every touch panel's tiles do (see {@link TouchPanelArt}).
- * While the airliner taxis, white dashes run along the line it follows at its speed,
- * and with the wheel turned the faint straight line pulses, so it is not left turned by mistake. A green dot at the
- * foot of the straight line shows the wheel is straight. Nothing here is the autopilot's cyan or magenta: this is the
- * ground.
- */
 final class TillerArt {
-    /** Each layer lifted off the one below, in blocks. */
     private static final float LAYER = 0.002F;
-    /**
-     * The layers it is drawn in, one over the other: the key's tile, the tarmac, as every touch panel's is (see {@link
-     * TouchPanelArt}); the grass; the faint lines; the line set; the line pointed at; the dashes running along it; the
-     * nose; the tyre and the dot at the straight line's foot.
-     */
     private static final float TARMAC_LAYER = LAYER;
     private static final float GRASS_LAYER = 3 * LAYER;
     private static final float FAINT = 4 * LAYER;
@@ -46,37 +28,19 @@ final class TillerArt {
     private static final float DASHES = 7 * LAYER;
     private static final float NOSE_LAYER = 8 * LAYER;
     private static final float TYRE_LAYER = 9 * LAYER;
-    /** The grass along either end of the key, in blocks. */
     private static final double GRASS_WIDTH = 0.05;
-    /**
-     * The taxi lines, in blocks: how wide the one set, a faint one and the faint straight line are; and the faint ones'
-     * dashes, each so long and so far apart.
-     */
     private static final double SET_WIDTH = 0.024;
     private static final double FAINT_WIDTH = 0.012;
     private static final double STRAIGHT_WIDTH = 0.016;
     private static final double FAINT_DASH = 0.035;
     private static final double FAINT_GAP = 0.025;
-    /**
-     * The dashes running along the line set while the airliner rolls: each so long and so far apart, in blocks, and
-     * how far they run for each block the airliner rolls; and the speeds it counts as taxiing between, in blocks a
-     * second: any slower it stands still, any faster it is taking off or flying, where the nose wheel steers nothing
-     * (it flies no slower than the autopilot's slowest speed).
-     */
     private static final double RUN_DASH = 0.03;
     private static final double RUN_GAP = 0.05;
     private static final double RUN_SCALE = 0.02;
     private static final double ROLLING = 0.3;
     private static final double TAXI_FASTEST = 25;
-    /** How wide the running dashes are, as a share of the line set's width. */
     private static final double RUN_WIDTH = 0.5;
-    /** One pulse of the straight line while the wheel is turned and the airliner rolls, in milliseconds. */
     private static final float PULSE_PERIOD = 1200;
-    /**
-     * The airliner's nose, in blocks: half its width, and how far up the key its tip comes; the tyre, half its width
-     * and half its length; the share of the line's bend the wheel is drawn turned by; and the green dot's radius, and
-     * the share of the way up the straight line it sits.
-     */
     private static final double NOSE_HALF = 0.08;
     private static final double NOSE_TIP = 0.17;
     private static final double TYRE_HALF_WIDTH = 0.016;
@@ -84,7 +48,6 @@ final class TillerArt {
     private static final double WHEEL_TURN = 0.6;
     private static final double HOME_DOT = 0.016;
     private static final double HOME_DOT_ALONG = 0.25;
-    /** Segments a round end is drawn with. */
     private static final int ROUND = 16;
 
     private static final int TARMAC = 0xFF2B2F35;
@@ -100,7 +63,6 @@ final class TillerArt {
     private TillerArt() {
     }
 
-    /** The tiller's key on the slope, from its front left corner. */
     static void draw(CockpitDisplayBlockEntity display, Level level, MultiBufferSource buffers, Matrix4f matrix, float partialTick,
                      @Nullable CockpitDisplayRenderer.Pointer pointer) {
         CockpitKeys.Keys keys = display.slopeKeys();
@@ -138,17 +100,12 @@ final class TillerArt {
         }
     }
 
-    /** Where the tiller the panel works is set, hard left (0) to hard right (4); straight ahead with none linked. */
     private static int steer(CockpitDisplayBlockEntity display, Level level) {
         BlockPos at = display.linked(Link.TILLER);
         BlockState tiller = at == null ? null : level.getBlockState(at);
         return tiller != null && tiller.hasProperty(TillerBlock.STEER) ? tiller.getValue(TillerBlock.STEER) : TillerBlock.CENTRE;
     }
 
-    /**
-     * A taxi line not set, faint and dashed: the straight one a little wider, and pulsing while the wheel is turned and
-     * the airliner rolls.
-     */
     private static void faint(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, int line, int steer, boolean rolling) {
         if (line == steer) {
             return;
@@ -161,7 +118,6 @@ final class TillerArt {
         dashed(shapes, matrix, taxi, line, 0, FAINT_DASH, FAINT_GAP, straight ? STRAIGHT_WIDTH : FAINT_WIDTH, FAINT, colour);
     }
 
-    /** A taxi line, solid. */
     private static void line(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, int line, double width, float z, int colour) {
         for (int k = 0; k < Taxi.PIECES; k++) {
             double[] from = taxi.point(line, (double) k / Taxi.PIECES);
@@ -170,16 +126,11 @@ final class TillerArt {
         }
     }
 
-    /** White dashes running along the line set, as far along as the airliner has rolled. */
     private static void running(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, int steer, double speed) {
         double travelled = Util.getMillis() / 1000.0 * speed * RUN_SCALE;
         dashed(shapes, matrix, taxi, steer, travelled, RUN_DASH, RUN_GAP, SET_WIDTH * RUN_WIDTH, DASHES, RUNNING);
     }
 
-    /**
-     * A taxi line in dashes of a length with gaps between, the first starting a distance along it, measured along the
-     * line, in blocks.
-     */
     private static void dashed(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, int line, double offset, double dash, double gap, double width, float z,
                                int colour) {
         double period = dash + gap;
@@ -196,7 +147,6 @@ final class TillerArt {
         }
     }
 
-    /** The airliner's nose from above: white, rounded at its tip, rising from the key's bottom edge over the wheel. */
     private static void nose(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, Box box) {
         double tipY = box.y0() + NOSE_TIP;
         double roundY = tipY - NOSE_HALF;
@@ -209,7 +159,6 @@ final class TillerArt {
         }
     }
 
-    /** The nose wheel's tyre, black, on the nose, turned part of the way its line bends. */
     private static void tyre(VertexConsumer shapes, Matrix4f matrix, Taxi taxi, int steer) {
         double turn = Math.toRadians(Taxi.bend(steer) * WHEEL_TURN);
         double alongX = Math.sin(turn) * TYRE_HALF_LENGTH;
@@ -218,14 +167,12 @@ final class TillerArt {
         double acrossY = -Math.sin(turn) * TYRE_HALF_WIDTH;
         double x = taxi.x();
         double y = taxi.y();
-        // Anticlockwise, as every shape on the panel is wound.
         ScreenDrawing.vertex(shapes, matrix, x - alongX - acrossX, y - alongY - acrossY, TYRE_LAYER, TYRE);
         ScreenDrawing.vertex(shapes, matrix, x - alongX + acrossX, y - alongY + acrossY, TYRE_LAYER, TYRE);
         ScreenDrawing.vertex(shapes, matrix, x + alongX + acrossX, y + alongY + acrossY, TYRE_LAYER, TYRE);
         ScreenDrawing.vertex(shapes, matrix, x + alongX - acrossX, y + alongY - acrossY, TYRE_LAYER, TYRE);
     }
 
-    /** A filled triangle, its corners given anticlockwise, the last given twice to make the shapes' four corners. */
     private static void triangle(VertexConsumer shapes, Matrix4f matrix, double ax, double ay, double bx, double by, double cx, double cy, float z, int colour) {
         ScreenDrawing.vertex(shapes, matrix, ax, ay, z, colour);
         ScreenDrawing.vertex(shapes, matrix, bx, by, z, colour);

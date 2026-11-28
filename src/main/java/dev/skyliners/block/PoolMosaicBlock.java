@@ -17,11 +17,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A swimming pool's glass mosaic: small square tiles in the pool's blues, each a shade of its own, set in pale grout.
- * With LINE a lane line is laid into it, a dark blue stripe down its middle, as a pool's end walls are marked where
- * each lane's middle meets them; use blue dye on a plain tile to lay one.
- */
 public class PoolMosaicBlock extends Block {
     private static final MapCodec<PoolMosaicBlock> CODEC = simpleCodec(PoolMosaicBlock::new);
     public static final BooleanProperty LINE = BooleanProperty.create("line");
@@ -41,7 +36,6 @@ public class PoolMosaicBlock extends Block {
         builder.add(LINE);
     }
 
-    /** Blue dye lays a lane line into a plain tile, using the dye up (unless in creative mode). */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof DyeItem dye) || dye.getDyeColor() != DyeColor.BLUE || state.getValue(LINE)) {

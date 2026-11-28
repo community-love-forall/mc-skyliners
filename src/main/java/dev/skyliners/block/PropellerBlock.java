@@ -19,12 +19,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-/**
- * The hub of a zeppelin's propeller, at the tail of its engine car: a relay like the others there, passing its
- * engine's signal on to the thrusters round it that push the zeppelin along, and the propeller its renderer draws
- * behind it, four long wooden blades that spin up and down with that signal (see {@link PropellerBlockEntity}).
- * FACING is the way it pulls the zeppelin, the blades turning behind it.
- */
 public class PropellerBlock extends ThrustRelayBlock implements EntityBlock {
     private static final MapCodec<PropellerBlock> CODEC = simpleCodec(PropellerBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -45,17 +39,11 @@ public class PropellerBlock extends ThrustRelayBlock implements EntityBlock {
         builder.add(FACING);
     }
 
-    /** Placed by hand, it pulls the way the player looks, the blades turning toward them. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
     }
 
-    /**
-     * Placed by hand, it takes the strongest redstone signal round it, from a lever or a relay, and spins with that;
-     * not another propeller's, so two side by side never hold each other spinning. On a zeppelin its relays beside it
-     * carry its engine's signal, as it does itself.
-     */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from, boolean moving) {
         if (level.isClientSide) {

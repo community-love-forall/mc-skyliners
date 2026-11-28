@@ -22,20 +22,12 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A gym mat: a thick padded mat a quarter of a block high, its blue vinyl cover piped in grey round its edges. Mats
- * laid side by side make one mat, piped only round its outside (NORTH, EAST, SOUTH and WEST say which ways it runs on
- * into another). It lies on whatever is under it as a carpet does, and as with a carpet a curtain or a wall put up
- * across it takes its place. A fall onto it hurts a fifth as much as onto the floor, as onto hay.
- */
 public class GymMatBlock extends CarpetBlock implements Joining {
     private static final MapCodec<GymMatBlock> CODEC = simpleCodec(GymMatBlock::new);
     private static final Map<Direction, BooleanProperty> SIDES = new EnumMap<>(Map.of(
         Direction.NORTH, BlockStateProperties.NORTH, Direction.EAST, BlockStateProperties.EAST,
         Direction.SOUTH, BlockStateProperties.SOUTH, Direction.WEST, BlockStateProperties.WEST));
-    /** How thick the mat is, in pixels. */
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 4, 16);
-    /** How much of a fall's damage a fall onto the mat does: as much as onto a hay bale. */
     private static final float FALL_DAMAGE = 0.2F;
 
     public GymMatBlock(Properties properties) {
@@ -74,7 +66,6 @@ public class GymMatBlock extends CarpetBlock implements Joining {
         return updated.is(this) ? joined(updated, way -> level.getBlockState(pos.relative(way))) : updated;
     }
 
-    /** Joined on to a mat beside it, each way. */
     @Override
     public BlockState joined(BlockState state, Function<Direction, BlockState> beside) {
         for (Map.Entry<Direction, BooleanProperty> side : SIDES.entrySet()) {

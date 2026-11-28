@@ -16,10 +16,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A landing target for parachutists: a flat bullseye laid on the ground. Every landing near it is called out with how
- * far from its middle it came; using it shows the best landing so far (see {@link LandingTargetBlockEntity}).
- */
 public class LandingTargetBlock extends BaseEntityBlock {
     private static final MapCodec<LandingTargetBlock> CODEC = simpleCodec(LandingTargetBlock::new);
     private static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 2, 16);

@@ -25,17 +25,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The seatbelt switch on the flight deck's centre console: each use turns the airliner's "fasten seatbelts" signs on
- * or off, through the relays beside them, and while they are on, nobody seated aboard can get up (see
- * {@link dev.skyliners.cabin.Seatbelts}). Turned on, it opens every curtain aboard (see
- * {@link SeatbeltSwitchBlockEntity}). FACING is the way its face looks, toward the pilots.
- */
 public class SeatbeltSwitchBlock extends HorizontalDirectionalBlock implements EntityBlock, LinkedControlBlockEntity.Driver {
     private static final MapCodec<SeatbeltSwitchBlock> CODEC = simpleCodec(SeatbeltSwitchBlock::new);
     public static final BooleanProperty ON = BlockStateProperties.POWERED;
     public static final String SIGNS = "signs";
-    /** A module of the console with the switch on it. */
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = MountedModule.shapes(ConsoleModule.with(1, 3));
 
     public SeatbeltSwitchBlock(Properties properties) {
@@ -53,8 +46,6 @@ public class SeatbeltSwitchBlock extends HorizontalDirectionalBlock implements E
         builder.add(FACING, ON, MountedModule.MOUNT);
     }
 
-    /** Put down by hand, its face looks at whoever puts it down, as it looks at the pilots. */
-    /** Against the block clicked, as a button goes: on a floor, on a wall or under a ceiling (see {@link MountedModule}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());

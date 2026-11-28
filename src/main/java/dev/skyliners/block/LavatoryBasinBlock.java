@@ -38,35 +38,21 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * An airliner lavatory's washbasin: a vanity unit in the toilet's warm grey laminate with a stainless kick strip, a
- * white counter with the basin set into it, a chrome tap arching over the basin from the back and a soap dispenser
- * beside it; and over it, against the wall, a mirror in a steel frame with a strip of warm light along its top. It is
- * two blocks tall, the vanity the lower half and the mirror the upper, and either half is the basin to use: the tap
- * runs into it with a splash, and a glass bottle held under it comes away full of water. Put down, it faces you, its
- * back to the wall behind it. FACING is the way its front looks. With no wall to hang a mirror on, as at the rocket's
- * lab sink, standing out on the floor, it is the vanity alone: MIRROR false, with no upper half.
- */
 public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<LavatoryBasinBlock> CODEC = simpleCodec(LavatoryBasinBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
-    /** Whether it has a mirror over it, its upper half; without one the vanity stands alone. */
     public static final BooleanProperty MIRROR = BooleanProperty.create("mirror");
-    /** The tap's spout in the model drawn facing north, in pixels: where the water runs from, over the basin. */
     private static final double SPOUT_X = 8;
     private static final double SPOUT_Y = 14;
     private static final double SPOUT_Z = 10;
-    /** How many drops the tap runs into the basin, and how quietly and how high it splashes. */
     private static final int DROPS = 10;
     private static final float SPLASH_VOLUME = 0.5F;
     private static final float SPLASH_PITCH = 1.4F;
-    /** The lower half facing north, its back to the south: the vanity, the counter over it and the tap at its back. */
     private static final VoxelShape LOWER = Shapes.or(
         Block.box(1, 0, 4, 15, 10, 16),
         Block.box(0, 10, 2, 16, 13, 16),
         Block.box(7.5, 13, 9.5, 8.5, 16, 13.5)
     );
-    /** The upper half facing north: the mirror flat against the wall. */
     private static final VoxelShape UPPER = Block.box(0.5, 0.5, 15, 15.5, 15.5, 16);
     private static final Map<Direction, VoxelShape> LOWER_SHAPES = TurnedShapes.of(LOWER);
     private static final Map<Direction, VoxelShape> UPPER_SHAPES = TurnedShapes.of(UPPER);
@@ -86,12 +72,10 @@ public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, HALF, MIRROR);
     }
 
-    /** Whether this is a basin's vanity, the lower half, where the basin itself is. */
     public static boolean isBasin(BlockState state) {
         return state.getBlock() instanceof LavatoryBasinBlock && state.getValue(HALF) == DoubleBlockHalf.LOWER;
     }
 
-    /** It faces whoever puts it down, its back to the wall behind it; it needs the room above for its mirror. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -103,13 +87,11 @@ public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
-    /** The mirror goes up over the vanity put down. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
     }
 
-    /** A half whose other half is gone goes too, so the basin is only ever whole. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         DoubleBlockHalf half = state.getValue(HALF);
@@ -120,7 +102,6 @@ public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
         return super.updateShape(state, direction, neighbour, level, pos, neighbourPos);
     }
 
-    /** Broken by its mirror in creative mode, the vanity it takes with it drops nothing either. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER && level.getBlockState(pos.below()).is(this)) {
@@ -134,7 +115,6 @@ public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
         return (state.getValue(HALF) == DoubleBlockHalf.LOWER ? LOWER_SHAPES : UPPER_SHAPES).get(state.getValue(FACING));
     }
 
-    /** A glass bottle held under the tap comes away full of water; anything else just runs the tap. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(Items.GLASS_BOTTLE)) {
@@ -156,12 +136,10 @@ public class LavatoryBasinBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Where the basin is: the vanity, under the mirror or the half itself. */
     private static BlockPos basin(BlockPos pos, BlockState state) {
         return state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
     }
 
-    /** The tap runs: a short splash, and drops falling from the spout into the basin. */
     private static void run(ServerLevel level, BlockPos basin, Direction facing) {
         Vec3 spout = Vec3.atLowerCornerOf(basin).add(TurnedShapes.point(facing, SPOUT_X, SPOUT_Z)).add(0, SPOUT_Y / 16, 0);
         level.playSound(null, spout.x, spout.y, spout.z, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, SPLASH_VOLUME, SPLASH_PITCH);

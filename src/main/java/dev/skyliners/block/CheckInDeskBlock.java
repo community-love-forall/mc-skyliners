@@ -19,10 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * The check-in desk, for the terminal: using it prints a boarding pass, which handed to a villager makes it a
- * passenger (see {@link Passengers}) while the server settings let villagers fly. FACING is the way its front looks.
- */
 public class CheckInDeskBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<CheckInDeskBlock> CODEC = simpleCodec(CheckInDeskBlock::new);
 

@@ -12,19 +12,12 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * The rocket's rover on the client, all in one place so it stays apart from the rest: its renderer and model, its
- * bay's renderer, its motor's sound, its remote's light, which shows green once paired, and driving it from the remote
- * (see {@link RoverDriving}), its picture over the view.
- */
 public final class RoverClient {
-    /** The remote's light, lit once it is paired with a rover, as its item model goes by. */
     private static final ResourceLocation PAIRED = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "paired");
 
     private RoverClient() {
     }
 
-    /** Sets the rover up on this client, from the client's own setup. */
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(RoverClient::onRegisterRenderers);
         modEventBus.addListener(RoverClient::onRegisterLayers);

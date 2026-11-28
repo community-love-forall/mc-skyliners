@@ -13,20 +13,12 @@ import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Quaternionf;
 
-/**
- * A ball, the basketball or a bowling ball, drawn as a thrown item is: its item's picture, turned to face the camera.
- * A ball among an assembled ship's blocks is drawn by Sable turned with the ship, so the ship's turn is taken off it
- * again first, or the picture would be seen edge on once she has turned.
- */
 public class BallRenderer<T extends Entity & ItemSupplier> extends EntityRenderer<T> {
-    /** How big the basketball is drawn, and a bowling ball, as a share of an item's picture, a block across. */
     public static final float BASKETBALL = 1.4F;
     public static final float BOWLING_BALL = 1.2F;
-    /** Closer to the camera than this, in blocks, a ball is not drawn for its first two ticks: still in the hand. */
     private static final double IN_HAND = 3.5;
 
     private final ItemRenderer items;
-    /** How big this ball is drawn, as a share of an item's picture. */
     private final float size;
 
     public BallRenderer(EntityRendererProvider.Context context, float size) {

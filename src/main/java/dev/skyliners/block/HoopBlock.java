@@ -35,37 +35,15 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A basketball hoop: an orange ring with its net, held up in the shape that fits where it is put (MOUNT). On a wall,
- * or the front of a glass backboard, it is fixed by a bracket; on the floor it stands on a steel pole in a weighted
- * base, a little glass backboard of its own on top of the pole behind the ring; under a ceiling it hangs from it on two
- * rods by such a backboard, its ring lower in its block, so a ball has room over it to come down through it. Only
- * what holds it is solid, so a ball drops through the ring, and a ball whose middle drops through near enough its
- * centre scores for the hoop's side: two points, or three thrown from beyond the three-point line, on every scoreboard
- * nearby. FACING is the way to the backboard, its own or the wall's; sneak and use it with an empty hand to change the
- * side it counts for.
- */
 public class HoopBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<HoopBlock> CODEC = simpleCodec(HoopBlock::new);
     public static final EnumProperty<Team> TEAM = EnumProperty.create("team", Team.class);
-    /** How the hoop is put up; one saved before it had a mount was on a wall, as every hoop then was. */
     public static final EnumProperty<Mount> MOUNT = Mount.property(Mount.CEILING, Mount.WALL, Mount.FLOOR);
-    /**
-     * The ring's height in the block, and how near its middle a ball's middle has to drop through it, in blocks: as
-     * near as a ball that grazes the rim on its way in, its middle a ball's half width inside the ring's outer edge.
-     */
     private static final double RING_Y = 10.5 / 16;
     private static final double INNER_RADIUS = 0.45;
-    /**
-     * How far lower in its block the ring, its net and its board hang under a ceiling, in pixels: low enough that a
-     * ball, and the arc a throw is helped along (see the entity's Basketball), clear the ceiling over it.
-     */
     private static final double HUNG_DROP = 8;
-    /** Thrown from farther than this, across the floor, a basket is worth three: the real line, in metres, scaled like the airliner. */
     private static final double THREE_POINT_METRES = 6.75;
-    /** Scoreboards this close to the hoop count its baskets, and players this close hear of them. */
     private static final double REACH = 48;
-    /** Moving faster than this, in blocks a second, a hoop is aboard an airliner in flight. */
     private static final double IN_FLIGHT = 10;
     private static final VoxelShape RING = Shapes.or(
         Block.box(2, 10, 2, 14, 11, 3.5), Block.box(2, 10, 12.5, 14, 11, 14),
@@ -77,36 +55,20 @@ public class HoopBlock extends HorizontalDirectionalBlock {
         Direction.WEST, Block.box(0, 9, 7, 2, 11, 9),
         Direction.EAST, Block.box(14, 9, 7, 16, 11, 9)
     ));
-    /** The ring hung under a ceiling, lower in its block. */
     private static final VoxelShape HUNG_RING = RING.move(0, -HUNG_DROP / 16, 0);
-    /** The short bracket under the ring to the little backboard, on the floor or under a ceiling, facing north. */
     private static final VoxelShape LITTLE_BOARD_BRACKET = Block.box(7, 9, 2, 9, 10, 3);
-    /**
-     * Standing on the floor, drawn facing north as its model is: the weighted base, the pole up from it and the little
-     * backboard on top of the pole, along the north side of the block behind the ring.
-     */
     private static final Map<Direction, VoxelShape> STAND = TurnedShapes.of(Shapes.or(
         Block.box(2, 0, 0, 14, 1.5, 7), Block.box(3.5, 1.5, 0, 12.5, 3, 5), Block.box(6.5, 3, 0, 9.5, 4, 2.25),
         Block.box(7, 4, 0.25, 9, 9, 1.75), Block.box(1, 9, 0, 15, 16, 2), LITTLE_BOARD_BRACKET
     ));
-    /**
-     * Its stand to collide with: its weighted base and the step on it, and behind them, up from the floor, a wall as
-     * wide and tall as the backboard over the pole. Its base, step, pole and backboard each rise less than a step, so
-     * as drawn a player walking into it climbed them like stairs, over its top and down its far side.
-     */
     private static final Map<Direction, VoxelShape> STAND_SOLID = TurnedShapes.of(Shapes.or(
         Block.box(2, 0, 0, 14, 1.5, 7), Block.box(3.5, 1.5, 0, 12.5, 3, 5), Block.box(1, 0, 0, 15, 16, 2.25)
     ));
-    /**
-     * Hung under a ceiling, drawn facing north: the little backboard behind the lowered ring, and the two rods up from
-     * it to the ceiling.
-     */
     private static final Map<Direction, VoxelShape> HANGER = TurnedShapes.of(Shapes.or(
         Block.box(1, 1, 0, 15, 8, 2), Block.box(2.5, 8, 0, 4.5, 16, 2), Block.box(11.5, 8, 0, 13.5, 16, 2),
         LITTLE_BOARD_BRACKET.move(0, -HUNG_DROP / 16, 0)
     ));
 
-    /** The two sides of a game, as the scoreboard shows them. */
     public enum Team implements StringRepresentable {
         HOME, GUEST;
 
@@ -140,10 +102,6 @@ public class HoopBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, TEAM, MOUNT);
     }
 
-    /**
-     * Put up against what holds it (see {@link Mounting}): on a wall its ring stands out from it; on the floor or
-     * under a ceiling its ring faces whoever puts it up, its backboard beyond it. Nowhere where nothing holds it.
-     */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -166,7 +124,6 @@ public class HoopBlock extends HorizontalDirectionalBlock {
         return state.getValue(MOUNT) == Mount.FLOOR ? STAND_SOLID.get(state.getValue(FACING)) : holder(state);
     }
 
-    /** What holds the ring up, the hoop's only solid part: its bracket, its stand or its hanger. */
     private static VoxelShape holder(BlockState state) {
         Direction facing = state.getValue(FACING);
         return switch (state.getValue(MOUNT)) {
@@ -189,14 +146,12 @@ public class HoopBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The middle of a hoop's ring, in its own frame: lower in its block hung under a ceiling. */
     public static Vec3 ringMiddle(BlockGetter level, BlockPos hoop) {
         BlockState state = level.getBlockState(hoop);
         boolean hung = state.getBlock() instanceof HoopBlock && state.getValue(MOUNT) == Mount.CEILING;
         return new Vec3(hoop.getX() + 0.5, hoop.getY() + RING_Y - (hung ? HUNG_DROP / 16 : 0), hoop.getZ() + 0.5);
     }
 
-    /** Whether a ball's middle moving from one point to the next, in the hoop's own frame, dropped down through its ring. */
     public static boolean dropsThrough(BlockGetter level, BlockPos hoop, Vec3 from, Vec3 to) {
         Vec3 ring = ringMiddle(level, hoop);
         if (!(from.y > ring.y && to.y <= ring.y)) {
@@ -206,7 +161,6 @@ public class HoopBlock extends HorizontalDirectionalBlock {
         return Math.hypot(crossing.x - ring.x, crossing.z - ring.z) < INNER_RADIUS;
     }
 
-    /** A basket: the points go up on every scoreboard near the hoop, with a swish, a burst of sparks and a word to all around. */
     public static void score(ServerLevel level, BlockPos hoop, @Nullable Player thrower) {
         BlockState state = level.getBlockState(hoop);
         if (!(state.getBlock() instanceof HoopBlock)) {

@@ -23,50 +23,29 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * One of the hands-on controls on a rocket's centre console, round her control head (see {@link RocketControls}): a
- * module of the console (see {@link ConsoleModule}), laid out as every other: a picture plate across the half nearest
- * the pilots saying what it does, glowing in the colour of what it shows, and its control behind the plate. What they
- * show is read from her autopilot every few ticks (see {@link RocketControlBlockEntity}). Used, it asks her autopilot to
- * work it, which answers with a sound and a word in the hotbar. FACING is the way its face looks, toward the pilots, as
- * the laser switch's does.
- */
 public abstract class RocketControlBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private final Map<Mount, Map<Direction, VoxelShape>> shapes;
 
-    /** Its shape drawn facing north, the pilots at its north side (see {@link ConsoleModule#behindPlate}). */
     protected RocketControlBlock(Properties properties, VoxelShape north) {
         super(properties);
         this.shapes = MountedModule.shapes(north);
     }
 
-    /** The control on her console it works. */
     abstract RocketControls.Control control();
 
-    /**
-     * Its state showing what her autopilot's panel shows (see {@link RocketControls.Panel}), and whether it blinks now:
-     * a refusal's red blink, or the abort handle pulled out.
-     */
     abstract BlockState shown(BlockState state, RocketControls.Panel panel, boolean blinking);
 
-    /** Whether it blinks after a press, taken or refused (see {@link #shown}): a refused one blinks, as a rule. */
     boolean blinksAfter(boolean taken) {
         return !taken;
     }
 
-    /** Used by a player, on the server: asks her autopilot to work it (see {@link RocketControlBlockEntity#ask}). */
     void use(ServerLevel level, BlockPos pos, BlockState state, RocketControlBlockEntity control, ServerPlayer player) {
         control.ask(level, player);
     }
 
-    /** Shown afresh from what her autopilot shows: a sound for the change, where it has one. */
     void changed(ServerLevel level, BlockPos pos, BlockState was, BlockState now) {
     }
 
-    /**
-     * Put down by hand, its face looks at whoever puts it down, as it looks at the pilots; one that can be put up on a
-     * wall or under a ceiling (see {@link MountedModule}) goes against the block clicked, as a button does.
-     */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = defaultBlockState();

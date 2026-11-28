@@ -16,17 +16,10 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
-/**
- * Filled maps as the flank screens show them: each map's picture as a texture, painted from its colours as the game
- * paints a map in a frame, kept by the map's number and painted again every few seconds, as the map fills in while
- * its land is explored.
- */
 final class ScreenMaps {
-    /** A map's side, in pixels, and how often its texture is painted again, in ticks. */
     private static final int SIDE = 128;
     private static final int REPAINT_TICKS = 100;
 
-    /** A map's texture, and the game time it was last painted at. */
     private record Painted(DynamicTexture texture, ResourceLocation location, long when) {
     }
 
@@ -35,7 +28,6 @@ final class ScreenMaps {
     private ScreenMaps() {
     }
 
-    /** A filled map's picture, as a texture; null for a map this client knows nothing of yet. */
     @Nullable
     static ResourceLocation picture(ClientLevel level, ItemStack map) {
         MapId id = map.get(DataComponents.MAP_ID);

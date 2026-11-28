@@ -9,13 +9,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A creature living aboard a ship looking a while at whoever comes near, now and then, as vanilla's creatures look at
- * players; but seeing them as it sees the world, in her frame while it lives among her blocks, so aboard her in flight
- * it still finds them. The tardigrade and the Spookie both watch their visitors so.
- */
 public final class WatchVisitors extends Goal {
-    /** How likely it is to look for someone each tick, and how long it looks, from and to, in ticks. */
     private static final float CHANCE = 0.02F;
     private static final int LOOK_FROM = 40;
     private static final int LOOK_TO = 80;
@@ -27,7 +21,6 @@ public final class WatchVisitors extends Goal {
     private Player visitor;
     private int looking;
 
-    /** Watching visitors as far off as given, in blocks, while it is awake enough to, as it says. */
     public WatchVisitors(Mob creature, double range, BooleanSupplier awake) {
         this.creature = creature;
         this.range = range;
@@ -68,15 +61,10 @@ public final class WatchVisitors extends Goal {
         }
     }
 
-    /**
-     * A point in the world as a creature sees it, in her frame while it lives among her blocks (where its own place
-     * is), the point itself otherwise.
-     */
     public static Vec3 seen(Mob creature, Vec3 point) {
         return SableFlight.toPlot(creature.level(), creature.blockPosition(), point, false);
     }
 
-    /** The nearest player no further from a creature than given, in blocks, as it sees them; null for none. */
     @Nullable
     public static Player nearest(Mob creature, double range) {
         Player nearest = null;

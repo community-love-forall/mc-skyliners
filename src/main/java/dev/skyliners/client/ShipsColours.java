@@ -21,28 +21,15 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
-/**
- * The ship's colours as a zeppelin's fins are painted with them (see {@link FinArt}): the picture of the banner
- * closed up at the top of the flagstaff on its Sky Deck, worked out pixel by pixel from the banner's layers' own
- * textures, each tinted its dye's colour and laid over the ones under it, as a banner is drawn. A banner's picture is
- * worked out once and kept, a few at a time.
- */
 public final class ShipsColours {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** How many banners' pictures are kept. */
     private static final int KEPT = 16;
-    /** The banner textures' size, in pixels, for which the flag's face starts one pixel in from the corner. */
     private static final int TEXTURE_SIZE = 64;
     private static final ResourceLocation BASE = ResourceLocation.withDefaultNamespace("textures/entity/banner/base.png");
 
-    /** A banner, by what it looks like. */
     private record Banner(DyeColor base, BannerPatternLayers patterns) {
     }
 
-    /**
-     * The colours painted on a zeppelin's fins, on a hull of a size: a banner's picture, at the size's blocks to a
-     * pixel where {@link FinArt} says.
-     */
     private record Fins(int[] picture, ZeppelinSize size) implements PaintOverlay {
         @Override
         public int colour(Livery.Spot spot, boolean fabric, Livery under) {
@@ -71,9 +58,6 @@ public final class ShipsColours {
     private ShipsColours() {
     }
 
-    /**
-     * What a zeppelin's fins are painted with: the colours closed up at a halyard in its box; nothing while none are.
-     */
     static List<PaintOverlay> fins(ClientLevel level, BoundingBox box, ZeppelinSize size) {
         for (FlagHalyardBlockEntity halyard : FlagHalyardBlockEntity.loaded(level)) {
             if (box.isInside(halyard.getBlockPos()) && halyard.closedUp()) {
@@ -83,12 +67,10 @@ public final class ShipsColours {
         return List.of();
     }
 
-    /** A banner's picture, row by row from its top, each row from its left, as 0xRRGGBB, worked out once and kept. */
     static int[] picture(DyeColor base, BannerPatternLayers patterns) {
         return PICTURES.computeIfAbsent(new Banner(base, patterns), ShipsColours::paint);
     }
 
-    /** A banner's picture: its base colour, and each of its patterns laid over it in turn. */
     private static int[] paint(Banner banner) {
         float[][] picture = new float[3][FinArt.BANNER_WIDTH * FinArt.BANNER_HEIGHT];
         layer(picture, BASE, banner.base());
@@ -103,7 +85,6 @@ public final class ShipsColours {
         return colours;
     }
 
-    /** Lays one of a banner's layers over the picture so far: its texture's shape, tinted a dye's colour. */
     private static void layer(float[][] picture, ResourceLocation texture, DyeColor dye) {
         Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(texture);
         if (resource.isEmpty()) {

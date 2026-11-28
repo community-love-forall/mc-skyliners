@@ -13,11 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The trim winch under a zeppelin's gangway: an iron drum hung from the forward end of the trim rail, hauling the trim
- * car fore and aft along it (see {@link TrimWinchBlockEntity}), so the weight under the hull moves and the whole ship
- * pitches with it.
- */
 public class TrimWinchBlock extends Block implements EntityBlock {
     private static final MapCodec<TrimWinchBlock> CODEC = simpleCodec(TrimWinchBlock::new);
 

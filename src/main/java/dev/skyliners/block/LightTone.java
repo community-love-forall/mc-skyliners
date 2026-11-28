@@ -12,26 +12,18 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
-/**
- * The tone a rocket light glows in, the halo light, the wall washer and the floor light alike: warm white, a cool
- * night-light blue or pink. Used, a light goes on to the next, with a soft click.
- */
 public enum LightTone implements StringRepresentable {
     WARM,
     COOL,
     PINK;
 
-    /** A light's tone, saved by name. */
     public static final EnumProperty<LightTone> PROPERTY = EnumProperty.create("tone", LightTone.class);
-    /** How loud the click is as a light goes on to its next tone. */
     private static final float CLICK_VOLUME = 0.6F;
 
-    /** The tone after this one, round to the first again. */
     public LightTone next() {
         return values()[(ordinal() + 1) % values().length];
     }
 
-    /** A light used: it goes on to its next tone with a click, on the server. */
     static InteractionResult turn(BlockState state, Level level, BlockPos pos) {
         if (level instanceof ServerLevel server) {
             server.setBlock(pos, state.setValue(PROPERTY, state.getValue(PROPERTY).next()), Block.UPDATE_ALL);

@@ -1,19 +1,3 @@
-#!/usr/bin/env node
-// Plays the things that have gone wrong before, in a world of its own in the dev client, through Blockpilot: real keys
-// and clicks, and what the player then sees, hears and holds. There are no unit tests because almost nothing that goes
-// wrong here can be seen without the game. A bug found in play gets a check here where one can catch it.
-//
-//   node tools/playtest.mjs               the quick checks, about five minutes
-//   node tools/playtest.mjs --all         those and the slow ones, about thirteen minutes
-//   node tools/playtest.mjs fog-hiss ...  only these
-//   node tools/playtest.mjs --list        what there is
-//
-// It needs Blockpilot's jar in run/mods. With no dev client running it starts one from the code as it stands and closes
-// it again; a client already running is used as it is, so it tests what that client was started with. It makes a flat
-// world, skyliners-playtest, and deletes it afterwards, unless something failed: then the world stays to be looked at
-// and the next run replaces it. It exits 0 if every check held, 1 if any did not and 2 if it could not reach the game.
-// Each check is written as a player would find the fault, not from how the code happens to work.
-
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -22,65 +6,42 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LAUNCHER = path.join(ROOT, "run/blockpilot/blockpilot");
 const WORLD = "skyliners-playtest";
-// How long to wait for the game to come up, for a reply and for a ship to be laid down, in seconds.
 const GAME_UP_SECONDS = 300;
 const REPLY_SECONDS = 60;
 const BUILD_SECONDS = 280;
-// How far apart the ships are laid down, in blocks, so none stands in another's way, and how far the steps of any
-// ship's stairs are looked for round where it was laid down: out to either side, ahead of the player and behind.
 const SITE_APART = 1200;
 const STAIRS_ACROSS = 64;
 const STAIRS_AHEAD = 196;
 const STAIRS_BEHIND = 64;
-// How many rows over the ground the lowest steps are looked for in: more than any flight should stop short by.
-// How long an airliner's airstairs are given to fold or come down, in ticks.
 const STAIRS_SWING_TICKS = 200;
 const STAIRS_ROWS = 4;
-// The most blocks Blockpilot reads in one go is 4096, so a region is read in tiles this wide, a row at a time.
 const TILE = 60;
-// How long a ship's own stairs are given to come down once it is laid, in ticks.
 const STAIRS_DOWN_TICKS = 200;
-// How long the chunks round the player are given to load after going somewhere, in ticks.
 const CHUNKS_TICKS = 40;
-// A walk up the stairs: how far out from the bottom step it starts, how long the walk key is held in ticks, and how
-// high it must have climbed by then, in blocks. A jump is never pressed: nobody should need one.
 const WALK_START = 5;
 const WALK_TICKS = 70;
 const CLIMB_WANTED = 3;
-// How far round the foot of the stairs the ground is looked over once they have gone, in blocks.
 const STAIRS_MARGIN = 4;
-// How long after a flight starts its stairs have folded and it has started to roll, in ticks.
 const FOLDED_TICKS = 170;
 const ROLLING_TICKS = 80;
-// A flight: how high to fly over the ground and how fast, in blocks and blocks a second; how long it is given to get
-// up there and how far up it must then be, and how long to land, in ticks.
 const FLIGHT_HEIGHT = 100;
 const FLIGHT_SPEED = 50;
 const CLIMB_OUT_TICKS = 1400;
 const FLIGHT_HEIGHT_WANTED = 60;
 const LANDING_TICKS = 2400;
-// Cruising, how long its engines are watched, in seconds, and how many times a second its thrusters may be sent to every
-// client near at most: holding its speed by flipping every engine between two signals, they were sent about 290 times.
 const CRUISE_WATCH_SECONDS = 20;
 const CRUISE_THRUSTER_SENDS = 40;
-// How often something being waited for is looked for, in ticks.
 const LOOK_EVERY = 20;
-// A painting: how many pieces each of the fleet's has, and how far out in front of it must be clear, in blocks.
 const PAINTING_PIECES = 15;
 const IN_FRONT_CLEAR = 3;
 const SEE_THROUGH = new Set(["water", "light"]);
-// Whether anything stands in the way there: not nothing, what the eye sees through, or cloth on a floor.
 const seenPast = (state) => !state || SEE_THROUGH.has(state.split("[")[0]) || state.split("[")[0].endsWith("carpet");
-// The fog machine's hiss: how far off the player stands, in blocks; a look well into its five seconds and one just past
-// its end, and how soon it must have stopped after the machine goes, all in ticks.
 const FOG_STAND_OFF = 4;
 const FOG_STILL_PLAYING = 80;
 const FOG_ENDED_BY = 110;
 const FOG_STOPPED_BY = 3;
 const TNT_FUSE = 5;
 const TNT_DONE_TICKS = 15;
-// The tardigrade: how long it is given to come to the hatch and burp, and for each step after, in ticks; what the
-// massive burp sounds at and in how many voices, and how many puffs and streaks it must have drawn.
 const BURP_WITHIN_TICKS = 400;
 const NEXT_WITHIN_TICKS = 200;
 const BACK_AGAIN_TICKS = 120;
@@ -88,30 +49,18 @@ const BIG_BURP_PITCH = 0.5;
 const BIG_BURP_VOICES = 2;
 const BIG_BURP_PUFFS = 70;
 const STREAKS = 60;
-// The shake, by how alike one frame is to the next while looking at the empty horizon: frames, how far apart in ticks,
-// how far out from the rocket to stand, in blocks; in decibels how alike still frames are at least and how alike a
-// moved one is at most, and how many frames must have moved.
 const SHAKE_FRAMES = 60;
 const SHAKE_EVERY = 4;
 const SHAKE_STAND_OFF = 20;
 const STILL_DECIBELS = 40;
 const SHAKEN_DECIBELS = 32;
 const SHAKEN_FRAMES = 4;
-// A crowd of bartenders, 256 of them, to load the limit on their whirrs: it stands in for whatever set off a racket of
-// them in play, which was never found, as that rocket had only the one bartender. How many across, how high over them
-// to fly and how far short of them to start, in blocks; how many flights across them and how long each is, in ticks;
-// and how far apart one whirr should be from the next at least, in ticks, as the renderer has it.
 const BARTENDERS_ACROSS = 16;
 const BARTENDER_FLY_UP = 3;
 const BARTENDER_RUN_UP = 6;
 const BARTENDER_PASSES = 6;
 const BARTENDER_PASS_TICKS = 40;
 const BARTENDER_WHIRR_APART = 40;
-// A rocket leaning over as she flies to a pin: how high and fast, in blocks and blocks a second; how far off the pin is
-// each way, in blocks; how long she is given to lean, in ticks, and how far, as her pitch and roll added up, in
-// degrees; where to stand from the bartender, in blocks, and for how long, in ticks; and how many whirrs that may bring
-// in all.
-// With the fault, and the limit on whirrs, it brought four or five at each of these places in that time.
 const LEANING_HEIGHT = 200;
 const LEANING_SPEED = 30;
 const LEANING_PIN = 900;
@@ -120,21 +69,12 @@ const LEANING_LEAST = 6;
 const LEANING_STANDS = [[2, 1], [4, 3]];
 const LEANING_STILL_TICKS = 200;
 const LEANING_WHIRRS = 2;
-// A curtain to walk through: how many blocks across and high, wider than anyone parts; how far off to start, in blocks;
-// how long the walk key is held to have the player's middle in it, and how long after they have gone it should be shut
-// by, in ticks; and how long a ship is given to assemble and settle, in ticks.
 const CURTAIN_ACROSS = 7;
 const CURTAIN_UP = 3;
 const CURTAIN_RUN_UP = 2;
 const CURTAIN_WALK_TICKS = 9;
 const CURTAIN_SHUTS_TICKS = 60;
 const CURTAIN_ASSEMBLED_TICKS = 60;
-// A rocket coming back down where she rose, the ground changed under her while she was away: how far out to stand from
-// her control head, in blocks; how far above her resting place she is sent, in blocks; how far round her control head
-// the ground is dug away, in blocks, short of her fins' feet, and the world's bottom it is dug down to; how far round
-// the leaves reach and how high over the ground they hang, in blocks; how far off the height she is left standing at
-// may be from where she came to rest, in blocks; and how long she is given to fly up and to be switched off again, in
-// ticks.
 const HOP_STAND_OFF = 60;
 const HOP_HEIGHT = 70;
 const HOLLOW_ACROSS = 4;
@@ -144,58 +84,31 @@ const LEAVES_UP = 8;
 const HOP_REST_WITHIN = 1;
 const HOP_UP_TICKS = 1500;
 const HOP_DOWN_TICKS = 1800;
-// The freighter's flight: how far above her control head she is sent, in blocks, past the 40 her autopilot sends her up
-// at the least; how long she is given to get there and
-// to come down by herself with nobody aboard, in ticks; how near the height set she must hover, in blocks, and how far
-// she may lean, in degrees; how long she is watched hovering, in ticks; and how far off the player goes and how long
-// for, in blocks and ticks, past where this client keeps her, to see her again as someone walking up to her would.
 const FREIGHTER_CLIMB = 50;
-// A freighter's main engine seen from behind her, parked: how far astern of its thruster the camera stands, in blocks;
-// where its nozzle's lip is, in blocks from its axis and astern of the thruster's face, and how far round that point
-// the frame is read; how bright the brightest tenth of that must be, a luma from 0 to 255: a bare main shows only her
-// dark grille there, about 55.
 const NOZZLE_CAMERA_BACK = 6;
 const NOZZLE_LIP_OUT = 0.88;
 const NOZZLE_LIP_ASTERN = 1.22;
 const NOZZLE_LIP_ACROSS = 0.08;
 const NOZZLE_LIP_LUMA = 110;
-// Her main engines: how many she has; how far forward of the sternmost of their relays the rest stand at most, in
-// blocks, as her rim curves; and, as each client draws a nozzle, at most how many blocks it stands out past its
-// thruster's face, and the blocks round its mouth, so many across and up from its axis, that make it stand out.
 const NOZZLE_MAINS = 6;
 const NOZZLE_MAINS_DEEP = 1;
 const NOZZLE_STANDS_OFF_MOST = 2;
 const NOZZLE_ROUND_MOUTH = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-// A freighter's underside camera: the height she is sent to hover at, in world blocks, low over the flat world's grass;
-// how long a passenger screen is given to show it, in ticks; the halves of its picture read, as frame fractions from
-// the top left, clear of its label; and how much greener than red and blue each must be to be the grass, the inside of
-// her hull plate being browner (red 55, green 52, blue 43).
 const UNDERSIDE_HOVER = -30;
 const UNDERSIDE_SETTLE = 60;
 const UNDERSIDE_LEFT = "0.05,0.15,0.45,0.85";
 const UNDERSIDE_RIGHT = "0.55,0.15,0.95,0.85";
 const UNDERSIDE_GREEN = 1.15;
-// An engine grille set by hand: how far ahead of the player it is set, in blocks; how far its lever stands along a run
-// of wire to it, in blocks, far enough that the lever's signal arrives weak; how long a change of signal is given to
-// reach it, in ticks; and how long a flying freighter is given to have lit her own grille, in ticks.
 const GRILLE_AHEAD = 4;
 const GRILLE_WIRE = 12;
 const GRILLE_SETTLE_TICKS = 10;
 const GRILLE_LIGHT_TICKS = 60;
-// A freighter knocked upside down: the height she hovers at as she is turned over, y 300, some 360 blocks over the
-// flat world's ground, well over the 270 her fall upside down and then caught was seen to take; how far over she is
-// turned, in degrees, a degree short of straight over so the way back is the one this check expects; how long she is
-// watched, in ticks, and how often read; how near upright counts as upright again, in degrees; and how near the
-// ground her lowest block may come, in blocks.
 const FLIP_HEIGHT = 300;
 const FLIP_OVER = 179;
 const FLIP_WATCH_TICKS = 400;
 const FLIP_EVERY = 5;
 const FLIP_UPRIGHT = 10;
 const FLIP_CLEAR = 20;
-// A freighter's spin button: how high over the ground she first hovers, where it says no, in blocks; the height she is
-// then lifted to, well over the height a roll takes, in blocks; how long she is watched rolling, in ticks; and how far
-// from upright she must come to have rolled right over, in degrees.
 const SPIN_LOW = 40;
 const SPIN_HEIGHT = 600;
 const SPIN_WATCH_TICKS = 400;
@@ -207,49 +120,27 @@ const FREIGHTER_LEVEL_WITHIN = 2;
 const FREIGHTER_WATCH_TICKS = 200;
 const FREIGHTER_AWAY = 400;
 const FREIGHTER_AWAY_TICKS = 60;
-// A freighter left flying with nobody near: how far off everyone goes, in blocks, past the 920 within which a ship is
-// kept once parked (280 past the 640 ships are shown at), and how soon she must be down and let go after, in ticks: she
-// is gone after some 900, but used to fly on a minute (1,200 ticks) first and come down after it, staying loaded for
-// some 1,950 in all.
 const UNATTENDED_AWAY = 1500;
 const UNATTENDED_GONE_TICKS = 1400;
-// How long each of her computer's lines for her flight deck is given to be heard, in ticks, the take-off one waiting
-// for the player to board her and hear it.
 const FREIGHTER_VOICE_TICKS = 300;
-// A freighter dropped onto the ground: how long her control head takes to be found aboard her once she is assembled,
-// far too short a time for her to lift off, and how long she is given to settle, and to groan after landing, in ticks;
-// how high she is lifted to fall, in blocks, some 23 blocks a second as she lands; how long she is given to be heard
-// striking it, in ticks; and how fast she is then shoved along it, in blocks a second, to be heard grinding.
 const IMPACT_ABOARD_TICKS = 2;
 const IMPACT_SETTLE_TICKS = 60;
 const IMPACT_DROP = 25;
 const IMPACT_HEARD_TICKS = 100;
 const IMPACT_SHOVE = 15;
-// Any sound of a ship striking something: a crunch, the groan after it, a thud or a scrape.
 const IMPACT_SOUND = "skyliners:impact_*";
-// A freighter that has learnt far too much drag: how much, as her pilot keeps it; the speed she is set to cruise at
-// and how fast she may go at most meanwhile, half as fast again as she unlearns it, in blocks a second; how long she is watched, in ticks; how near the
-// speed set she must be by then, in blocks a second; and how much drag she may still have learnt then.
 const DRAG_TOO_MUCH = 0.04;
 const DRAG_CRUISE = 20;
 const DRAG_FASTEST = 30;
 const DRAG_WATCH_SAMPLES = 60;
 const DRAG_SETTLED_WITHIN = 3;
 const DRAG_UNLEARNT = 0.02;
-// A freighter set to land at a pin with a block of stone on it: how far off the pin is from where she is built, in
-// blocks; how far the stone reaches round it and how high it stands, in blocks, higher than anything under her
-// hull; how long she is given to come down, in ticks; how far she may lean on her legs, in degrees; and how far from
-// the pin she may come down, in blocks (PadSearch's REACH).
 const PAD_PIN_AHEAD = 150;
 const PAD_STONE_REACH = 5;
 const PAD_STONE_HIGH = 9;
 const PAD_DOWN_TICKS = 2400;
 const PAD_LEVEL_WITHIN = 2;
 const PAD_REACH = 200;
-// A freighter landing on a slope: how far ahead of her it is, how far it reaches round the pin, how wide each step
-// of the slope is and how many steps there are, in blocks, how far she may lean on it, in degrees, how high to look
-// from, how many blocks a fill command may set, as it needs for a layer of the slope, then back to its usual limit, and
-// how far behind her a flat pin is for her to land at after it.
 const UNEVEN_PIN_AHEAD = 240;
 const UNEVEN_REACH = 110;
 const UNEVEN_STEP_WIDE = 16;
@@ -257,67 +148,36 @@ const UNEVEN_STEPS = 13;
 const UNEVEN_LEVEL_WITHIN = 2;
 const UNEVEN_LOOK_UP = 30;
 const UNEVEN_FLAT_BEHIND = 200;
-// A freighter sent to land in the middle of a wide lake, clear ground only well away from the pin: how far ahead of her,
-// and how far it reaches round the pin, in blocks. How far she searches in the checks whose lake is smaller than her
-// search would otherwise get past, in blocks.
 const FAR_PAD_AHEAD = 320;
 const FAR_PAD_LAKE = 130;
 const SMALL_LAKE_SEARCH = 64;
 const UNEVEN_FILL_MOST = 60000;
 const FILL_LIMIT = 32768;
-// A freighter landing far from the world's middle: the number of the site she is laid down on, 180,000 blocks out, far
-// past the sites the other checks reach, where Sable's physics rounds her position so that she cannot creep.
 const FAR_SITE = 150;
-// A freighter set to land at a pin in a lake: how far round the pin the water reaches, past where she may come down,
-// in blocks; how long she is given to say she finds no ground, in ticks; and how near the pin she must hold, in blocks.
 const LAKE_REACH = 70;
 const LAKE_TICKS = 1600;
 const LAKE_HOLD_WITHIN = 8;
-// Her autopilot's landing picture, drawn in the middle of its tile on the screen: how big it is in the screen's own
-// pixels, and what share of its brightness it keeps dimmed, at most, finding no ground.
 const LAKE_PICTURE_SIZE = 16;
 const LAKE_PICTURE_DIMMED = 0.85;
-// A freighter that cannot finish landing: how long she is given to come down on the stone and give it up, in ticks; how
-// long she is watched holding over it, in ticks; how far from the lake's edge the player stands, in blocks, left behind
-// on the ground; how long she is given with nobody aboard to come down twice and let go, past her minute of waiting
-// each time, in ticks; and how long after that she is watched not to take off again, past another of those minutes, in
-// ticks, and how long the launcher is told to wait for that, in seconds.
 const BALKED_WITHIN_TICKS = 1200;
 const BALKED_HOLD_WATCHED_TICKS = 300;
 const BALKED_STAND_OFF = 6;
 const BALKED_UNATTENDED_TICKS = 5400;
 const BALKED_UNATTENDED_WATCHED_TICKS = 1500;
 const BALKED_UNATTENDED_WATCHED_SECONDS = 120;
-// Ground higher under a freighter's nose: how far ahead of her middle her nose foot stands, in blocks, how far the
-// higher ground reaches round it and how high it stands, in blocks, lower than her belly's clearance.
 const BALKED_NOSE_FOOT_AHEAD = 19;
 const BALKED_STEP_REACH = 3;
 const BALKED_STEP_HIGH = 2;
-// A freighter landing under a lagging server: how many milliseconds each server tick is made to take, and how many
-// client ticks she is given to come down at that rate.
 const BALKED_LAG_MILLIS = 150;
 const BALKED_LAG_WITHIN_TICKS = 2400;
-// A freighter's boarding ramp: how long it is given to come down by itself once she stands, in ticks; how far it
-// falls, in blocks, which walking up it climbs, and how long the walk up from just past its foot takes, in ticks; how
-// many blocks up from its foot someone stands on it to hold her take-off; and how long she is watched held, in ticks.
 const RAMP_DOWN_TICKS = 300;
-// A freighter's ramp with the server running behind: how far behind, in milliseconds a tick; how long a whole swing is
-// given, in ticks, read only after it so that nothing stalls the client meanwhile; and the most its drawn count may go
-// back or leap on from one frame to the next, in ticks: a frame never spans much more than a tick.
 const RAMP_LAG_MILLIS = 70;
 const RAMP_SWING_TICKS = 180;
 const RAMP_MOST_BACK = 0.01;
 const RAMP_MOST_LEAP = 2;
-// What stands under a freighter's ramp: how far in under it from its foot, in blocks, and how long an animal is watched
-// holding it, in ticks.
 const RAMP_MOB_UNDER = -5;
 const RAMP_ANIMAL_HOLDS_TICKS = 200;
-// How far into its way down her ramp is pressed again to turn it round, in ticks: halfway through its swing.
 const RAMP_HALFWAY_TICKS = 40;
-// A freighter saved and joined again with her ramp down, then set to fly: how long her heat map is given to be built
-// again before she sets off, in ticks; how long her ramp is given to fold and Sable to finish working out that she is
-// whole, in ticks; how far round her a piece shed as a ship of its own is looked for, in blocks; and how tall the post
-// of stone is that is stood on her crown and cut at its foot to see a real break still comes away, in blocks.
 const RELOADED_SETTLE_TICKS = 200;
 const RAMP_FOLD_FLOOD_TICKS = 260;
 const SHED_LOOK_BLOCKS = 200;
@@ -326,155 +186,77 @@ const RAMP_RISE = 7;
 const RAMP_WALK_TICKS = 110;
 const RAMP_STAND_UP = 3;
 const RAMP_HELD_TICKS = 200;
-// Walking onto a freighter's ramp on its way: how far in from the middle of its head's block to stand in her corridor,
-// in blocks, a block and a half past its hinge; how long after its panel is pressed to walk out, in ticks, well into its
-// swing; how long the walk out and the look after it are, and the walk back, in ticks; and how far over the ground
-// whoever walked onto it must still be, in blocks, to be standing on it rather than fallen through to the ground.
 const RAMP_HEAD_IN = 2;
 const RAMP_INTO_SWING = 35;
 const RAMP_ONTO_TICKS = 25;
 const RAMP_HELD_LOOK = 20;
 const RAMP_BACK_TICKS = 40;
 const RAMP_ABOVE_GROUND = 2;
-// Standing under a freighter's ramp as it comes down: how far out from its head, in blocks, where it would come down
-// lower than a head; how long they stand there, in ticks, longer than it takes to come down; and how far to step
-// aside from under it, in blocks, clear of its width.
 const RAMP_UNDER_OUT = 9;
 const RAMP_UNDER_TICKS = 150;
 const RAMP_STEP_ASIDE = 4;
-// A freighter's ramp meeting ground a block higher or lower at its foot: how many rows of deck its foot gains or loses
-// for a block, which fall a block in two; how far out past its foot the changed ground reaches, in blocks, and how far
-// past its foot walking up starts, on that ground; how far to either side of it the changed ground reaches, in blocks;
-// how many rows in from its foot a block is put in the room over its deck, to stand in its way; and how long the lamp
-// is given to turn red after it is pressed, in ticks.
 const RAMP_FOOT_ROWS = 2;
 const RAMP_FOOT_OUT = 10;
 const RAMP_WALK_FROM = 4;
 const RAMP_FOOT_ACROSS = 3;
 const RAMP_BLOCKED_ROW = 4;
 const RAMP_REFUSED_TICKS = 10;
-// Standing where a freighter's ramp's foot runs out to lower ground: how far out past its whole run to stand, in rows.
 const RAMP_FOOT_STAND = 2;
-// Walking at a freighter's furniture: how far out to start, in blocks, and how long to walk, in ticks, enough to reach
-// it; how far from its middle along the way walked the player must have been stopped, in blocks: her jump drive's
-// rings, round its core, and not its column; the body of a player of her band, in front of the side of its stage, and
-// not past its middle; and a sun lounger's raised back, walked at from closer in, behind its middle.
 const BUMP_FROM = 3;
 const BUMP_TICKS = 30;
 const DRIVE_RINGS_OUT = 1;
 const BAND_PLAYER_OUT = 0.4;
 const LOUNGER_FROM = 2;
 const LOUNGER_BACK_OUT = 0.6;
-// How far the player must have walked at all, in blocks, for a stop to be the lounger's and not where they started.
 const BUMP_MOVED = 0.5;
-// Where on a console module of a freighter its desk is aimed at, as a point of its block from 0 to 1 across, up and
-// along: the middle of its desk's top, which is drawn a little over four fifths of a block up at its back.
 const DESK_TOP_AT = "0.5,0.8,0.5";
-// Walking at a freighter's console module from her control head: how far out from its middle to start, in blocks,
-// clear of the head; and how far past its middle, toward the head, the player may be stopped at most, in blocks: its
-// desk begins just short of its middle, where it was its block's face, half a block out, that stopped them.
 const DESK_FROM = 1.15;
 const DESK_STOPS_WITHIN = 0.5;
-// Walking at a freighter's parcel scanner from beside it, along its gantry's bar: how far out to start, in blocks; and
-// how far from its middle the player must have been stopped at least, in blocks: by its gantry's post, standing a
-// pixel and a half out past its block's face, half a block and a player's half width out.
 const GANTRY_FROM = 2;
 const GANTRY_POST_OUT = 0.85;
-// Where a parcel scanner is used, as a point of its block from 0 to 1 across, up and along, drawn facing north: its
-// screen, on its front low on its cabinet, under the crate on its belt.
 const SCANNER_SCREEN_AT = "0.5,0.4,0";
-// Dropped onto her laser cannon and her big satellite dish: how high over each to start, in blocks; and how high over
-// each block the player must come to stand, lowest and highest, in blocks, with what margin: on the cannon's housing
-// over its pedestal, and on the dish's bowl over its mount, from its hub's top to the quarter-block cells of the tipped
-// bowl over it, which stand a little higher or lower under the player as it turns.
 const DROP_FROM = 3;
 const CANNON_HOUSING_TOP = [1.375, 1.375];
 const DISH_BOWL_TOP = [1.75, 2.25];
 const STANDS_WITHIN = 0.05;
-// The mod's blocks with a state to aim at that is walked through, each for what it does: a curtain parts round whoever
-// walks through it, a ball pit is waded into, a climbing rope is climbed from inside its block, up the zeppelin's
-// shafts with no room beside it, and an airliner's open plug door and cockpit door leave their doorway clear, a sliver
-// across it only to aim at and shut them. The flight deck's screens are still walked through where they
-// only graze a block, an open fault, not a choice. Every other block is solid as drawn.
 const WALK_THROUGH = ["cabin_curtain", "ball_pit", "climbing_rope", "plug_door", "cockpit_door", "cockpit_display"];
-// Walking at a Spookie's hammock set down by hand from beyond either end of it: how far out from the middle of the
-// post's block to start, in blocks, and how far out from it the post stops the player at least, in blocks: its post
-// stands up the far side of its block, and with nothing there the player walked on to the sling, short of its middle.
 const HAMMOCK_WALK_FROM = 2.5;
 const HAMMOCK_POST_OUT = 0.6;
-// Walking at a big satellite dish set down by hand, the game's time stood still, from each side at its foot: how far
-// out from its middle to start, in blocks, and how far out from it the bowl stops the player at least on the side it
-// leans out over furthest, in blocks; its mount alone stops them 0.74 out.
 const DISH_WALK_FROM = 4;
 const DISH_BOWL_OUT = 1.1;
-// The slim souvenir models, the rocket's and the freighter's, each set down on the ground facing north with a point of
-// its block, from 0 to 1 across, up and along, where the box all four once shared took a click though nothing of it is
-// drawn there, and one where it is drawn; and how far off to click them from, in blocks, south of it.
 const SOUVENIRS = {
   model_rocket: { empty: "0.2,0.6,0.5", solid: "0.5,0.5,0.5" },
   model_freighter: { empty: "0.5,0.72,0.5", solid: "0.5,0.45,0.5" },
 };
 const SOUVENIR_FROM = 2.5;
-// How fast blocks are ticked at random while a freighter's ramp's deck is watched, as the game rule has it, and for
-// how long, in ticks: fast enough that every block of it looks whether it is a leftover several times.
 const FAST_RANDOM_TICKS = 4096;
 const RAMP_TICKED = 60;
-// How long after her ramp folds away its call button is pressed again, how long her take-off may be held before she
-// calls it off, with a margin, and how long her ramp's lamp may then lag behind it, as it is only looked at now and
-// then, in ticks.
 const CALL_AGAIN_TICKS = 20;
 const TAKEOFF_CALLED_OFF_TICKS = 700;
 const RAMP_LAMP_LAGS_TICKS = 40;
-// A freighter's top turret: how long the walk up her core's ladder takes, in ticks; how far up and ahead of her cannon
-// a creeper is hung to shoot at, in blocks; and how long attack is held, in ticks, several bolts' worth.
 const LADDER_CLIMB_TICKS = 100;
 const TURRET_TARGET_UP = 10;
-// Walking across a freighter's cannon barrels, resting toward her bow: where the walk starts from the middle of the
-// cannon's block, out to its starboard side, up and toward her bow, in blocks, on her dome's crown beside the barrels;
-// how long the walk lasts, in ticks, ample to cross the crown; and how far out to starboard of the cannon's middle the
-// player is to stop, in blocks: stopped against the near barrel, a little more than 0.38 out, they stand some 0.68 out.
 const BARREL_WALK_FROM = [1.7, 0.3, 1.2];
 const BARREL_WALK_TICKS = 30;
 const BARREL_STOPPED_OUT = 0.5;
-// How many of the nine blocks of stone shot at may still stand once her cannon's bolts have blasted it.
 const TURRET_BLASTED_LEFT = 5;
 const TURRET_TARGET_AHEAD = 10;
 const TURRET_FIRE_TICKS = 30;
-// How far down the gunner looks at her hull, in degrees, past the fifteen her cannon's barrels go, and how long the
-// trigger is pulled there, in ticks; how long it is held to overheat the cannon, past twenty bolts at four a second,
-// how long after that it is watched holding its fire, short of its cooling down, and how long it is let cool, in ticks.
 const TURRET_LOOK_DOWN = 40;
 const TURRET_HELD_TICKS = 20;
 const TURRET_OVERHEAT_TICKS = 110;
 const TURRET_HOT_WATCHED_TICKS = 20;
 const TURRET_COOLED_TICKS = 60;
-// How far a creeper's middle stands over its feet, in blocks, for the gunner to look at it from the sight: the cannon
-// aims at what the sight looks at; and how soon after sneaking the gunner's own view must be back, in ticks.
 const CREEPER_MIDDLE = 0.85;
 const VIEW_BACK_TICKS = 2;
-// A freighter's rocket pods: how many rockets they hold; how long use is held, past her four launches six ticks apart;
-// how long the rockets are given to fly out and go off; how long after the last launch the sight must show the next
-// rocket filling, and how long her pods may take to load all four again, with a margin, in ticks.
 const ROCKETS = 4;
 const ROCKET_SALVO_TICKS = 30;
 const ROCKET_FLIGHT_TICKS = 40;
 const ROCKET_LOAD_STARTS_TICKS = 40;
 const ROCKET_RELOAD_TICKS = 220;
-// How far ahead of her cannon, toward her bow, and how far under it her deck's cover is where stone is set on it to be
-// shot at, in blocks: as low as her cannon's barrels reach; how many blocks of stone are set there, a row of three two
-// high.
 const ROCKET_DECK_AHEAD = 13;
 const ROCKET_DECK_UNDER = 3;
 const ROCKET_DECK_STONE = 6;
-// A freighter's cannon fired at another ship: how far east of her the other freighter is laid down, in blocks, clear of
-// her rim and in her cannon's reach, and how high over her control head she is flown to hover; how far in from her
-// near side and how far up her hull the cannon is aimed, in blocks; how long each hit is watched, in ticks; how much a
-// bolt must change her speed at least, in blocks a second, and how many times more a rocket must tilt her, four times
-// as hard a push as a bolt's but both blurred by her hovering; how long a burst of bolts is held, in ticks,
-// and how fast and how far it may shove her at most, in blocks a second and blocks: a rocket's worth and what she lets
-// up of it in those seconds, with the push of the bolts' own blasts, where with a cap of nearly twice that nine bolts
-// shoved her at 2.4 blocks a second and eight blocks off; and how long she is then given to settle, in ticks, how
-// slowly she must then drift, in blocks a second, and how near the height she hovered at she must be, in blocks.
 const HIT_TARGET_ABEAM = 75;
 const HIT_TARGET_UP = 40;
 const HIT_AIM_IN = 3;
@@ -488,14 +270,6 @@ const HIT_BURST_FARTHEST = 6;
 const HIT_SETTLE_TICKS = 200;
 const HIT_SETTLED_SPEED = 0.8;
 const HIT_SETTLED_WITHIN = 3;
-// The laser crossbow: how far in front of the player its targets stand, in blocks, and how far down the player looks at
-// them, in degrees; how long a shot at one is given to fly there and strike, in ticks; a creeper's and a cow's full
-// health, in half hearts; how long it is left to cool after venting, in ticks; how long use is held down for a burst,
-// in ticks, how often the game repeats a held use, in ticks, and how many shots a burst fires at least before it vents.
-// Its bolt: how soon after a shot it is looked for and how much later again, in ticks; how long it must have shown by
-// then at least, in ticks, more than the blink of four it once was; how near the eye it must leave from, in blocks, as
-// the crossbow's muzzle is; and, by the time it is first looked for, how far its tail must have flown from there at
-// least and how long it may be drawn at most, in blocks, a short bolt and not a ray from the muzzle.
 const CROSSBOW_TARGET_AHEAD = 6;
 const CROSSBOW_AIM_DOWN = 8;
 const CROSSBOW_STRIKE_TICKS = 20;
@@ -511,159 +285,82 @@ const BOLT_SHOWN_TICKS = 8;
 const BOLT_NEAR_EYE = 1.5;
 const BOLT_FLOWN_LEAST = 3;
 const BOLT_LONGEST = 2.5;
-// The laser crossbow aboard a flying freighter: how fast she flies along, in blocks a second, what share of that she
-// must have come up to, and how far up the player looks to fire, in degrees, clear of her controls, which a click
-// would work instead of firing.
 const CROSSBOW_FLIGHT_SPEED = 20;
 const CROSSBOW_FLIGHT_UP_TO = 0.8;
 const CROSSBOW_FLIGHT_AIM_UP = 80;
-// A freighter's lights: how many wall washers she has at least, and how bright her club is before its stage at least,
-// as a block's light.
 const FREIGHTER_LIGHTS = 24;
-// How many bunks her crew quarters have at least, how many seats her lounge's booth, and how many any table of hers;
-// how far each seat stands from its table at least, a block of leg room between, and at most, so as to be one of its
-// seats, in blocks.
 const QUARTERS_BUNKS = 3;
 const LOUNGE_SEATED = 3;
 const TABLE_SEATED = 2;
 const LOUNGE_SEAT_OUT = 2;
 const BOOTH_REACH = 3;
-// Her small tardigrade: how many times the rocket's one's size it is, how long it may take to come to its hatch and
-// munch moss fed through it, in ticks, turning round on the way, and the highest the big one munches, as a pitch.
 const SMALL_TARDIGRADE = 0.25;
 const SMALL_COMES_WITHIN = 600;
 const BIG_MUNCH_HIGHEST = 0.9;
-// How far from her small tardigrade's hatch the pad of moss beside it stands at most, in blocks.
 const MOSS_PAD_NEAR = 3;
-// How bright the middle of each of her sisters' paintings is at least, as a block's light.
 const PAINTING_LIT = 8;
-// Her Spookie: how far from it someone stands to be greeted, in blocks; how long it may take to answer, in ticks; how
-// long after greeting someone it greets anyone again, in ticks; its health, which nothing takes; how long its rounds
-// are watched, in ticks, and how far it walks in that time at least, in blocks, its feet on her deck all the while.
 const SPOOKIE_NEAR = 3;
 const SPOOKIE_ANSWERS = 60;
 const SPOOKIE_GREETS_AGAIN = 1200;
 const SPOOKIE_HEALTH = 60;
 const SPOOKIE_WATCHED = 900;
 const SPOOKIE_WALKS = 3;
-// Her LED strips: how many rooms she has, each with its panel, and how many strips she has at least.
 const FREIGHTER_ROOMS = 6;
 const FREIGHTER_STRIPS = 300;
-// How many different floors her six rooms have: each its own, her crew quarters keeping her carpet.
 const OWN_FLOORS = 6;
-// Her canopy seen from inside: where on the screen the sky ahead is looked at through it from the pilot's seat, as
-// frame fractions from the top left, between her canopy's ribs; how much darker it must look once her dimmer darkens
-// the canopy, as a share of how bright it was clear; and how long the dimmer and a drawn frame are given, in ticks.
 const CANOPY_SKY = "sky=0.62,0.05,0.72,0.18";
 const CANOPY_DIMMED_SHARE = 0.6;
 const CANOPY_SETTLE = 20;
-// How far out ahead of her canopy's lining her cockpit is looked at through her front window from outside, in blocks.
 const CANOPY_OUTSIDE = 8;
-// Her canopy's dimmer: how far its face stands out from her wall, in blocks, and where its darkest and its clear button
-// are on it, so far along it toward its side a quarter turn clockwise from the way it faces and up from its foot, in
-// blocks.
 const DIMMER_FACE = 0.12;
 const DIMMER_DARKEST = [0.8, 0.15];
 const DIMMER_CLEAR = [0.2, 0.75];
-// Rain over her canopy, seen from her pilot's seat: how long the rain is given to set in, in ticks; how much bluer than
-// red or green a pixel must be, 0 to 255, to be taken for rain; and how many such pixels across the whole frame are left
-// to her hull's own splashes, seen past her glass. With rain falling in her cockpit and splashing inside her glass there
-// were two thousand and more; with neither, about a hundred.
 const RAIN_SETS_IN = 120;
 const RAIN_BLUE = 50;
 const RAIN_PIXELS_MOST = 600;
-// Her console: its modules round her seats, each a slice of its ring, by kind; and the kinds a player can set up by hand.
-// Her slam button takes the toggles' place, and her spin button her engine gauges', as the server config's
-// freighter.slamLanding and freighter.spin have her built by default.
 const CONSOLE_SLICES = { console_readouts: 1, console_boost: 1, console_climb: 1, console_scanner: 1, console_jump: 1, console_slam: 1,
   console_spin: 1 };
 const CONSOLE_KINDS = ["console_readouts", "console_scanner", "console_engines", "console_switches", "console_boost", "console_jump", "console_climb",
   "console_slam", "console_spin"];
-// How far a module of her pilots' console stands from her control head at most, across, in blocks: the gunner's own
-// scanner, up in her turret, stands further off and is no slice of their ring.
 const CONSOLE_ROUND_MOST = 6;
-// Airframe fairings put down by hand: how far off the cell the player stands to put one down, in blocks, and how far
-// apart the corners are laid along the site, in blocks.
 const FAIRING_STAND_OFF = 2.5;
 const FAIRING_APART = 6;
-// A transponder's pictures for space, as it saves them, and how long a pick is given to reach the server, in ticks.
 const SPACE_PICTURES = ["ROCKET", "FREIGHTER", "FIGHTER", "STATION", "SATELLITE", "PLANET", "UFO", "ASTEROID"];
 const PICK_TICKS = 5;
-// Her boost: the speed she cruises at before it, in blocks a second; how long she is watched boosting, in ticks; how
-// much faster she must go meanwhile at least, in blocks a second; how long she is given after it to slow back near her
-// speed, in ticks, and how near, in blocks a second.
 const BOOST_CRUISE = 10;
 const BOOST_WATCH_TICKS = 160;
 const BOOST_GAIN = 10;
 const BOOST_SETTLE_TICKS = 600;
 const BOOST_SETTLED_WITHIN = 3;
-// Her climb boost: the height it gains, in blocks; how long she is watched climbing, in ticks, and the share of that
-// height she must gain meanwhile at least; how far she may drift off her spot as she climbs, in blocks; and how long
-// after she is watched holding it, in ticks, and how near it she must stay, in blocks.
 const CLIMB_BOOST_GAIN = 300;
 const CLIMB_BOOST_WATCH_TICKS = 600;
 const CLIMB_BOOST_SHARE = 0.8;
 const CLIMB_BOOST_DRIFT = 10;
 const CLIMB_BOOST_HOLD_TICKS = 200;
 const CLIMB_BOOST_HELD_WITHIN = 15;
-// Her slam landing: how high over where she was built she hovers before it, in blocks, high enough that she reaches her
-// fastest; how long she is watched coming down from the button, in ticks; how fast she must sink at the
-// fastest, in blocks a second, against the three she sinks at most landing; how fast at most she may touch down, in
-// blocks a second, under the four at which Sable's ship breaks the fragile blocks it strikes; how slowly she may sink
-// at the least once at her fastest, in blocks a second, below which she stopped to wait for her legs, until her feet
-// are so near the ground, in blocks, where she slows to touch down; how near the ground her feet must be to have touched
-// it, in blocks; how long after she is off her ramp is given to come down, in ticks; and
-// how far the player may end up from where they stood at her console, along the ground, or from her deck's height, in
-// blocks, and still be aboard there.
-// A freighter far past the edge of space: the highest her autopilot takes her, in blocks; where her climb button is
-// pressed from, over the edge of space, how long she is watched climbing, in ticks, and how high she must have climbed
-// by then, in blocks; how long she is given to settle after being moved, in ticks; how far under the top she is set
-// going there, in blocks, how long she is given, in ticks, and how near it she must hold, in blocks.
 const HIGHEST_ALTITUDE = 2500;
 const SPACE_CLIMB_FROM = 1100;
 const SPACE_CLIMB_WATCH_TICKS = 400;
 const SPACE_CLIMB_GAINED = 250;
 const SPACE_SETTLE_TICKS = 100;
-// Her slam from far out in space: how many seconds she is watched coming down, a second at a time, and how fast she must
-// drive down at the fastest, in blocks a second, far past the sixteen she drove at before from any height.
 const SPACE_SLAM_WATCH_SECONDS = 150;
 const SPACE_SLAM_FASTEST = 40;
 const SPACE_TOP_UNDER = 40;
 const SPACE_TOP_TICKS = 600;
 const SPACE_HELD_WITHIN = 5;
-// Space weather: how high a freighter hovers for it, in blocks, over the y 1,500 it blows from; for each kind, what her
-// computer says of it, how a strike sounds, how long it lasts from the alarm to the all-clear, in ticks (its warning,
-// its time on her and its lingering in SpaceWeather), and how much a strike must change her speed at least, in blocks a
-// second; how long she is given to settle after, in ticks, and then how slowly she may drift, in blocks a second, how
-// far she may lean, in degrees, and how near the height her autopilot holds she must be, in blocks; and how many times
-// harder a rock must shove her than a meteor.
 const WEATHER_HEIGHT = 1600;
 const WEATHER = {
   meteor_shower: { voice: "skyliners:freighter_computer_meteors", strike: "skyliners:space_meteor_strike", ticks: 760, shoveLeast: 1.5 },
   asteroid_storm: { voice: "skyliners:freighter_computer_asteroids", strike: "skyliners:space_asteroid_strike", ticks: 960, shoveLeast: 5 },
 };
 const WEATHER_SETTLE_TICKS = 600;
-// The longest any space weather lasts, in ticks: a giant asteroid, alarm to all-clear, its last rocks flown past.
 const WEATHER_TICKS_MOST = 1100;
 const WEATHER_SETTLED_SPEED = 1;
 const WEATHER_SETTLED_TILT = 3;
 const WEATHER_SETTLED_WITHIN = 5;
 const ROCK_HARDER = 1.5;
-// A freighter jumping out of an asteroid storm: how far east of her her pin is, in blocks, and how long she is watched
-// once out of the jump for a rock of the storm striking her there, in ticks, well within what was left of it.
 const STORM_JUMP = 1000;
 const STORM_AFTER_JUMP_TICKS = 300;
-// Shooting at space rocks from a freighter's laser cannon: how near the cannon's sight a rock flying in must have come
-// before it is aimed at, in blocks, inside where rocks become real bodies; what a block of rock weighs, in Sable's
-// units; how far ahead of a rock the sight is aimed for one bolt, in ticks of its flight, how long after aiming that
-// bolt is fired, how heavy a rock must be to be aimed at, how many rocks are tried and how long is waited between them,
-// in ticks; how long the sweep is given to run, in ticks; what a body must weigh less than to be a rock; how far under
-// level a rock may lie for the cannon to look at it, in degrees; how near her middle a rock that strikes her may get
-// before it has passed her hull, in blocks; how far ahead of a rock the sight is aimed for rockets, how many tries it
-// gets at shooting one down, and how long its pods are given to load again between tries, in ticks; how long after
-// aiming the rocket is launched, inside the 30 ticks the sight's lock on a rock holds, and how long it is given to
-// strike, in ticks; and how long a bout of space weather is waited for to blow over at most, in ticks, with its last
-// rocks flying in.
 const ROCK_AIM_WITHIN = 130;
 const ROCK_BLOCK_WEIGHT = 0.25;
 const ROCK_BOLT_AHEAD = 10;
@@ -680,20 +377,11 @@ const ROCK_AIM_TRIES = 3;
 const ROCK_RELOAD_TICKS = 180;
 const ROCK_LAUNCH_AFTER = 18;
 const ROCK_ROCKET_TICKS = 80;
-// How far from her middle at least a rock of an asteroid storm becomes a real body, in blocks, rocks once becoming real
-// only 150 out; and how far from the player at her cannon her client holds one at least.
 const FAR_ROCK_MADE = 200;
 const FAR_ROCK_SEEN = 180;
-// A storm's rocks flying on after it: how long after its all-clear they are looked for, in ticks, past the three
-// seconds its rocks once lasted; and how long they are given to fly out of sight at most, in ticks: the server lets the
-// last go two minutes on, and one that drifted off her is drawn on until it is out of sight.
 const FLY_ON_LOOK_AFTER = 100;
 const FLY_ON_TICKS_MOST = 4200;
-// How long a freighter is watched for a solar flare's blackout to begin and then to end, in ticks.
 const BLACKOUT_WITHIN = 500;
-// How long a solar flare's blackout lasts by default and as the check sets it, longer, in seconds; how far either may
-// be seen to be off, in ticks, looking once a second; how long into the longer one to look at her screens, in ticks, by
-// when she has fallen out of the weather; and how long after it she is to be climbing again, in ticks.
 const TICKS_A_SECOND = 20;
 const BLACKOUT_SECONDS = 5;
 const BLACKOUT_SET_SECONDS = 12;
@@ -701,14 +389,7 @@ const BLACKOUT_OFF_BY = 50;
 const BLACKOUT_SCREENS_LOOK = 200;
 const BLACKOUT_CLIMBS_WITHIN = 1200;
 const ROCK_WEATHER_TICKS = 1300;
-// A giant asteroid: how long it is given to land, from the alarm, in ticks; how much its strike must change her speed
-// at least, in blocks a second, and how many times an ordinary rock's at least; how fast it must set her turning at
-// least, in degrees a second; how long a server tick may take at most through it, on average and at the worst, in
-// milliseconds, so a tumbling ship never stalls the game.
-// How far a giant asteroid's middle may be from half its size off where it lands, in blocks: a tick or so of its flight.
 const GIANT_FRONT_WITHIN = 4;
-// How long before a giant should land its strike is watched from, in ticks, as its body's bulges can reach her first,
-// and how many samples are taken of her then, two ticks apart.
 const GIANT_STRIKE_LEAD_TICKS = 30;
 const GIANT_STRIKE_SAMPLES = 40;
 const GIANT_TICKS = 1100;
@@ -717,28 +398,16 @@ const GIANT_HARDER = 2;
 const GIANT_SPIN_LEAST = 20;
 const GIANT_TICK_MS = 50;
 const GIANT_WORST_TICK_MS = 250;
-// A strike's shove and spin: how many ticks before it lands its ship is first sampled, and how many samples are taken,
-// two ticks apart; and how long a giant's tumble is watched for the server stalling, in ticks.
 const STRIKE_LEAD_TICKS = 4;
 const STRIKE_SAMPLES = 15;
 const GIANT_TUMBLE_TICKS = 200;
-// A giant cracked by rockets: how heavy a rock coming at her must be to be taken for the giant, and a piece for a piece
-// of it rather than an ordinary rock, in Sable's units; how many times rockets are launched at it at most; how many
-// times it is looked at after launching them, every four ticks, its pieces as last seen being judged; how fast its two
-// heaviest pieces must fly apart at least, in blocks a second, and how far off the course it held the heavier must go
-// at least, in degrees.
 const GIANT_MASS_LEAST = 1000;
 const GIANT_PIECE_LEAST = 100;
 const GIANT_CRACK_TRIES = 2;
 const GIANT_CRACK_SAMPLES = 20;
 const GIANT_APART_LEAST = 10;
 const GIANT_TURNED_LEAST = 5;
-// The most of a giant a piece cracked off it can be, as a share: a crack never runs far enough off its middle to leave
-// more than three quarters on one side.
 const GIANT_PIECE_SHARE_MOST = 0.8;
-// Space weather on the rocket: how long she is given to climb to it, in ticks; how much a rock must change her speed
-// and tip her at least, in blocks a second and degrees; how far from the height she waits it out at she may be thrown
-// meanwhile, in blocks; and, a while after, how upright she must stand again, in degrees.
 const ROCKET_WEATHER_UP_TICKS = 2400;
 const ROCKET_SHOVE_LEAST = 3;
 const ROCKET_TIPPED_LEAST = 4;
@@ -753,31 +422,13 @@ const SLAM_CUSHIONED = 3;
 const SLAM_TOUCHED = 0.6;
 const SLAM_RAMP_TICKS = 200;
 const SLAM_ABOARD_WITHIN = 3;
-// Her hyperspace jump: how far off along the ground her pin is, in blocks, and how tall the pillar standing on it, in
-// blocks over the ground; how long she is given from the button to come out there, in ticks; how near the pin her
-// middle must come out, and how far her lowest block must keep over the pillar's top, in blocks.
 const JUMP_PIN = 2000;
 const JUMP_PILLAR = 70;
 const JUMP_WITHIN = 600;
 const JUMP_NEAR = 8;
 const JUMP_CLEAR = 10;
-// The longest a server tick may take while she jumps, in milliseconds: loading the land at her pin all at once held one
-// for nearly four seconds.
 const JUMP_LONGEST_TICK = 1500;
-// The longest a frame of the game may take while she jumps, in milliseconds: Sable carrying the player aboard her the
-// whole jump in a tick, searching every block along it, held the picture for seconds and once for over half a minute,
-// the flash as she came out frozen on the screen; a jump's busiest frame took 20 to 90 ms on the Mac without that.
 const JUMP_LONGEST_FRAME = 1000;
-// Her jump watched from the ground: how far ahead of her the pin is set, in blocks along the ground, far enough for her
-// to jump and near enough for one watcher to see both ends; how far aside from her course the watcher stands, halfway
-// along it; and the least they must see of it: a flash at her middle and six round it at each end, a hundred specks of
-// glitter at each end, and her streaks, rushing in to her and shooting off ahead as she goes and rushing in to where
-// she comes out and rings of them closing in on where she was and bursting out round her where she is, some five
-// hundred in all. How near the pin her coming out is heard, and how far from it her going is, in blocks along the
-// ground: she was at least a hundred and twenty-eight off it as the button was pressed and flew some fifty on toward it
-// before she went. And how many times her own length she must be drawn at most as she goes and as she comes out, out of
-// the six she stretches to, and in how many frames at least, out of the eight or more her snapping back out lasts even
-// at twenty frames a second.
 const SEEN_PIN = 200;
 const SEEN_ASIDE = 50;
 const SEEN_FLASHES = 14;
@@ -787,31 +438,17 @@ const SEEN_IN_NEAR = 16;
 const SEEN_OUT_OFF = 64;
 const SEEN_STRETCH = 3;
 const SEEN_STRETCH_FRAMES = 4;
-// Her jump heard from far off: the height the listener stands at, on a block put down at the top of the world straight
-// up from halfway along her course, so the land round them, and she with it, stays loaded; how far off both ends they
-// must be, in blocks; how fast sound travels, in blocks a tick, and how much later than that a client hears the bangs,
-// as it shows her later than the server has her (HyperspaceWakes.SHOWN_LATER), in ticks; and how many ticks either way
-// of that each bang may be heard, as the client's ticks and the server's do not keep step.
 const HEARD_PERCH = 320;
 const HEARD_FAR_LEAST = 300;
 const HEARD_SOUND_SPEED = 17.15;
 const HEARD_SHOWN_LATER = 4;
 const HEARD_SLACK = 3;
-// Her jump drive: how long it may take to spool up and fire or sputter once used, and to fire once thumped, in ticks.
 const DRIVE_SPOOLS = 100;
 const DRIVE_THUMPED = 40;
-// Her breaker board: where its switch for engineering's lights is on its face, as the use command aims (west to east,
-// up, north to south as drawn facing north): the bottom row's left, the viewer's left being its east side.
 const ENGINEERING_SWITCH = "0.77,0.31,0.88";
-// Her coolant valve: how many turns of its wheel bring it to full, where its wheel is to turn, as the use command aims,
-// and how long it takes to let the pressure off once venting, at most, in ticks.
 const VALVE_TURNS = 4;
 const VALVE_WHEEL = "0.5,0.4,0.55";
 const VALVE_VENTS = 120;
-// Her sticker map: how many blocks it has; how far round the player the land under a hovering freighter is turned into
-// another biome, and from how far under the ground to how far over it, in blocks, and how many blocks a command may
-// change at once for that; how long after she is told to land her fanfare may be heard, and her computer's line, which
-// waits for her cockpit to fall quiet, in ticks; and how long stickers put up together take to pop up, in ticks.
 const STICKER_PARTS = 8;
 const STICKER_BIOME_REACH = 48;
 const STICKER_BIOME_UNDER = 4;
@@ -820,49 +457,29 @@ const STICKER_FILL_MOST = 2000000;
 const STICKER_HEARD_TICKS = 100;
 const STICKER_VOICE_TICKS = 600;
 const STICKER_POPS_TICKS = 40;
-// Her tractor beam: how long something takes at most to ride it up onto its pad or down to the ground, in ticks; how
-// near the pad's top a thing's feet must be to stand on it, in blocks; how far aside the player steps to leave the
-// beam, in blocks; how long a zombie under it is watched, in ticks; and a player's full health, in half hearts.
 const BEAM_RIDE_TICKS = 100;
 const BEAM_ON_PAD = 0.8;
 const BEAM_STEP_ASIDE = 4;
 const BEAM_WATCH_TICKS = 60;
 const FULL_HEALTH = 20;
-// Her tractor beam as she hovers: how high she is set to hover over where she stood, in blocks (she hovers at least so
-// high, and higher where she keeps clear of the ground round her); how long a ride down to the ground or up onto her
-// pad takes at most, in ticks; and how near the ground the player's feet must be to be down.
 const BEAM_HOVER = 24;
 const BEAM_FLIGHT_RIDE_TICKS = 300;
 const BEAM_DOWN_WITHIN = 0.5;
-// Tractor beams set up by hand: how high the stone they hang under is over the ground, in blocks; how far the pad is
-// from the hung one and the standing one from both, in blocks, past a pad's reach; how high a player standing on the
-// standing one floats at least, in blocks, and how long they are given to, in ticks.
 const BEAM_HAND_HIGH = 5;
 const BEAM_HAND_PAD_OUT = 3;
 const BEAM_HAND_LIFT_OUT = 24;
 const BEAM_HAND_FLOATS = 8;
 const BEAM_HAND_FLOAT_TICKS = 100;
-// How long a lit beam takes at most to see what lies under it again, in ticks: TractorBeamBlockEntity.LOOK_EVERY, and
-// a little more.
 const BEAM_LOOKS_AGAIN = 15;
-// Her running repairs: how many fault spots she is built with at least; how long a ship flies between faults for the
-// play-test, in ticks, and how long a fault is then given to go off, how long she is watched on the ground for one
-// that should not, and how long a fixed fault's star, chime and computer's line are given, in ticks.
 const REPAIR_SPOTS_LEAST = 3;
 const REPAIR_TEST_EVERY = 100;
 const REPAIR_FAULT_WITHIN = 400;
 const REPAIR_GROUND_WATCH = 300;
-// How long a fault is listened to in flight, and how many noises it may make meanwhile, in ticks; and how long parked.
 const REPAIR_NOISE_WATCH = 240;
 const REPAIR_NOISES_MOST = 1;
 const REPAIR_PARKED_WATCH = 500;
 const REPAIR_FIXED_WITHIN = 40;
 const REPAIR_VOICE_WITHIN = 300;
-// A gravity switch: how far before it the player and a dropped cookie stand, in blocks; how long they are given to
-// rise off the floor and how high over it they must then float, in ticks and blocks; how long jump is held and how much
-// higher the player must have floated for it, in ticks and blocks; how long they are watched afterwards, still off the
-// floor, in ticks; and how long they are given to come back down once gravity is back on, in ticks, and how near the
-// floor they must then stand, in blocks.
 const ZERO_G_STAND = 3;
 const ZERO_G_COOKIE = 5;
 const ZERO_G_RISE_TICKS = 60;
@@ -870,67 +487,38 @@ const ZERO_G_RISEN = 0.4;
 const ZERO_G_JUMP_TICKS = 10;
 const ZERO_G_JUMPED = 0.3;
 const ZERO_G_WATCH_TICKS = 60;
-// How many more times a weightless room's dropped cookie is looked at for having floated up, before it counts as not.
 const ZERO_G_COOKIE_LOOKS = 3;
 const ZERO_G_DOWN_TICKS = 200;
 const ZERO_G_DOWN_WITHIN = 0.3;
-// A gravity switch set by hand: the room built round it, how far out from its middle its walls stand and how many rows
-// tall it is inside, in blocks.
 const ZERO_G_ROOM_OUT = 4;
 const ZERO_G_ROOM_ROWS = 6;
-// A gravity switch aboard a hovering freighter: how high she is set to hover over where she stood, in blocks.
 const ZERO_G_HOVER = 20;
-// A round floor window: how many blocks it has at least; how long its iris is given to open or shut, in ticks; how
-// many loungers and palms her beach has at least; and how far past the foot of its shaft her belly's glass is looked
-// for, in blocks.
 const FLOOR_WINDOW_BLOCKS = 60;
-// Round floor windows set by hand into faces of each breadth, a floor's or a wall's: the largest a window comes, in
-// blocks across; how wide each face is, in blocks, the size the window should take there, in blocks across, and how
-// many blocks that is; how far apart the faces stand
-// and how far from each the player stands, in blocks; how tall a wall is, in blocks; and how many blocks round the
-// player a window's blocks are counted in.
 const FULL_WINDOW_ACROSS = 9;
 const SIZED_WINDOWS = [[13, FULL_WINDOW_ACROSS, 69], [3, 3, 9], [2, 2, 4]];
 const SIZED_FACES_APART = 20;
 const SIZED_STAND = 3;
 const SIZED_WALL_ROWS = 13;
 const SIZED_COUNT_REACH = 16;
-// A round floor window laid to a floor's very edge, seen from beside it: how far out the camera stands, in blocks, how
-// far round the middle of the edge block's side the picture is measured, in blocks, and how much redder than blue the
-// floor's gold side is at least, where the window's grey-blue well or the sky would show through a side left out.
 const EDGE_CAMERA_OUT = 3.5;
 const EDGE_MEASURE = 0.3;
 const EDGE_GOLD_RED = 1.5;
-// Windows set by hand: each kind's item, the block it goes in as there, how many blocks wide and tall its opening is and
-// how many pieces it has, the oval window into openings of its full size and smaller ones it shrinks to fit, a block of
-// its own at those; how far apart their walls stand, how far in front of a wall the player stands and how far round a
-// window its pieces are looked for, in blocks; and where on a corner block of a window, as a share of the block from
-// its outer corner, is the wall round its hole.
 const HAND_SET_WINDOWS = [["oval_window", "oval_window", 3, 4, 12], ["oval_window", "small_oval_window", 2, 4, 8],
   ["oval_window", "small_oval_window", 2, 2, 4], ["oval_window", "small_oval_window", 1, 3, 3], ["porthole", "porthole", 1, 1, 1]];
-// Windows laid into a hole in a floor from above: each kind's item, the block it lies flat as there, how many blocks
-// across and along the player's look the hole is, and how many pieces it has.
 const FLOOR_WINDOWS = [["oval_window", "flat_small_oval_window", 2, 3, 6], ["porthole", "flat_porthole", 1, 1, 1]];
 const WINDOW_WALLS_APART = 12;
 const WINDOW_STAND_OFF = 2.5;
 const WINDOW_REACH = 8;
 const WINDOW_CORNER = 0.05;
-// A freighter's portholes: how many she has at least, along both prongs and both sides of her cockpit's tube, and how
-// much of the sky's light reaches the block inside each at least, as a block's light.
 const FREIGHTER_PORTHOLES = 8;
 const PORTHOLE_DAYLIGHT = 10;
-// How far round her middle a freighter is looked over for unlit spots, in blocks, and how far astern of it her jump
-// drive stands, to find her middle by.
 const LIT_REACH = 40;
 const JUMP_DRIVE_ASTERN = 13;
-// How far before a passenger screen's face the player stands to press it, in blocks.
 const SCREEN_STAND = 2;
 const IRIS_TICKS = 40;
 const BEACH_LOUNGERS = 2;
 const BEACH_PALMS = 2;
 const BELLY_BELOW = 3;
-// Her rooms filled out: for each kind of furniture, how many of its blocks she has at least, room by room, a two-block
-// piece counting twice and a baggage container four times.
 const FURNISHINGS = {
   "cargo hold": { "skyliners:uld_container": 8, "skyliners:mail_sack": 1, "skyliners:parachute_rack": 1 },
   "entry hall": { "skyliners:crew_locker": 6, "skyliners:economy_seat": 8, "skyliners:check_in_desk": 1, "skyliners:atis_screen": 1 },
@@ -939,74 +527,39 @@ const FURNISHINGS = {
   "crew quarters": { "skyliners:lab_instrument": 2, "skyliners:lounge_table": 2, "skyliners:business_seat": 12 },
   club: { "skyliners:cocktail_table": 2, "skyliners:neon_sign": 3, "skyliners:speaker": 4, "skyliners:fog_machine": 1 },
 };
-// How many pallet rack bays and crates her cargo hold has at least.
 const HOLD_RACKS = 8;
 const HOLD_CRATES = 2;
 const CLUB_LIT = 5;
-// How far out from her axis the middle of her ring corridor is, in blocks, and how bright it is there at least.
 const CORRIDOR_MIDDLE = 4;
 const CORRIDOR_LIT = 6;
-// A freighter's club band: how far in front of its stage the player stands to hear it, how far off they go to leave it,
-// in blocks, and how long its song is given to start and to fade away, in ticks.
 const BAND_NEAR = 3;
-// A laser cannon's rocket thrown at a player: how far behind them it is summoned, in blocks; how many samples of where
-// they are are taken, two ticks apart; how high or far it must throw them at least, in blocks; and how long they are
-// given to come down, in ticks.
 const THROW_ROCKET_OFF = 6;
 const THROW_SAMPLES = 40;
 const THROWN_HIGH = 6;
 const THROWN_FAR = 8;
 const THROWN_LANDS_TICKS = 300;
-// How high off the ground a player flying in creative mode hangs for a rocket flown at them, in blocks.
 const THROWN_FLYING_UP = 8;
-// How far her gunner's seat may stand from straight under her laser cannon, across or along, in blocks.
 const GUNNER_SEAT_OFF = 1;
-// Stepping back off the top of her core's ladder: how long the back key is held, in ticks, and how far under her gunner's
-// platform's top they may stand and still be on it, in blocks.
 const STEP_OFF_TICKS = 20;
 const PLATFORM_SLACK = 0.05;
-// Coming aboard a freighter on someone's birthday: how far from her bandstand to stand to be off her, in blocks; and how
-// long the greeting may take to come once aboard, in ticks.
 const BIRTHDAY_AWAY = 100;
 const BIRTHDAY_WITHIN = 40;
-// How long to stay off her before coming aboard again, in ticks: past the time off that counts as coming aboard anew.
 const BIRTHDAY_OFF_TICKS = 120;
-// Lifting off with them aboard: how long to give her to be assembled and climb, in ticks, and how high she must be by
-// then to have taken off, in blocks.
 const BIRTHDAY_LIFT_TICKS = 300;
 const BIRTHDAY_LIFTED = 5;
-// How far back from a prong's tip, in blocks, an LED strip is looked for, and within how far of there; and how far
-// round her control head her cockpit's floor is looked over for carpet, in blocks.
 const TIP_STRIPS_BACK = 3;
-// A freighter's console modules, any of which a player walks at from her control head to find its desk solid.
 const CONSOLE_MODULES = ["console_scanner", "console_boost", "console_spin", "console_jump", "console_slam", "console_climb", "console_readouts"];
-// Walking off a zeppelin's upper deck at its front corner: how far out past the end of the wall with the paintings,
-// and how far back from the wall's plane, to the middle of the deck's second row, the walk starts, in blocks; how long
-// it lasts, in ticks, ample to reach the edge; and how far under the deck the player may be seen, in blocks, short of a
-// fall.
 const DECK_CORNER_OUT = 4;
 const DECK_EDGE_BACK = 2;
 const DECK_WALK_TICKS = 20;
 const DECK_DROP_SLACK = 0.5;
-// A zeppelin's sizes, as the floating query names them, and how many of the blocks found hanging off her outside are
-// named when some are.
 const ZEPPELIN_SIZES = ["half", "whole"];
 const HANGING_NAMED = 5;
-// How far round the middle of a zeppelin's techno room its dark spots are looked over, in blocks: the whole room; and
-// how far along her, north of where she was laid, it is looked for from, and how far up, in blocks: laid down she
-// stretches away north, and it hangs under her gangway towards her stern, further than a look reaches from her nose.
 const CLUB_LOOK_ALONG = 200;
 const CLUB_LOOK_UP = 30;
 const CLUB_LOOK_RADIUS = 8;
-// Fittings that only hang from a ceiling or are fixed to a wall, and the mount each goes up on; the awning's canopy
-// goes up against a wall, never on top of a block.
 const MOUNTED_ONLY = [["fairy_lights", "wall"], ["grow_light", "ceiling"], ["horn_cord", "ceiling"], ["ships_plaque", "wall"],
   ["searchlight", "ceiling"], ["floodlight", "ceiling"], ["banner_cleat", "wall"], ["awning", "wall"]];
-// An orrery's planetarium: how high over the ground a ceiling is put up to hang one under by hand, how far under the
-// orrery the glass floor of the room is, and how far off it the orrery is looked at from, in blocks; how far up and
-// back from a rocket's site her orrery is looked for from, as she stands some 150 blocks tall, and how far under it her
-// cockpit is looked up at it from, in blocks; and how long it is looked at before its sky is read, in ticks, past when
-// its dome is first found.
 const ORRERY_CEILING_UP = 12;
 const ORRERY_FLOOR_UNDER = 2;
 const ORRERY_LOOK_FROM = 4;
@@ -1014,126 +567,75 @@ const ORRERY_ROCKET_LOOK_UP = 100;
 const ORRERY_ROCKET_LOOK_BACK = 26;
 const ORRERY_COCKPIT_DOWN = 9;
 const ORRERY_LOOK_TICKS = 20;
-// Walking into a hoop on its stand: how far from it the walk starts, in blocks, on the ring's side; how long it lasts,
-// in ticks, ample to cross it; and how high the player may rise on its base, in blocks, short of a step.
 const HOOP_RUN_UP = 3;
 const HOOP_WALK_TICKS = 30;
 const HOOP_STEP_MOST = 0.3;
 const TIP_STRIPS_NEAR = 4;
 const COCKPIT_FLOOR_NEAR = 5;
-// How far behind her control head her pilots' seats stand, in blocks, where her cockpit's floor is looked over from.
 const SEATS_BEHIND_HEAD = 2;
-// How many blocks of counter her club's bar has at least.
 const CLUB_COUNTERS = 5;
 const BAND_AWAY = 40;
 const BAND_TICKS = 60;
-// A freighter's deck robots: how many she is built with, how far in front of one the player walks up to, and how far
-// off they start, in blocks; and how long its hello and its trill are given to be heard, in ticks. A block in front of
-// one is its room's floor; two in front was the wall it faces, and set down half in it the player was pushed out only
-// while the LED strip along its foot could be walked through.
-// How far in front of her floor window's panel the player stands to press it, in blocks: on the floor before it, short
-// of the wall behind, which half a block further set them down half in it.
 const PANEL_FROM = 1;
 const FREIGHTER_ROBOTS = 2;
 const ROBOT_FRONT = 1;
 const ROBOT_AWAY = 30;
 const ROBOT_HEARD_TICKS = 80;
-// A freighter's outside: how many of each piece of it she is built with at least, by block id, her fittings, her
-// plates and her lights; the outside fittings put up by hand on a floor, a wall and under a ceiling; how far south of where she was laid down the stand they are
-// put up on is, how far apart along it they go, and how high it is, in blocks; and how far above her control head she
-// is sent to look for any of her outside left on the ground, in blocks.
 const EXTERIOR_PIECES = [
   ["big_satellite_dish", 1], ["satellite_dish", 2], ["antenna_mast", 6], ["sensor_dome", 3], ["heat_sink", 12], ["exhaust_vent", 7],
   ["vent_grille", 30], ["hull_machinery", 20], ["hull_floodlight", 6],
   ["hull_plate_dark", 40], ["hull_plate_riveted", 20], ["hull_plate_patched", 10], ["hazard_plate", 20],
   ["hull_light_strip", 60], ["hull_light_band", 60], ["nav_light", 7],
 ];
-// How many blocks of her own Freighter Hull a freighter's skin has at least, none of it the zeppelin's cover.
 const FREIGHTER_HULL_LEAST = 500;
 const FITTINGS_PUT_UP = [
   "satellite_dish", "big_satellite_dish", "antenna_mast", "sensor_dome", "heat_sink", "exhaust_vent", "vent_grille", "hull_machinery",
   "hull_floodlight", "hull_light_strip",
 ];
 const STAND_AWAY = 24;
-// How many of a freighter's passenger screens the screens check tries pressing at most.
 const SCREENS_TRIED = 6;
 const STAND_APART = 3;
 const STAND_HIGH = 5;
-// The pieces of a freighter's outside that stand against her hull rather than in it, the most of each looked for, and
-// how many blocks are read in one script; and the way each direction points, as a block's facing names it.
 const RESTING_PIECES = [...FITTINGS_PUT_UP, "nav_light", "laser_cannon"];
 const RESTING_MOST = 400;
 const READS_AT_ONCE = 100;
 const POINTING = { up: [0, 1, 0], down: [0, -1, 0], north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0] };
-// How far out from a freighter's axis her rooms' walls and what hangs on them reach at most, in blocks, past which her
-// cockpit's tube and her prongs' tunnels lie; and how many blocks of posters her gallery has at least: an earthrise and
-// a black hole, four by three, and the solar system, five by two.
 const ROOMS_REACH = 22.5;
 const GALLERY_POSTER_BLOCKS = 34;
-// A freighter's prongs: how many thrusters stand in their tips, her two retros and her two nose jets, the furthest of
-// her thrusters from her middle; how far back toward her middle from one, down the tunnel, the player stands to aim at
-// it, in blocks; how far round a point down each tunnel it is looked over for unlit spots, and how far back from her
-// retro that point is, in blocks.
 const PRONG_THRUSTERS = 4;
 const AIM_BACK = 3.5;
 const PRONG_LIT_REACH = 18;
 const PRONG_LIT_BACK = 12;
-// Her smugglers' hold: how far before the secret panel the player stands to knock and to press the rivet, and how far
-// behind it in the den, in blocks; how long the rivet is given to chime once the player is near it, and how long the
-// panel takes to shut by itself once nobody is in its doorway, in ticks.
 const PANEL_STAND = 3;
 const DEN_STAND = 1.5;
 const CHIME_WITHIN = 200;
 const PANEL_SHUTS = 230;
-// Her port prong's lookout: how many blocks of seats it has at least, one seat by a porthole and three in the nook at
-// its tip, two blocks each.
 const LOOKOUT_SEAT_BLOCKS = 8;
-// The beach's pieces that go up on a wall as well as on a floor.
 const BEACH_ON_WALLS = ["tiki_torch", "floor_window_panel"];
 const EXTERIOR_CLIMB = 30;
-// A freighter's landing legs: how many she stands on; how long they are given to draw up once she is cruising, in
-// ticks; how often her landing is looked at, in ticks; and how near the ground her feet count as touching it, in blocks
-// over where her control head stood on it.
 const FREIGHTER_LEGS = 5;
 const LEGS_UP_TICKS = 300;
 const LEGS_LOOK_EVERY = 5;
 const LEGS_TOUCHING = 2.5;
 const STEPS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
-// Each way's next a quarter turn anticlockwise, seen from above: a pin's right as its bowler sees it.
 const COUNTER_CLOCKWISE = { north: "west", west: "south", south: "east", east: "north" };
-// A freighter's bowling lane: how many pins its rack has; how far back from the head pin the ball is bowled, in
-// blocks; how long the ball is given to roll into the rack and scatter it, well short of the pinsetter's first pin
-// standing up again, and how many pins it must have knocked down by then at least, the head pin and the one its fall
-// most likely topples; and how long the pinsetter is given to stand them all up again and the ball to go back down the
-// return, in ticks.
 const BOWLING_PINS = 10;
 const BOWL_FROM = 14;
 const BOWL_REACHES_TICKS = 50;
 const BOWLING_LEAST_DOWN = 2;
 const PINSETTER_TICKS = 160;
-// A rocket's self-destruct button: how long she is given to assemble and arm, and for a blast to be heard, in ticks;
-// how long to leave it armed before pressing it again, longer than it waits to take a press, in ticks; how far above
-// her resting place she is flying as it is pressed, in blocks; and how long whoever bailed out is given to float down,
-// in ticks, and how close to the ground they count as down, in blocks.
 const DESTRUCT_ARMED_TICKS = 400;
 const DESTRUCT_SETTLE_TICKS = 30;
 const DESTRUCT_HEIGHT = 120;
 const DESTRUCT_FALL_TICKS = 4000;
 const DESTRUCT_DOWN_WITHIN = 2;
-// The way a flight climbs, by the way its steps face, on the ground and as a player's yaw.
 const CLIMBS = { south: [0, 1, 0], west: [-1, 0, 90], north: [0, -1, 180], east: [1, 0, -90] };
-// Blocks in the rocket nothing can be aimed at, so the mouse wheel never meets them: drawn by nothing, or water.
 const NEVER_AIMED_AT = new Set(["light", "water", "skyliners:airstair_step", "skyliners:dome_limit", "skyliners:lift_floor"]);
-// The block states that give a different item, so each of their values is clicked and not only one of them.
 const PICKED_APART_BY = new Set(["kind", "poster", "design", "plant", "tier", "color", "tone"]);
-// How many of each kind of block are tried, and from how far out from a face the eye looks at it, in blocks.
 const PICK_TRIES = 14;
 const EYE_OUT = 1.3;
 const EYE_HEIGHT = 1.62;
-// Fewer kinds of block than this in the rocket means she was not there to read, and the check would pass on nothing.
 const FEWEST_KINDS = 150;
-// How far in from the middle of a block its face is looked at, and the points round the middle of a face looked at
-// when its middle shows nothing, in blocks.
 const FACE_DEPTH = 0.3;
 const FACE_OFFSETS = [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]];
 const PICK_FACES = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
@@ -1145,7 +647,6 @@ let ground = 0;
 let nextSite = 1;
 const built = new Map();
 
-// One script sent to the game; the commands' replies. A command that fails does not throw: see must.
 function send(script, seconds = REPLY_SECONDS) {
   const done = spawnSync(LAUNCHER, ["--json", "--timeout", String(seconds), script], { encoding: "utf8", maxBuffer: 1 << 28 });
   if (done.status === 2 || done.error || !done.stdout.trim()) {
@@ -1154,7 +655,6 @@ function send(script, seconds = REPLY_SECONDS) {
   return JSON.parse(done.stdout).results;
 }
 
-// One script sent to the game that has to work; the last command's reply.
 function must(script, seconds) {
   const replies = send(script, seconds);
   const failed = replies.find((reply) => reply.ok === false);
@@ -1179,16 +679,13 @@ const round = (value) => Math.round(value * 100) / 100;
 const now = () => must("messages limit=1").tick;
 const key = (x, y, z) => `${x},${y},${z}`;
 const idOf = (state) => state.split("[")[0];
-// A block's id without the game's own namespace, as Blockpilot names the game's blocks: "stone", not "minecraft:stone".
 const vanilla = (id) => id?.replace(/^minecraft:/, "");
 
-// A block state's properties, as Blockpilot leaves those at their defaults off.
 function propsOf(state) {
   const inside = state.match(/\[(.*)]/);
   return Object.fromEntries(inside ? inside[1].split(",").map((pair) => pair.split("=")) : []);
 }
 
-// The blocks of a region from the server, but for air, by position.
 function read(from, to) {
   const blocks = new Map();
   for (let y = from[1]; y <= to[1]; y++) {
@@ -1214,16 +711,11 @@ function readTile(blocks, from, to) {
   }
 }
 
-// Stands the player on the ground at a far spot to build there, facing a way, as Minecraft yaw, north unless told. A
-// client not yet sent its chunks there tells the server nothing, so the server still has the way they faced before, and
-// someone just off a tumbling ship drifts on: ships were built facing south and six blocks up. So once the chunks have
-// come they are put there again, by the server, which is what a build goes by.
 function standToBuild(x, z, yaw = 180) {
   must(`server tp @p ${x} ${ground} ${z}; wait ${CHUNKS_TICKS}t; settle`, BUILD_SECONDS);
   must(`server tp @p ${x} ${ground} ${z} ${yaw} 0; wait 5t`);
 }
 
-// Lays a ship down on a site of its own, the player facing north, and gives its stairs time to come down.
 function layDown(what, number = nextSite++) {
   const site = { x: number * SITE_APART, z: 0, what };
   creative();
@@ -1233,8 +725,6 @@ function layDown(what, number = nextSite++) {
   return site;
 }
 
-// A ship to look at, laid down once, the player back at it: far off, its blocks are not there to read and a check of
-// them would pass on nothing. Anything that flies a ship away lays down its own.
 function ship(what) {
   if (!built.has(what)) {
     built.set(what, layDown(what));
@@ -1245,7 +735,6 @@ function ship(what) {
   return site;
 }
 
-// The steps of a ship's stairs in the lowest row they reach, as columns to walk up.
 function bottomOfStairs(site) {
   const near = read([site.x - STAIRS_ACROSS, ground, site.z - STAIRS_AHEAD], [site.x + STAIRS_ACROSS, ground + STAIRS_ROWS, site.z + STAIRS_BEHIND]);
   const steps = [...near].filter(([, state]) => idOf(state) === "skyliners:airstair_step" && (propsOf(state).part ?? "step") === "step")
@@ -1254,7 +743,6 @@ function bottomOfStairs(site) {
   return steps.filter((step) => step.at[1] === lowest);
 }
 
-// Walks at a point from the ground the way it climbs, in survival, with the walk key alone. How high it got, in blocks.
 function walkFrom(x, z, yaw) {
   survival();
   must(`server tp @p ${x} ${ground} ${z}; turn ${yaw} 0; wait 25t`);
@@ -1263,7 +751,6 @@ function walkFrom(x, z, yaw) {
   return { climbed: round(there.pos[1] - ground), pos: there.pos.map(round).join(",") };
 }
 
-// Whether a ship's stairs, as they stand, can be walked up from the ground in the middle of each column.
 function walksUp(what) {
   const site = ship(what);
   const bottom = bottomOfStairs(site);
@@ -1276,21 +763,17 @@ function walksUp(what) {
   }
 }
 
-// Stands aboard an airliner laid down facing north, in the cabin just aft of its autopilot.
 function board() {
   const [autopilot] = must("find skyliners:autopilot 128 1").rows;
   const [x, y, z] = autopilot.at_abs;
   must(`fly off; server tp @p ${x} ${y + 1} ${z - 3}; wait 20t`);
 }
 
-// The sounds matching a pattern played in this world since a tick, after waiting so long first. The client's log keeps
-// sounds from a world played before, whose ticks can run past this one's, so those later than now are left out.
 function played(match, since, waitFirst = "") {
   const reply = must(`${waitFirst}sounds since=${since} match=${match} limit=1000`);
   return reply.rows.filter((sound) => sound.tick <= reply.tick);
 }
 
-// Waits for a sound to have been played since a tick; the first of them, or undefined.
 function heard(match, since, within) {
   for (let waited = 0; waited <= within; waited += LOOK_EVERY) {
     const [row] = played(match, since, `wait ${LOOK_EVERY}t; `);
@@ -1302,7 +785,6 @@ function heard(match, since, within) {
 }
 
 const playing = (match) => must(`sounds playing match=${match}`).count;
-// A sound played, as said in a check's detail: which, at what tick, how loud and how high.
 const soundOf = (row) => `${row.id} at tick ${row.tick}, volume ${row.volume}, pitch ${row.pitch}`;
 
 function checkAirstairsReachTheGround() {
@@ -1317,21 +799,15 @@ function checkRocketStairs() {
   walksUp("rocket");
 }
 
-// Presses an airliner's stairs' button, a block in front of it, and waits for them to fold or come down.
 function pressStairsButton(button) {
   const [dx, dz] = STEPS[must(`block ${button.join(",")}`).props.facing];
   must(`server tp @p ${button[0] + 0.5 + dx * 1.5} ${button[1] - 1} ${button[2] + 0.5 + dz * 1.5}; wait 20t; use ${button.join(",")}; wait ${STAIRS_SWING_TICKS}t`);
 }
 
-// Over an airliner's engines: how far above an engine's core the top of the wing over it lies at most, and how far up
-// from there and along the nacelle either way from the core is looked at, in blocks.
 const ENGINE_WING_TOP = 6;
 const ENGINE_LOOK_UP = 8;
 const ENGINE_LOOK_ALONG = 16;
 
-// Nothing of an airliner stands up above her wing over her engines. With the fault each engine's pylon climbed up
-// through the wing, where the wing sits on the nacelle, and stood six blocks over it: a fin over every engine, with a
-// slit in it.
 function checkNoFinsOverEngines() {
   layDown("airliner");
   const cores = must("find skyliners:engine_core 160 8 side=server").rows.map((row) => row.at_abs);
@@ -1341,15 +817,9 @@ function checkNoFinsOverEngines() {
   expect(fins.length === 0, "airliner: nothing stands up above her wing over her engines", fins.slice(0, 12).join(" "));
 }
 
-// An airliner's control jets: how many she is built with, one on top of and one under each of the three stations on
-// each wing and each side of the tailplane; and how far aft of her flight deck the middle of her is, looked at from to
-// find them all, in blocks.
 const CONTROL_JETS = 24;
 const JETS_LOOKED_FROM = 90;
 
-// An airliner's control jets, on her wings and her tailplane, each stand in a pod fixed to the surface, its relay
-// plated like the pod's skin. With the fault each jet stood on the surface's thin lifting plates, its relay beside it,
-// floating over them with daylight under it.
 function checkControlJetsInPods() {
   layDown("airliner");
   const [autopilot] = must("find skyliners:autopilot 128 1 side=server").rows.map((row) => row.at_abs);
@@ -1369,15 +839,9 @@ function checkControlJetsInPods() {
     loose.map(({ at }) => at.join(",")).join(" "));
 }
 
-// An airliner's stairs coming out: how long after their button is pressed they are part way out, swung down to their
-// slope with their lower sections still running down to the ground, in ticks; and how long someone stepped onto them
-// then is watched, in ticks.
 const STAIRS_RUNNING_OUT_TICKS = 65;
 const STAIRS_STOOD_TICKS = 10;
 
-// An airliner's stairs hold whoever steps onto them as they come out, before they are all the way down: the part
-// already out is solid. With the fault the steps were laid only once the stairs were down and their handrails up, so
-// someone stepping onto them as they ran out to the ground fell straight through the drawn flight.
 function checkAirstairsSolidComingOut() {
   layDown("airliner");
   const [button] = must("find skyliners:airstair_button 128 1").rows;
@@ -1400,18 +864,11 @@ function checkAirstairsSolidComingOut() {
     `standing at y ${round(stood.pos[1])}, the top step at y ${top[1]}, the ground at y ${ground}`);
 }
 
-// An airliner's evacuation slide coming out: how long after its control is worked it is out and firm, its door's swing
-// open and its two seconds of inflating; how long it takes to deflate and its door to shut again; and how long after
-// its control is worked it is part way down, unrolled but not yet firm, in ticks; how long someone stepped onto it then
-// is watched, before it is firm and starts carrying them down, in ticks.
 const SLIDE_OUT_TICKS = 80;
 const SLIDE_AWAY_TICKS = 90;
 const SLIDE_COMING_OUT_TICKS = 45;
 const SLIDE_STOOD_TICKS = 5;
 
-// An airliner's evacuation slide holds whoever steps onto it as it comes out, before it is firm: the part already
-// unrolled is solid. With the fault its steps were laid only once it was firm, so someone stepping out of the doorway
-// onto it as it unrolled fell straight through it to the ground.
 function checkSlideSolidComingOut() {
   layDown("airliner");
   const [control] = must("find skyliners:slide_control 128 1 side=server").rows;
@@ -1440,8 +897,6 @@ function checkSlideSolidComingOut() {
     `standing at y ${round(stood.pos[1])}, the slide's top step at y ${top[1]}, the ground at y ${ground}`);
 }
 
-// What holds an airliner's airstairs from folding: a hostile mob standing on them does not, and they fold all the same;
-// an animal there does, until it is gone. Before, a zombie that wandered onto them held them for as long as it stood.
 function checkAirstairsMobs() {
   const site = layDown("airliner");
   const bottom = bottomOfStairs(site);
@@ -1478,7 +933,6 @@ function checkNoStepsLeftBehind() {
   const zs = bottom.map((step) => step.at[2]);
   const [fromX, toX, fromZ, toZ] = [Math.min(...xs) - STAIRS_MARGIN, Math.max(...xs) + STAIRS_MARGIN, Math.min(...zs) - STAIRS_MARGIN, Math.max(...zs) + STAIRS_MARGIN];
   board();
-  // She is soon past where the player aboard keeps the ground loaded: held loaded, it is still there to be read.
   must(`server forceload add ${fromX} ${fromZ} ${toX} ${toZ}`);
   must(`skyliners:autopilot fly altitude=${ground + FLIGHT_HEIGHT} speed=${FLIGHT_SPEED}`, BUILD_SECONDS);
   must(`wait ${FOLDED_TICKS}t`);
@@ -1494,7 +948,6 @@ function checkNoStepsLeftBehind() {
   creative();
 }
 
-// The freighter on a ship: all of it there, nothing in front of it, and the mouse wheel gives the painting.
 function checkFreighterOn(what) {
   ship(what);
   const pieces = must(`find skyliners:space_poster[poster=freighter] 128 ${PAINTING_PIECES + 1}`).rows.map((row) => row.at_abs);
@@ -1591,8 +1044,6 @@ function checkFogHissStops() {
   expect(stillThere || playing("*fog_hiss*") === 0, "fog machine: blown up, the hiss stops at once", stillThere ? "the machine survived the blast" : "");
 }
 
-// Feeds it through the hatch, trying again while it is away on a jump of its own, which refuses the food. The tick it
-// was taken at.
 function feedThroughHatch(hatch) {
   for (let tries = 0; tries < 8; tries++) {
     const before = must("inv").rows.find((row) => row.item === "skyliners:ice_cream")?.count ?? 0;
@@ -1607,13 +1058,11 @@ function feedThroughHatch(hatch) {
   throw new Error("it never took the ice cream");
 }
 
-// Drops an ice cream into its tank over it. Its hatch stays open once used, and it waits at it, in the way of a click.
 function throwIceCream() {
   const [creature] = must("find skyliners:tardigrade 128 1").rows;
   must(`server summon item ${creature.at_abs[0]} ${creature.at_abs[1] + 2} ${creature.at_abs[2]} {Item:{id:"skyliners:ice_cream",count:1}}`);
 }
 
-// How alike two frames are, in decibels.
 function decibels(first, second) {
   const done = spawnSync("ffmpeg", ["-hide_banner", "-i", first, "-i", second, "-lavfi", "psnr", "-f", "null", "-"], { encoding: "utf8" });
   const average = done.stderr.match(/average:(\S+)/);
@@ -1622,9 +1071,6 @@ function decibels(first, second) {
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-// Feeds it, then stands on the ground at the rocket's foot looking at the empty horizon, clouds off: nothing can change
-// one frame from the next there but the view itself. It is measured from there because a look at a wall by the hatch
-// passed with the shake taken out: the burp's cloud drifts across anything near it. And it is felt that far from it.
 function checkTheShipShakes(site) {
   if (spawnSync("ffmpeg", ["-version"]).error) {
     console.log("  skip the view shaking: it takes FFmpeg to measure");
@@ -1675,7 +1121,6 @@ function checkTardigradeIceCream() {
   expect(Boolean(heard("*tardigrade_burp*", thrown, BURP_WITHIN_TICKS)), "tardigrade: thrown into its tank, an ice cream does the same");
 }
 
-// Flies back and forth over a crowd of bartenders, every one of which turns to look as the player comes into its reach.
 function checkBartendersAreNoRacket() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   const [fromX, toX] = [site.x, site.x + BARTENDERS_ACROSS - 1];
@@ -1697,10 +1142,6 @@ function checkBartendersAreNoRacket() {
   must(`server fill ${fromX} ${ground} ${fromZ} ${toX} ${ground + 1} ${toZ} air`);
 }
 
-// Stands still at the bar of a rocket leaning over as she flies to a pin. A bartender working out where a player is by
-// inverting her matrix had them jumping ten blocks from tick to tick once she leaned, out of its reach and back, each
-// return someone new to whirr at. She has to get there by flying: one flying straight up, or turned round by a command,
-// never showed it.
 function checkBartenderOnALeaningRocket() {
   const site = layDown("rocket");
   const [bartender] = must("find skyliners:robot_bartender 128 1").rows;
@@ -1724,8 +1165,6 @@ function checkBartenderOnALeaningRocket() {
   creative();
 }
 
-// The rocket that has just been assembled, the one sub-level with a bartender aboard; other ships may be flying yet.
-// The sub-level of the ship flying near that carries a block only she does: her id, once she has assembled.
 function findShipFlying(marker) {
   for (let waited = 0; waited <= BUILD_SECONDS * 20; waited += LOOK_EVERY) {
     const ids = must(`wait ${LOOK_EVERY}t; sable:list`).rows.map((row) => row.id);
@@ -1749,7 +1188,6 @@ function waitForLean(rocket) {
   return false;
 }
 
-// What a rocket's autopilot is doing; undefined while there is no report, as for a moment while she assembles.
 function rocketReport() {
   const [reply] = send("skyliners:rocket");
   return reply.ok === false ? undefined : reply;
@@ -1760,7 +1198,6 @@ function freighterReport() {
   return reply.ok === false ? undefined : reply;
 }
 
-// Waits for a ship's report to pass a test, looking once a second; the report, or undefined if it never did.
 function waitForReport(read, test, within) {
   for (let waited = 0; waited <= within; waited += LOOK_EVERY) {
     must(`wait ${LOOK_EVERY}t`);
@@ -1774,10 +1211,6 @@ function waitForReport(read, test, within) {
 
 const waitForRocket = (test, within) => waitForReport(rocketReport, test, within);
 
-// Sends a rocket up and back down where she rose, changes the ground under her once she is clear of it, and says
-// whether she switches herself off where she comes to rest. Standing on her fins with the ground lower under her
-// middle, as over a launch pad's flame trench, or held up by what the ground reading cannot see, she read as still in
-// the air: her engines burnt on and neither she nor her pilot could switch them off.
 function hopChanging(head, what, change) {
   must(`skyliners:autopilot fly altitude=${head[1] + HOP_HEIGHT}`, BUILD_SECONDS);
   const clear = waitForRocket((report) => report.phase !== "off" && report.phase !== "takeoff", HOP_UP_TICKS);
@@ -1795,8 +1228,6 @@ function hopChanging(head, what, change) {
   return off;
 }
 
-// Flies a rocket down over a hollow under her control head and then onto a sheet of leaves, which the ground reading
-// looks through, seeing each time that she switches off where she comes to rest.
 function checkRocketSwitchesOffWhereSheRests() {
   const site = layDown("rocket");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -1815,7 +1246,6 @@ function checkRocketSwitchesOffWhereSheRests() {
   must(`server gamerule doFireTick true; server tp @p ${site.x} ${ground} ${site.z}`);
 }
 
-// Lifts the cover of a self-destruct button and arms it, at the place given; the tick it was armed at.
 function armButton(at) {
   emptyHands();
   must(`use ${at}`);
@@ -1824,17 +1254,13 @@ function armButton(at) {
   return since;
 }
 
-// Whether a sub-level is still held by the server.
 const stillThere = (id) => must("sable:list 2048 side=server").rows.some((row) => row.id === id);
 
-// Whether the player wears the parachute everyone aboard is given.
 function wearsParachute() {
   const [reply] = send("server clear @p skyliners:parachute 0");
   return reply.ok !== false;
 }
 
-// A rocket standing on the ground: the button is there as she is built, arming it puts her together, and a third press
-// blows her up.
 function checkRocketSelfDestructOnTheGround() {
   layDown("rocket");
   const [found] = must("find skyliners:self_destruct_button 128 1").rows;
@@ -1857,10 +1283,6 @@ function checkRocketSelfDestructOnTheGround() {
   creative();
 }
 
-// A freighter standing on the ground: her self-destruct button is on her starboard wall by the co-pilot's jump seat as
-// she is built, arming it puts her together and sounds the alarm, and as its countdown runs out she blows up, whoever
-// stood aboard given a parachute, as the rocket's does. Putting a ship her size together takes longer than the rocket,
-// so her countdown, not a third press, is what is waited for.
 function checkFreighterSelfDestruct() {
   layDown("freighter");
   const [found] = must("find skyliners:self_destruct_button 128 1").rows;
@@ -1884,10 +1306,6 @@ function checkFreighterSelfDestruct() {
   creative();
 }
 
-// The freighter, watched from the ground: she lifts straight off her legs and climbs to the height set, hovers there
-// level, roars from outside, and is not heard spooling up as she merely holds her spot, nor as someone comes back to
-// her; then, nobody aboard, she comes down by herself and switches off on her legs. Hovering, her mains flickered on
-// and off holding her spot, and their whine spooled up every few seconds.
 function checkFreighterFlight() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -1896,7 +1314,6 @@ function checkFreighterFlight() {
   must(`skyliners:autopilot fly altitude=${height} speed=0`, BUILD_SECONDS);
   const up = waitForReport(freighterReport, (report) => report.phase === "cruise" && Math.abs(report.altitude - height) < FREIGHTER_HOLD_WITHIN,
     FREIGHTER_UP_TICKS);
-  // Not up, what she is doing says why: still held on her legs by what her console shows, or flying but short of it.
   const last = up ?? freighterReport();
   expect(up, "freighter: she lifts off her legs and climbs to the height set",
     up ? `at ${up.altitude}` : `${last?.phase} at ${last?.altitude}, lift ${last?.lift}, legs ${last?.legs}, held by ${last?.held}`);
@@ -1926,8 +1343,6 @@ function checkFreighterFlight() {
   }
 }
 
-// A ship left flying with nobody near: everyone aboard a cruising freighter goes far off, and she comes down at once
-// and is let go once down, rather than flying on a minute first and costing the server her physics all that while.
 function checkUnattendedFarOff() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -1938,7 +1353,6 @@ function checkUnattendedFarOff() {
     return;
   }
   const freighter = findShipFlying("skyliners:engine_grille");
-  // Aboard a moment first, so whatever minute she counted with nobody aboard starts over.
   must(`sable:tp ${freighter} skyliners:autopilot; wait ${LOOK_EVERY * 2}t`);
   must(`server tp @p ${site.x + UNATTENDED_AWAY} ${ground} ${site.z}`);
   const left = now();
@@ -1951,15 +1365,8 @@ function checkUnattendedFarOff() {
   must(`server tp @p 0 ${ground} 0`);
 }
 
-// A ship set down hard is heard striking the ground, and grinding along it: a freighter, assembled and switched off
-// where she stands, lifted and let fall onto it, crunches, heard from the ground beside her; shoved along it, as a
-// collision would, she grinds, heard aboard her. Her own landings, gentle, make no such sound (see
-// checkFreighterFlight, landFreighterAt and checkFlightAndLanding).
 function checkImpactSounds() {
   layDown("freighter");
-  // Switched off in the same script as she is assembled, before she can lift off, once her control head has taken
-  // its first tick aboard: off in the air, she would come down on her thrusters and stay engaged until down, held up
-  // through the drop and the shove, as she was on a busy machine. Waited for all the same.
   must(`skyliners:autopilot fly altitude=${ground + FREIGHTER_CLIMB} speed=0; wait ${IMPACT_ABOARD_TICKS}t; skyliners:autopilot off`, BUILD_SECONDS);
   const off = waitForReport(freighterReport, (report) => report.phase === "off", FREIGHTER_DOWN_TICKS);
   expect(off, "impact: a freighter assembled and switched off stands on her legs", off ? "" : `still ${freighterReport()?.phase}`);
@@ -1982,10 +1389,6 @@ function checkImpactSounds() {
     played(IMPACT_SOUND, shoved).map(soundOf).join(", "));
 }
 
-// The freighter's computer speaks for her flight deck, in its own voice: set to fly with the player aboard in her
-// entry hall, by her ramp, it, not the airliner's flight deck, says she is lifting off; told to land, that she is
-// coming down; and on her legs again, that she is down, her ramp coming down saying so too without either line talking
-// over the other, as they once did.
 function checkFreighterVoice() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -2016,8 +1419,6 @@ function checkFreighterVoice() {
     ramp && arrival ? `${first.id} for ${soundTicks(first.id)} ticks, ${second.id} ${apart} ticks after it began` : `ramp heard: ${Boolean(ramp)}`);
 }
 
-// How long one of the mod's sounds runs, in ticks, rounded down, from its Ogg Vorbis file (see VoiceLength): the sample
-// its last page ends on, over the sample rate its identification header gives.
 function soundTicks(sound) {
   const [namespace, name] = sound.split(":");
   const ogg = readFileSync(path.join(ROOT, "src/main/resources/assets", namespace, "sounds", `${name}.ogg`));
@@ -2026,11 +1427,6 @@ function soundTicks(sound) {
   return Math.floor((samples * 20) / rate);
 }
 
-// A freighter's boarding ramp: laid down, it comes down by itself and is walked up from the ground with the walk key
-// alone, as a player boards her, its deck staying laid however often its blocks look whether they are leftovers; her
-// call button on her leg folds it away and brings it down again; set to fly with someone standing on it, she waits on
-// her legs, the ramp chiming for them to step off, and calls her take-off off after a while, the ramp left down; set
-// to fly again with nobody on it, it folds away and she lifts off.
 function checkFreighterRamp() {
   layDown("freighter");
   const [panel] = must("find skyliners:ramp_panel 128 1").rows;
@@ -2067,13 +1463,6 @@ function checkFreighterRamp() {
   holdFreighterOnHerRamp(deck, footX + dx * 2 * RAMP_STAND_UP, lowest + RAMP_STAND_UP, footZ + dz * 2 * RAMP_STAND_UP, lamp);
 }
 
-// A freighter's boarding ramp on ground that does not lie where she stands: a block higher or lower at its foot, it
-// still comes down, its deck ending where the ground meets it, and is walked up and down with the walk key alone, its
-// plate holding up whoever walks on it while it swings; two blocks higher or lower, or with a block in its way, it
-// refuses with a low note and a red lamp. It used to refuse the block higher, and left a block's step at the block lower.
-// A freighter's ramp well walled in under her deck: down, her ramp's well opens through her deck and her belly, and
-// looking aside from the ramp the player sees wall right under her deck on either side. The low space under her deck
-// lay open beside the well, its thrusters and the underside of her floors in view from the ramp.
 function checkFreighterRampWell() {
   layDown("freighter");
   const [panel] = must("find skyliners:ramp_panel 128 1").rows;
@@ -2130,10 +1519,6 @@ function checkFreighterRampFoot() {
   rampRefusedByABlock(foot, lamp);
 }
 
-// A freighter saved and joined again with her ramp down, set to fly: her ramp folds and the blocks of its hatch, put
-// back, stay hers. Sable's heat map used to shed them as ships of their own at a fold of a ship loaded from a save,
-// pieces of her belly left lying under her and in the way of her ramp. Nothing lies round her but herself; and back on
-// her legs her ramp comes down again.
 function checkFreighterKeepsHerBelly() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${ground + FREIGHTER_CLIMB} speed=0; wait ${IMPACT_ABOARD_TICKS}t; skyliners:autopilot off`, BUILD_SECONDS);
@@ -2171,8 +1556,6 @@ function checkFreighterKeepsHerBelly() {
   cutOff.forEach((piece) => send(`?server sable remove ${piece.id}`));
 }
 
-// A freighter's ramp down on flat ground, as its laid deck shows it: the middle of its foot, the way it climbs, how many
-// blocks of deck it has and how wide it is, the room to stand in at its head and where its panel is.
 function rampFootOf(panelAt) {
   const deck = must("find skyliners:ramp_deck 128 200 side=server").rows.map((row) => row.at_abs);
   if (deck.length === 0) {
@@ -2188,9 +1571,6 @@ function rampFootOf(panelAt) {
   return { deck, x, z, dx, dz, yaw, outermost, width: across.length, head: rampHeadStand(deck, [dx, dz]), panelAt };
 }
 
-// A freighter's ramp with the server running behind: each client counts the swing itself, so it is drawn folding away
-// and coming down again evenly, never back from where it had got to and never leaping on. Nothing is read from the
-// server while it swings, as each such read stalls the client's own frames.
 function checkFreighterRampLag() {
   layDown("freighter");
   const [panel] = must("find skyliners:ramp_panel 128 1").rows;
@@ -2217,9 +1597,6 @@ function checkFreighterRampLag() {
   must("load off");
 }
 
-// What holds a freighter's ramp as it comes down: a hostile mob standing in its swing does not, and it comes down all
-// the same; an animal there does, until it is gone. Before, a zombie that wandered under it held it for as long as it
-// stood.
 function checkFreighterRampMobs() {
   layDown("freighter");
   const [panel] = must("find skyliners:ramp_panel 128 1").rows;
@@ -2253,28 +1630,20 @@ function checkFreighterRampMobs() {
   must("server difficulty peaceful");
 }
 
-// Presses a freighter's ramp's panel from just in from its head, on her deck.
 function pressRampPanel(foot) {
   must(`server tp @p ${foot.head.join(" ")}; wait 20t; use ${foot.panelAt.join(",")}`);
 }
 
-// Where a place on the ground round a freighter's ramp's foot is, as x, y and z: so far out past its foot, negative in
-// under the ramp, so far across it, and at a height.
 function nearRampFoot(foot, out, across, y) {
   return `${foot.x - foot.dx * out + foot.dz * across} ${y} ${foot.z - foot.dz * out + foot.dx * across}`;
 }
 
-// Changes the ground under and past a freighter's ramp's foot, whole rows from the last row of its deck on out, replacing
-// only what is asked, so that nothing of hers beside it goes.
 function reshapeRampFoot(foot, shape, fill) {
   const nearest = nearRampFoot(foot, 1 - RAMP_FOOT_ROWS, -RAMP_FOOT_ACROSS, shape.from);
   const furthest = nearRampFoot(foot, RAMP_FOOT_OUT, RAMP_FOOT_ACROSS, shape.to);
   must(`server fill ${nearest} ${furthest} ${fill}`);
 }
 
-// A freighter's ramp pressed down onto ground changed so, a block higher or lower: it comes down and its deck ends where
-// the ground meets it, its lowest row lying on that ground; walked up and down with the walk key alone it has no step
-// too high and no gap; it holds up whoever walks onto it as it swings; and folded away it leaves none of itself behind.
 function rampMeetsGround(foot, lamp, lampTurns, shape) {
   reshapeRampFoot(foot, shape, shape.fill);
   pressRampPanel(foot);
@@ -2304,8 +1673,6 @@ function rampMeetsGround(foot, lamp, lampTurns, shape) {
   reshapeRampFoot(foot, shape, shape.undo);
 }
 
-// Stands where a freighter's ramp's foot runs out to on ground a block lower, as it comes down: it holds, amber, with
-// its chime heard there, a child on the ground at its foot, and comes down once they step off.
 function rampHeldWhereItsFootRunsOut(foot, lamp, lampTurns) {
   const shape = { from: ground - 1, to: ground - 1 };
   reshapeRampFoot(foot, shape, "air");
@@ -2322,8 +1689,6 @@ function rampHeldWhereItsFootRunsOut(foot, lamp, lampTurns) {
   reshapeRampFoot(foot, shape, "grass_block replace air");
 }
 
-// A freighter's ramp pressed down with one column's ground a block higher than the rest: that column's deck ends where
-// the ground meets it, two rows short of the others', and folded it leaves none behind.
 function rampMeetsRaggedGround(foot, lamp, lampTurns) {
   const across = (foot.width - 1) / 2;
   must(`server fill ${nearRampFoot(foot, 1 - RAMP_FOOT_ROWS, across, ground)} ${nearRampFoot(foot, RAMP_FOOT_OUT, across, ground)} stone replace air`);
@@ -2336,8 +1701,6 @@ function rampMeetsRaggedGround(foot, lamp, lampTurns) {
   must(`server fill ${nearRampFoot(foot, 1 - RAMP_FOOT_ROWS, across, ground)} ${nearRampFoot(foot, RAMP_FOOT_OUT, across, ground)} air replace stone`);
 }
 
-// A freighter's ramp pressed down where the ground lies further off than it takes: a low note and a red lamp, none of its
-// deck laid.
 function rampRefuses(foot, lamp, shape) {
   reshapeRampFoot(foot, shape, shape.fill);
   const since = now();
@@ -2350,8 +1713,6 @@ function rampRefuses(foot, lamp, shape) {
   reshapeRampFoot(foot, shape, shape.undo);
 }
 
-// A freighter's ramp pressed down with a block standing in the room over its deck, on ground otherwise just as it was:
-// a low note and a red lamp, as ever.
 function rampRefusedByABlock(foot, lamp) {
   const [cellX, cellY, cellZ] = foot.deck.find(([x, , z]) => x === foot.x + foot.dx * RAMP_BLOCKED_ROW && z === foot.z + foot.dz * RAMP_BLOCKED_ROW);
   must(`server setblock ${cellX} ${cellY + 1} ${cellZ} stone`);
@@ -2363,8 +1724,6 @@ function rampRefusedByABlock(foot, lamp) {
   must(`server setblock ${cellX} ${cellY + 1} ${cellZ} air`);
 }
 
-// Where to stand in a freighter's ring corridor just in from the head of her ramp, as [x, y, z], from its deck laid and
-// the way it climbs into her: the middle of its highest row, a little way in past its hinge, on her deck.
 function rampHeadStand(deck, [dx, dz]) {
   const highest = Math.max(...deck.map(([, y]) => y));
   const innermost = Math.max(...deck.filter(([, y]) => y === highest).map(([x, , z]) => x * dx + z * dz));
@@ -2373,14 +1732,9 @@ function rampHeadStand(deck, [dx, dz]) {
   return [x + 0.5 + dx * RAMP_HEAD_IN, y + 1, z + 0.5 + dz * RAMP_HEAD_IN];
 }
 
-// Walks onto a freighter's ramp from her corridor, in survival, while it swings: going up, it holds where it is with the
-// player standing on it rather than dropping them through the floor, and folds away once they step back off; coming
-// down, it carries them down with it, never dropping them to the ground under her. With the fault there was nothing
-// to stand on while it swung, and they fell through her floor to the ground.
 function walkOntoRampOnItsWay(deck, [dx, dz, yaw], panelAt, lamp, lampTurns) {
   const [x, y, z] = rampHeadStand(deck, [dx, dz]);
   const out = yaw + 180;
-  // Pressed and walked onto in one script, against the ramp's clock: a pause between the two let it all but fold first.
   const walkOnto = `server tp @p ${x} ${y} ${z}; turn ${out} 20; wait 20t; use ${panelAt.join(",")}; wait ${RAMP_INTO_SWING}t; turn ${out} 20; `
     + `move forward ${RAMP_ONTO_TICKS}t`;
   survival();
@@ -2397,8 +1751,6 @@ function walkOntoRampOnItsWay(deck, [dx, dz, yaw], panelAt, lamp, lampTurns) {
   expect(lampTurns("down", RAMP_DOWN_TICKS), "freighter: and comes down all the way with them on it", `lamp ${lamp()}`);
 }
 
-// Stands on the ground under where a freighter's ramp comes down, as it comes down: it holds over them rather than
-// coming down on them, and comes down once they step out from under it.
 function standUnderRamp(deck, [dx, dz], panelAt, lamp, lampTurns) {
   const [x, y, z] = rampHeadStand(deck, [dx, dz]);
   must(`server tp @p ${x} ${y} ${z}; wait 20t; use ${panelAt.join(",")}`);
@@ -2412,7 +1764,6 @@ function standUnderRamp(deck, [dx, dz], panelAt, lamp, lampTurns) {
   expect(lampTurns("down", RAMP_DOWN_TICKS), "freighter: stepped out from under it, her ramp comes down", `lamp ${lamp()}`);
 }
 
-// Presses a freighter's ramp call button on her leg from the ground: her ramp folds away, and comes down again.
 function callRampFromTheGround(lamp, lampTurns) {
   const [button] = must("find skyliners:ramp_button 128 1").rows;
   expect(button, "freighter: she is built with her ramp's call button on her leg");
@@ -2429,8 +1780,6 @@ function callRampFromTheGround(lamp, lampTurns) {
   expect(lampTurns("down", RAMP_DOWN_TICKS), "freighter: pressed again, it brings her ramp back down", `lamp ${lamp()}`);
 }
 
-// Sets a freighter to fly with the player standing on her ramp at a block of its deck: she waits on her legs, chiming,
-// and calls her take-off off after a while, her ramp left down; set to fly again from aboard, she lifts off.
 function holdFreighterOnHerRamp(deck, x, y, z, lamp) {
   if (!deck.some(([atX, atY, atZ]) => atX === x && atY === y && atZ === z)) {
     return;
@@ -2458,8 +1807,6 @@ function holdFreighterOnHerRamp(deck, x, y, z, lamp) {
   must("skyliners:autopilot off");
 }
 
-// A freighter set to fly with the player sat at her gunner's seat, under her top dome, lifts off as she does with them
-// on the ground beside her, nothing holding her: one was seen waiting on her legs so.
 function checkFreighterGunnerTakeoff() {
   layDown("freighter");
   const [cannon] = must("find skyliners:laser_cannon 128 1").rows;
@@ -2480,18 +1827,11 @@ function checkFreighterGunnerTakeoff() {
   must("skyliners:autopilot land; key press key.sneak 10t; wait 10t");
 }
 
-// A freighter's gunner's seat, the lowest seat at most GUNNER_SEAT_OFF across or along from her laser cannon above.
 function gunnerSeat(x, z) {
   return must("find skyliners:pilot_seat 128 20").rows.map((row) => row.at_abs)
     .filter(([seatX, , seatZ]) => Math.abs(seatX - x) <= GUNNER_SEAT_OFF && Math.abs(seatZ - z) <= GUNNER_SEAT_OFF).sort((a, b) => a[1] - b[1])[0];
 }
 
-// A freighter's top turret: the ladder up her core is climbed from her deck with the walk key alone to the gunner's
-// seat under her dome, where her computer says the turret is ready and the view goes up to her laser cannon's sight,
-// above its swivel; aimed from there at a creeper in the sky, the sight locks on to it and holding attack fires her
-// cannon where the sight looks, striking it, and breaks nothing, the dome's glass over the gunner whole after; looking
-// lower than its barrels go, the trigger only clicks; held down, it overheats, holds its fire and fires again once
-// cooled; sneaking gets the gunner up and gives them their own view back at once.
 function checkFreighterTurret() {
   layDown("freighter");
   const [cannon] = must("find skyliners:laser_cannon 128 1").rows;
@@ -2509,7 +1849,6 @@ function checkFreighterTurret() {
   const [climbX, climbZ, yaw] = CLIMBS[must(`block ${ladder.join(",")}`).props?.facing === "north" ? "south" : "north"];
   survival();
   must(`server tp @p ${ladder[0] + 0.5} ${ladder[1]} ${ladder[2] + 0.5 - climbZ * 0.2}; turn ${yaw} 0; wait 20t`);
-  // Climbed facing the ladder, its platform is behind them: they step straight back off its top, where the seat stood.
   const [, there, , , off] = send(`move forward ${LADDER_CLIMB_TICKS}t; status; move back ${STEP_OFF_TICKS}t; wait 10t; status`);
   creative();
   expect(there.pos[1] >= seat[1], "freighter: her core's ladder is climbed from her deck to her gunner's seat", `reached ${round(there.pos[1])}, seat at ${seat[1]}`);
@@ -2526,7 +1865,6 @@ function checkFreighterTurret() {
   const glass = must(`block ${x},${y - 1},${z}`).id;
   const creeper = [x + 0.5, y + TURRET_TARGET_UP, z + 0.5 - TURRET_TARGET_AHEAD];
   must(`server difficulty easy; server summon creeper ${creeper.join(" ")} {NoAI:1b,PersistenceRequired:1b}`);
-  // The sight moves a little as the look turns, so the aim is taken from it twice.
   aimFromSight([creeper[0], creeper[1] + CREEPER_MIDDLE, creeper[2]]);
   const aimed = aimFromSight([creeper[0], creeper[1] + CREEPER_MIDDLE, creeper[2]]);
   expect(aimed?.locked === true, "freighter: aimed from her cannon's sight at a creeper, the sight locks on to it");
@@ -2544,8 +1882,6 @@ function checkFreighterTurret() {
   expect(gotUp?.on === false, "freighter: sneaking to get up from her gunner's seat gives the player their own view back at once");
 }
 
-// A block of stone hung in the sky where the creeper was, three by three, aimed at from her cannon's sight and shot:
-// her bolts blast it away, or most of it.
 function turretBlastsBlocks([cx, cy, cz]) {
   const [x, y, z] = [Math.floor(cx), Math.floor(cy) + 1, Math.floor(cz)];
   must(`server fill ${x - 1} ${y - 1} ${z} ${x + 1} ${y + 1} ${z} stone; wait ${TURRET_COOLED_TICKS}t`);
@@ -2557,7 +1893,6 @@ function turretBlastsBlocks([cx, cy, cz]) {
   expect(left < TURRET_BLASTED_LEFT, "freighter: her cannon's bolts blast away a block of stone they strike", `${left} of 9 stone left`);
 }
 
-// Looked down at her hull, lower than her cannon's barrels go, it holds its fire: the trigger only clicks.
 function turretHoldsFireLow() {
   must(`turn 0 ${TURRET_LOOK_DOWN}; wait 10t`);
   const pulled = now();
@@ -2566,8 +1901,6 @@ function turretHoldsFireLow() {
     "freighter: looking down at her hull, lower than her cannon's barrels go, the trigger only clicks");
 }
 
-// Held down well past twenty bolts, her cannon overheats with a hiss and holds its fire a while, its sight's
-// thermometer flashing; let go and given a moment to cool, it fires again.
 function turretOverheats() {
   must(`turn 0 ${-TURRET_TARGET_UP}; wait ${TURRET_COOLED_TICKS}t`);
   const firing = now();
@@ -2584,17 +1917,12 @@ function turretOverheats() {
   expect(played("skyliners:ball_turret_shot", cooled).length > 0, "freighter: once her cannon has cooled, it fires again");
 }
 
-// Where the player sees from a laser cannon's sight, whether it is locked on, and its rockets as it shows them: how
-// many, and how far the next is loaded; undefined while they see from their own eyes.
 function gunnerSight() {
   const reply = must("skyliners:gunner");
   return reply.on ? { at: String(reply.at).split(",").map(Number), look: String(reply.look).split(",").map(Number), locked: reply.locked,
     rockets: reply.rockets, loading: reply.loading } : undefined;
 }
 
-// A freighter's laser cannon barrels are solid: walking across them on her dome's crown, in survival, the player stops
-// against them, on a freighter laid down and aboard one assembled, where Sable collides the player with her blocks.
-// Both walked straight through them, as if they were not there.
 function checkFreighterBarrels() {
   layDown("freighter");
   const [cannon] = must("find skyliners:laser_cannon 128 1").rows;
@@ -2626,8 +1954,6 @@ function checkFreighterBarrels() {
     `${round(stoppedAboard)} blocks out from the cannon`);
 }
 
-// A walk across a cannon's barrels from its starboard side, its block and the way it faces given, her bow: where it
-// starts, the way it goes as a yaw, and how far out to starboard of the cannon's middle a position is.
 function acrossBarrels([x, y, z], facing = "north") {
   const [aheadX, aheadZ] = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[facing];
   const [outX, outZ] = [-aheadZ, aheadX];
@@ -2639,7 +1965,6 @@ function acrossBarrels([x, y, z], facing = "north") {
   };
 }
 
-// Where the player stands aboard a ship, in her plot's blocks.
 function aboardAt(ship) {
   must(`server execute as @p at @s in_sub_level ${ship} run summon marker ~ ~ ~ {Tags:["aboard_at"]}`);
   const at = entityAt("@e[tag=aboard_at,limit=1]");
@@ -2647,11 +1972,6 @@ function aboardAt(ship) {
   return at;
 }
 
-// A freighter's rocket pods: sat at her laser cannon, the sight shows its four rockets; aimed at a creeper in the sky
-// with use held, her cannon launches all four with a whoosh each, and they go off with a bang, striking it, the
-// sight's rockets emptied; a moment later the next fills up on the sight, and her pods load again with a clack each
-// until it shows all four; a quick tap of use at a block of stone hung in the sky launches just one, whose blast knocks
-// out most of the stone; and none of it breaks any of her, the dome's glass over the gunner whole after.
 function checkFreighterRockets() {
   layDown("freighter");
   const [cannon] = must("find skyliners:laser_cannon 128 1").rows;
@@ -2693,9 +2013,6 @@ function checkFreighterRockets() {
   expect(must(`block ${x},${y - 1},${z}`).id === glass, "freighter: firing rockets, the gunner breaks none of her, the dome's glass whole");
 }
 
-// A row of stone set on her deck ahead of her cannon, shot with a rocket from its sight: its blast knocks stone out,
-// but leaves her deck's cover under it whole, though she stands on the ground as blocks of the world, as she does
-// until she first flies.
 function rocketSparesHer([x, y, z]) {
   const ahead = z + ROCKET_DECK_AHEAD;
   const deck = y - ROCKET_DECK_UNDER;
@@ -2719,8 +2036,6 @@ function rocketSparesHer([x, y, z]) {
     `${stone} of ${ROCKET_DECK_STONE} stone left, ${changed} of 9 blocks of her cover under it changed`);
 }
 
-// A moment after her last rocket left, the sight shows the next filling up; her pods then load again, a clack each,
-// until the sight shows all four.
 function rocketsLoadAgain(fired) {
   const filling = waitForReport(gunnerSight, (sight) => sight.rockets < ROCKETS && sight.loading > 0, ROCKET_LOAD_STARTS_TICKS);
   expect(filling, "freighter: a moment after her last rocket, the sight shows the next filling up", `${JSON.stringify(gunnerSight())}`);
@@ -2729,8 +2044,6 @@ function rocketsLoadAgain(fired) {
   expect(full && clacks >= ROCKETS, "freighter: her pods load again with a clack each, until the sight shows all four", `${gunnerSight()?.rockets} shown, ${clacks} clacks`);
 }
 
-// A block of stone hung in the sky where the creeper was, three by three, aimed at from her cannon's sight: a quick
-// tap of use launches one rocket, whose blast knocks it away, or most of it.
 function rocketBlastsBlocks([cx, cy, cz]) {
   const [x, y, z] = [Math.floor(cx), Math.floor(cy) + 1, Math.floor(cz)];
   must(`server fill ${x - 1} ${y - 1} ${z} ${x + 1} ${y + 1} ${z} stone; wait 10t`);
@@ -2744,10 +2057,6 @@ function rocketBlastsBlocks([cx, cy, cz]) {
   expect(left < TURRET_BLASTED_LEFT, "freighter: her rocket's blast knocks out a block of stone it strikes", `${left} of 9 stone left`);
 }
 
-// Another ship shot at: from a freighter's gunner's seat, her cannon fired at a second freighter hovering abeam of her,
-// a bolt pings off her hull, heard and seen where it struck with sparks and a puff of smoke, and shoves her a little
-// along its way; a rocket bursts on her with a crunch and shoves her harder; a long burst of bolts never shoves her
-// fast or far; and she settles back to her hover after it. Shot at before, she felt nothing and nothing was heard.
 function checkShipHits() {
   const site = layDown("freighter");
   const [cannon] = must("find skyliners:laser_cannon 128 1").rows;
@@ -2766,7 +2075,6 @@ function checkShipHits() {
   if (!up) {
     return;
   }
-  // Aboard her a moment, so the minute she flies on with nobody aboard starts over, and then at the gun.
   must(`sable:tp ${target} skyliners:autopilot; wait ${LOOK_EVERY}t`);
   must(`server tp @p ${seat[0] + 0.5} ${seat[1]} ${seat[2] - 0.5}; wait 20t`);
   sitAt(seat);
@@ -2797,10 +2105,6 @@ function checkShipHits() {
     `drifting at ${round(Math.hypot(...vel))} blocks a second, at y ${round(settled[1])}, hovering at ${round(hovered[1])} before`);
 }
 
-// A ship's motion through a hit, the action that fires it run first, watching her too if it samples her, and then her
-// watched every two ticks for so long: how much her speed changed at most from what it was, in blocks a second, and how
-// much of that away from the gun; how far her pitch or roll changed at most, in degrees; how far she moved, in blocks;
-// and the tick it began.
 function hitAndWatch(target, action, ticks) {
   const before = must(`sable:info ${target} side=server`);
   const since = now();
@@ -2819,14 +2123,11 @@ function hitAndWatch(target, action, ticks) {
   return { shove, along, tilt, moved, since };
 }
 
-// Sits in a seat from where the player stands; if something stands in the way, from the floor beside it, where the
-// seat is in reach and in plain sight.
 function sitAt(seat) {
   const [{ ok }] = send(`use ${seat.join(",")}; wait 20t`);
   if (ok !== false) {
     return;
   }
-  // A seat's back stands a block over it, in the way from behind or the side: it seats them as well.
   const back = [seat[0], seat[1] + 1, seat[2]];
   if (must(`block ${back.join(",")}`).id === "skyliners:pilot_seat" && send(`use ${back.join(",")}; wait 20t`)[0].ok !== false) {
     return;
@@ -2838,7 +2139,6 @@ function sitAt(seat) {
   }
 }
 
-// Turns the seated player to look at a point from the cannon's sight they see from; what the sight then says.
 function aimFromSight(point) {
   const sight = gunnerSight();
   if (!sight) {
@@ -2851,12 +2151,6 @@ function aimFromSight(point) {
   return gunnerSight();
 }
 
-// The laser crossbow: one click fires it at once, with no holding, an amber bolt that the player sees leave the
-// crossbow's muzzle in front of them and fly out as a short bolt, not a ray from the muzzle, showing a while, not for a
-// blink; it strikes a creeper and leaves a cow unharmed; held down it keeps firing until it overheats and vents,
-// hissing, holding its fire, and once cooled it fires again. The creeper is shot with the world on easy, as a peaceful
-// world takes hostile mobs away at once. The burst is held in one step: sent click by click, the time between them
-// would let it cool.
 function checkLaserCrossbow() {
   const x = nextSite++ * SITE_APART;
   creative();
@@ -2884,11 +2178,6 @@ function checkLaserCrossbow() {
   expect(heard("skyliners:laser_crossbow_shot", cooled, 0), "laser crossbow: once cooled, it fires again");
 }
 
-// Fires the laser crossbow in hand by a script ending in its use, and looks at its bolt as the player sees it: drawn
-// leaving the crossbow's muzzle in front of them, not where the server had them, and flying out as a short bolt rather
-// than a ray from the muzzle; fired where it flies its whole range, it is still shown a moment later, not gone in a
-// blink. Fired where it soon strikes something, as aboard a ship, it rightly vanishes as it gets there, having no
-// length left by the time it is looked at; a ray from the muzzle would still be far too long.
 function seesItsBolt(what, fire, aimed = "", fliesItsRange = false) {
   const before = must("skyliners:bolts").received ?? 0;
   const bolt = must(`${fire}; wait ${BOLT_LOOKED_FOR_TICKS}t; skyliners:bolts`);
@@ -2905,8 +2194,6 @@ function seesItsBolt(what, fire, aimed = "", fliesItsRange = false) {
   }
 }
 
-// Summons a mob that stands still in front of the player and fires the laser crossbow at it once: its health after the
-// bolt has had time to fly there, the mob then taken away.
 function shootAt(mob, x) {
   must(`server summon ${mob} ${x + 0.5} ${ground} ${CROSSBOW_TARGET_AHEAD + 0.5} {NoAI:1b,PersistenceRequired:1b}; wait 10t`);
   must(`turn 0 ${CROSSBOW_AIM_DOWN}; wait 10t; use; wait ${CROSSBOW_STRIKE_TICKS}t`);
@@ -2916,8 +2203,6 @@ function shootAt(mob, x) {
   return Number.isNaN(health) ? 0 : health;
 }
 
-// The laser crossbow fired aboard a freighter flying along: its bolt is drawn leaving the crossbow in the player's
-// hands as they ride along with her, not blocks behind, where the server had them as it fired, by the time it is drawn.
 function checkLaserCrossbowInFlight() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -2940,10 +2225,6 @@ function checkLaserCrossbowInFlight() {
   must("skyliners:autopilot land");
 }
 
-// A freighter that has learnt far too much drag, as one did once she had hunted round her height: set to cruise at 20
-// blocks a second, her mains pushed her on to almost three times that, and as her drag was learnt only near the speed
-// set, nothing could unlearn it. Ridden along, so she stays loaded flying away: she must stay near the speed set and
-// unlearn it.
 function checkFreighterUnlearnsDrag() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -2968,10 +2249,6 @@ function checkFreighterUnlearnsDrag() {
   must("skyliners:autopilot land");
 }
 
-// A freighter set to land at a pin with a block of stone standing on it, taller than anything under her hull: she
-// comes down beside it, level on her legs and near the pin, rather than onto it, leaning on it with her legs in the
-// air, as she would landing on the pin itself. Sent back to the same pin once a block has been built where she stood,
-// she looks again rather than come down on her old spot.
 function checkFreighterPad() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -2994,8 +2271,6 @@ function checkFreighterPad() {
   }
 }
 
-// Opens the autopilot's screen of the freighter the player is beside, set to fly to a pin; a function reading how
-// bright its landing picture shows now, its luma from 0 to 255.
 function openLandingPicture() {
   const freighter = findShipFlying("skyliners:engine_grille");
   const { at } = must(`sable:find ${freighter} skyliners:autopilot 1 side=server`).rows[0];
@@ -3008,9 +2283,6 @@ function openLandingPicture() {
   return () => must(`wait 5t; pixels landing=${region}`).landing.luma;
 }
 
-// A freighter set to land at a pin in a lake, with no dry ground within reach of it: she holds over the pin and says
-// so, with the low note, rather than come down in the water, and her autopilot's screen shows its landing picture
-// dimmed for those who cannot read the message.
 function checkFreighterLake() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3036,9 +2308,6 @@ function checkFreighterLake() {
     `${still.phase}, ${near(still).toFixed(1)} blocks from it, earlier ${near(holding).toFixed(1)}`);
 }
 
-// Stone standing under the middle of a freighter as she hovers, taller than her belly's clearance and clear of her
-// feet, and, with a lake, water round it past where she may come down, so she finds nowhere else to try. Where it
-// stands, as x and z.
 function stoneUnderHer(lake) {
   const [x, z] = String(freighterReport().middle).split(",").map(Number);
   if (lake) {
@@ -3048,7 +2317,6 @@ function stoneUnderHer(lake) {
   return [x, z];
 }
 
-// Waits for a freighter set down on what her feet do not reach to give the landing up: her report once she climbs back.
 function waitForBalk() {
   const back = waitForReport(freighterReport, (report) => report.phase === "climb" || report.phase === "cruise", BALKED_WITHIN_TICKS);
   const last = back ?? freighterReport();
@@ -3057,9 +2325,6 @@ function waitForBalk() {
   return back;
 }
 
-// Told to land where she is over stone taller than her belly's clearance, where she does not look for ground first, a
-// freighter climbs back off it, says so with her computer's voice and a rising note as well as in words, and comes down
-// on clear ground beside it, level on her legs. With the fault she sat on the stone with her legs in the air, for ever.
 function checkFreighterBalked() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3088,9 +2353,6 @@ function checkFreighterBalked() {
   expect(away > PAD_STONE_REACH && away <= PAD_REACH + 2, "freighter: she comes down off the stone, near it", `${away.toFixed(1)} blocks from it`);
 }
 
-// A freighter far from the world's middle, where Sable's physics rounds her position so coarsely that she cannot creep:
-// set to land at a pin she slows onto the spot she found and stops some blocks short of it, her speed still reading as
-// moving, and comes down where she has stopped. Before, she held there for ever.
 function checkFreighterFarPad() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3109,7 +2371,6 @@ function checkFreighterFarPad() {
   }
 }
 
-// Runs a check whose lake is smaller than her search would otherwise get past, her search as small as it was built for.
 function withSmallSearch(check) {
   must(`config skyliners server freighter.padReach ${SMALL_LAKE_SEARCH}`);
   try {
@@ -3127,9 +2388,6 @@ function checkFreighterFarLanding() {
   }
 }
 
-// A freighter set to land on a long, gentle slope, too steep for all her feet to stand within a block of each other:
-// her legs telescope, each to its own ground, and she stands with her hull level, her ramp neither stuck moving nor
-// left waiting. Before, she held over the pin for ever, finding no ground.
 function checkFreighterUnevenLanding() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3162,9 +2420,6 @@ function checkFreighterUnevenLanding() {
   }
 }
 
-// Ground higher under a freighter's nose than under the rest of her: one foot touches first and she settles from
-// there as she comes down, which is not a landing she cannot finish. Set going on stopping for some seconds without
-// settling, she would climb back off it and never land.
 function checkFreighterBalkedSlope() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3184,8 +2439,6 @@ function checkFreighterBalkedSlope() {
   expect(!heard("skyliners:freighter_computer_balked", since, 0), "freighter: and she does not give the landing up");
 }
 
-// A freighter coming down with the server far behind: how slowly the server is made to run decides how long her
-// landing takes, but it is not a landing she cannot finish, however long it takes.
 function checkFreighterBalkedLag() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3201,9 +2454,6 @@ function checkFreighterBalkedLag() {
   expect(!heard("skyliners:freighter_computer_balked", since, 0), "freighter: and she does not give the landing up");
 }
 
-// Stone in the middle of a lake, under a freighter with someone aboard: she climbs back off it, finds nowhere else to
-// come down, holds and says so, and comes down no more by herself; told to switch off, she comes down on it again and
-// lets go there, her thrusters quiet, rather than climbing back or staying on for ever.
 function checkFreighterBalkedNowhere() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3244,9 +2494,6 @@ function checkFreighterBalkedNowhere() {
   expect(heard("skyliners:lookout_bell", told, 0), "freighter: and she switches off with her bell");
 }
 
-// Stone in a lake under a freighter with nobody aboard: she comes down by herself, climbs back off it, finds nowhere to
-// try and holds, then comes down by herself once more and lets go on the stone, and stays switched off: she does not
-// go up and down over it for as long as she is loaded.
 function checkFreighterBalkedUnattended() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -3270,8 +2517,6 @@ function checkFreighterBalkedUnattended() {
   expect(still.phase === "off", "freighter: switched off on the stone, she stays so, and does not go up and down over it", `${still.phase}, at height ${still.altitude}`);
 }
 
-// A freighter's rooms: her crew quarters have their bunks, reading lights on, her lounge its booth, a table among
-// seats with leg room before it, and its galley, and her cargo hold its racks of cargo and crates.
 function checkFreighterRooms() {
   ship("freighter");
   const bunks = must("find skyliners:bunk 128 20").rows.length;
@@ -3288,8 +2533,6 @@ function checkFreighterRooms() {
   checkCargoScanner();
 }
 
-// A freighter's cargo hold's parcel scanner, a crate waiting on its belt: used at its screen, from in front of it, it
-// sweeps the crate with its lasers.
 function checkCargoScanner() {
   const [scanner] = must("find skyliners:parcel_scanner 128 1").rows;
   const crate = scanner && must(`block ${scanner.at_abs[0]},${scanner.at_abs[1] + 1},${scanner.at_abs[2]}`).id === "skyliners:cargo_crate";
@@ -3305,9 +2548,6 @@ function checkCargoScanner() {
   expect(Boolean(heard("*scanner_sweep*", used, LOOK_EVERY)), "freighter: used, the parcel scanner sweeps its crate");
 }
 
-// A freighter's main engines read as engines from behind her, parked with nothing firing: straight behind each, a
-// bright lip stands out round its nozzle, over it and on its side toward her middle, where it used to be only a black
-// socket in her grille, and where her rim, stepping out a block beside the two second from her sides, cut into theirs.
 function checkFreighterNozzles() {
   layDown("freighter");
   const relays = must("find skyliners:thrust_relay 128 64").rows.map((row) => row.at_abs);
@@ -3334,9 +2574,6 @@ function checkFreighterNozzles() {
     `${mains.length} mains${dark.length ? `, dark: ${dark.join(", ")}` : ""}`);
 }
 
-// A freighter's underside camera, as her passengers see it: with her flying, her legs drawn up, a passenger screen
-// aboard shows the ground under her through it, green across the picture, where the camera used to rise into her belly
-// as her legs went up and show the inside of her hull plate over half the picture.
 function checkFreighterUndersideCamera() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${UNDERSIDE_HOVER} speed=0`, BUILD_SECONDS);
@@ -3355,8 +2592,6 @@ function checkFreighterUndersideCamera() {
     `left rgb ${round(left.r)},${round(left.g)},${round(left.b)}, right ${round(right.r)},${round(right.g)},${round(right.b)}`);
 }
 
-// How many blocks a freighter's nozzle stands out past the face of her main thruster at a block, her stern to the
-// north, as each client draws it: past each layer astern of it with a block of hers round its mouth.
 function standingOff(x, y, thruster) {
   let standing = 0;
   while (standing < NOZZLE_STANDS_OFF_MOST) {
@@ -3370,8 +2605,6 @@ function standingOff(x, y, thruster) {
   return standing;
 }
 
-// An engine grille set by hand goes by the redstone it is given, dark with none, idling on a weak signal and at full on
-// a strong one; a grille of a freighter's own keeps to her autopilot, however much redstone stands against it.
 function checkEngineGrilleRedstone() {
   const x = nextSite++ * SITE_APART;
   creative();
@@ -3409,8 +2642,6 @@ function checkEngineGrilleRedstone() {
   expect(glow(at.join(",")) === 1, "grille: her autopilot still lights her own grille as her engines idle", `glow ${glow(at.join(","))}`);
 }
 
-// A freighter's lights: she is built with wall washers round her corridor and rooms, her club is lit before its stage
-// and her ring corridor all round, so nobody walks her deck in the dark.
 function checkFreighterLights() {
   ship("freighter");
   const lights = must("find skyliners:wall_light 128 100").rows.length;
@@ -3429,9 +2660,6 @@ function checkFreighterLights() {
   expect(Math.min(...corridor) >= CORRIDOR_LIT, "freighter: her ring corridor is lit all round", `block light ${corridor.join(", ")}`);
 }
 
-// Comes aboard a freighter with the client config naming someone whose birthday is tomorrow, then today as another
-// account, then today as them, then again today, then lifts off with them aboard: her computer's birthday greeting, and its banner, come only on the day, and
-// once from each freighter, not again as her taking off moves her autopilot into Sable's plot.
 function checkBirthdayGreeting() {
   layDown("freighter");
   const [stand] = must("find skyliners:bandstand 128 1").rows;
@@ -3442,7 +2670,6 @@ function checkBirthdayGreeting() {
   const day = (date) => `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const today = new Date();
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  // Set off her, as a birthday that comes while they stand aboard greets them there and then.
   const greetedComingAboard = (date, account) => {
     must(`${away}; config skyliners client birthdayDate ${day(date)}; config skyliners client birthdayPlayer ${account}`);
     const since = now();
@@ -3467,8 +2694,6 @@ function checkBirthdayGreeting() {
   }
 }
 
-// A freighter's club: a bar with the robot bartender behind its counter, and a band; standing before its bandstand,
-// her song plays, and gone well away from it, it falls silent.
 function checkFreighterBand() {
   ship("freighter");
   const counters = must("find skyliners:bar_counter 128 20").rows.length;
@@ -3488,8 +2713,6 @@ function checkFreighterBand() {
   expect(playing("skyliners:club_band") === 0, "freighter: gone well away from it, the song falls silent");
 }
 
-// A freighter's tables, her lounge's booth and her crew quarters' table: their seats stand a block of leg room back
-// from them, not jammed up against them, and her lounge's table has its seats round it.
 function checkLegRoom() {
   const seats = must("find skyliners:business_seat[half=lower] 128 16").rows.map((row) => row.at_abs);
   const apartFrom = ([tx, , tz]) => seats.map(([x, , z]) => Math.max(Math.abs(x - tx), Math.abs(z - tz))).filter((blocks) => blocks <= BOOTH_REACH);
@@ -3503,8 +2726,6 @@ function checkLegRoom() {
     tables.map((apart) => `seats ${apart.join(", ")} blocks from a table`).join("; "));
 }
 
-// A freighter's small tardigrade: a quarter the size of the rocket's, in the tank in her lounge, it comes to its hatch
-// to munch moss fed through it, munching higher than the big one.
 function checkFreighterTardigrade() {
   ship("freighter");
   const [hatchRow] = must("find skyliners:habitat_hatch 128 1").rows;
@@ -3531,8 +2752,6 @@ function checkFreighterTardigrade() {
   expect(munch?.pitch > BIG_MUNCH_HIGHEST, "freighter: it munches higher than the big one", `pitch ${munch?.pitch}`);
 }
 
-// The freighter carries her sisters' paintings, as each of them carries hers: the airliner, the zeppelin and the
-// rocket each hang whole on her deck, and each is lit, the zeppelin's in her pink club too.
 function checkFleetOnTheFreighter() {
   ship("freighter");
   const sisters = ["airliner", "zeppelin", "rocket"];
@@ -3547,8 +2766,6 @@ function checkFleetOnTheFreighter() {
     lit.map(([poster, light]) => `${poster} ${light}`).join(", "));
 }
 
-// A freighter's Spookie: it lives aboard, kept by its hammock in her crew quarters; walked up to, it greets them; touched,
-// it purrs; fed a cookie, it eats it; struck, it honks and is never hurt; and it walks its rounds over her deck.
 function checkFreighterSpookie() {
   ship("freighter");
   const hammock = must("find skyliners:spookie_hammock 128 1").rows.length > 0;
@@ -3594,8 +2811,6 @@ function checkFreighterSpookie() {
     `${walked.toFixed(1)} blocks, from y ${from[1]} to ${to[1]}`);
 }
 
-// Waits until a minute has gone by since the Spookie last greeted anyone, as on an earlier check's visit, since it
-// greets nobody again until then.
 function waitOutGreeting() {
   const since = now() - SPOOKIE_GREETS_AGAIN;
   const greetings = played("*spookie_greet*", since).map((row) => row.tick);
@@ -3604,8 +2819,6 @@ function waitOutGreeting() {
   }
 }
 
-// A freighter's rooms told apart: each has its ring of LED strips and its panel by the doorway, each set to a colour of
-// its own, and a floor of its own, so no two rooms look alike.
 function checkFreighterLeds() {
   ship("freighter");
   const panels = must(`find skyliners:led_panel 128 ${FREIGHTER_ROOMS + 1}`).rows.map((row) => row.at_abs);
@@ -3634,7 +2847,6 @@ function checkFreighterLeds() {
     carpet.map((row) => row.at_abs.join(",")).join("; "));
 }
 
-// The yaw and pitch that look from an eye at a point, as the turn command takes them, in degrees.
 function aimFrom(eye, point) {
   const [dx, dy, dz] = [0, 1, 2].map((axis) => point[axis] - eye[axis]);
   const yaw = (Math.atan2(-dx, dz) * 180) / Math.PI;
@@ -3642,14 +2854,9 @@ function aimFrom(eye, point) {
   return `${round(yaw)} ${round(pitch)}`;
 }
 
-// The ways round, as a block's facing, a unit step along the ground and the yaw that looks that way; and the way a
-// quarter turn clockwise from each, seen from above.
 const WAYS = { north: [0, -1, 180], east: [1, 0, -90], south: [0, 1, 0], west: [-1, 0, 90] };
 const CLOCKWISE = { north: "east", east: "south", south: "west", west: "north" };
 
-// Presses a freighter's canopy dimmer at a point of its face, so far along it toward its side a quarter turn clockwise
-// from the way it faces, seen from above, and up from its foot, standing two blocks out in front of it; its face is
-// against her wall.
 function pressDimmer(dimmer, facing, along, up) {
   const [x, y, z] = dimmer;
   const [fx, fz] = WAYS[facing];
@@ -3660,8 +2867,6 @@ function pressDimmer(dimmer, facing, along, up) {
   must(`server tp @p ${eye[0]} ${y - 1} ${eye[2]}; turn ${aimFrom(eye, point)}; wait 5t; use any; wait ${CANOPY_SETTLE}t`);
 }
 
-// How bright the sky ahead looks through a freighter's canopy from her pilot's seat, its luma from 0 to 255: seated,
-// looking the way her nose points and up a little.
 function skyThroughCanopy(seat, nose) {
   const [, , yaw] = WAYS[nose];
   must(`server tp @p ${seat[0] + 0.5} ${seat[1]} ${seat[2] + 0.5}; wait 10t; use ${seat.join(",")}; wait 10t; turn ${yaw} -20; wait ${CANOPY_SETTLE}t`);
@@ -3670,8 +2875,6 @@ function skyThroughCanopy(seat, nose) {
   return luma;
 }
 
-// How bright her cockpit looks through a freighter's canopy from outside, its luma from 0 to 255: from out ahead of her
-// nose at the height of her lining, looking back at it through her front window.
 function cockpitThroughCanopy(lining, nose) {
   const [fx, fz] = WAYS[nose];
   const middle = lining.map((at) => at + 0.5);
@@ -3682,10 +2885,6 @@ function cockpitThroughCanopy(lining, nose) {
   return luma;
 }
 
-// A freighter's canopy: one smooth round dome drawn by its lining, inside and out, not her glass and struts stepping
-// round her curve, all of which draw nothing; and dimmed by her dimmer, the view through it darkens with her glass, as
-// smooth, from her seat and from outside alike. With the fault her struts were whole slabs of her cover drawn from
-// outside, stepping and crossing each other with hard edges all over her canopy.
 function checkFreighterCanopy() {
   ship("freighter");
   const linings = must("find skyliners:canopy_lining 128 2").rows;
@@ -3719,10 +2918,6 @@ function checkFreighterCanopy() {
   pressDimmer(dimmer.at_abs, facing, ...DIMMER_CLEAR);
 }
 
-// Rain over a freighter on the ground, seen from her pilot's seat with the clouds off: none falls in her cockpit and no
-// drop splashes inside her canopy's glass. With the fault, slivers of glass at the crown of her canopy let the rain fall
-// straight through onto her floor, and drops splashed on her canopy's blocks just inside the smooth glass her lining
-// draws, speckling it all over.
 function checkFreighterRain() {
   if (spawnSync("ffmpeg", ["-version"]).error) {
     console.log("  skip the freighter's rain: it takes FFmpeg to measure");
@@ -3744,7 +2939,6 @@ function checkFreighterRain() {
     `${rain} rain-blue pixels`);
 }
 
-// How many pixels of a screenshot are rain's blue, read through FFmpeg.
 function rainPixels(file) {
   const decode = ["-hide_banner", "-loglevel", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"];
   const rgb = spawnSync("ffmpeg", decode, { maxBuffer: 1 << 26 }).stdout;
@@ -3755,10 +2949,6 @@ function rainPixels(file) {
   return rain;
 }
 
-// A laser cannon's rocket flown at a player throws them far and high with its blast: one flying in creative mode, whom
-// the game's own blasts leave standing, unhurt; one in survival hurt too, coming down under their safety canopy. A
-// rocket with no cannon behind it, summoned here, counts everyone as not aboard her. Before, rockets flew straight past
-// players and blasts left them standing.
 function checkTurretThrowsPlayers() {
   creative();
   emptyHands();
@@ -3778,8 +2968,6 @@ function checkTurretThrowsPlayers() {
   creative();
 }
 
-// Flies a summoned rocket at the player on a site of its own, flying or standing on the ground: how high and how far it
-// threw them, in blocks, and how they were once down.
 function rocketAtPlayer(flies) {
   const x = nextSite++ * SITE_APART + 0.5;
   const y = flies ? ground + THROWN_FLYING_UP : ground;
@@ -3794,9 +2982,6 @@ function rocketAtPlayer(flies) {
   return { highest, farthest, landed };
 }
 
-// A freighter's console: her modules curve round her seats, each a slice of one ring; on the ground her boost button
-// will not boost, saying so with a low note; and a bank of toggles, where she is built with one in place of her slam
-// button, clicks a toggle up under the hand.
 function checkFreighterConsole() {
   ship("freighter");
   const [head] = must("find skyliners:autopilot 128 1").rows;
@@ -3835,10 +3020,6 @@ function checkFreighterConsole() {
   }
 }
 
-// From a freighter's pilot's seat, each of her three big buttons on her console, climb, boost and jump, is pressed
-// where its desk is seen, over the desks between, so whoever flies her alone presses them all from where they sit.
-// With the fault each desk took clicks in the empty room over it up to the top of its block, so the jump button, round
-// on the co-pilot's side, could not be pressed from the pilot's seat past the scanner's.
 function checkFreighterCockpitReach() {
   ship("freighter");
   const seat = pilotSeat();
@@ -3852,8 +3033,6 @@ function checkFreighterCockpitReach() {
   must("key press key.sneak 10t; wait 10t");
 }
 
-// Walks at a block of a freighter from so far out along a way, at the height of its foot, with the walk key alone;
-// how far from the block's middle along that way the player then stands, in blocks. In survival, so nothing is flown.
 function bumpInto(at, [wx, wz], out = BUMP_FROM) {
   const [x, y, z] = at;
   const [cx, cz] = [x + 0.5, z + 0.5];
@@ -3864,7 +3043,6 @@ function bumpInto(at, [wx, wz], out = BUMP_FROM) {
   return { along: round((there.pos[0] - cx) * wx + (there.pos[2] - cz) * wz), up: round(there.pos[1] - y) };
 }
 
-// Whether a column of blocks out from a block along a way, at its height and the two over it, is open floor to walk.
 function clearWay([x, y, z], [wx, wz], out) {
   const cells = [];
   for (let step = 1; step <= out; step++) {
@@ -3873,9 +3051,6 @@ function clearWay([x, y, z], [wx, wz], out) {
   return cells.every((cell) => must(`block ${cell.join(",")} side=server`).id === "air");
 }
 
-// A freighter's furniture is as solid as it is drawn: walked at, her jump drive's rings stop the player short of its
-// column, the band's players on the side thirds of the stage stop them short of the stage's middle, and a sun lounger's
-// raised back stops them from behind rather than being walked over. With the fault all three were walked through.
 function checkFreighterSolid() {
   ship("freighter");
   const [drive] = must("find skyliners:jump_drive 128 1").rows;
@@ -3910,10 +3085,6 @@ function checkFreighterSolid() {
   }
 }
 
-// A freighter's console is as solid as it is drawn: walked at from her control head, a module's desk stops the player
-// at its near edge, just short of its block's middle. With the fault its whole block was solid, and its desk's empty
-// room in front of it stopped them half a block short, and took clicks meant for what is beyond. Any module with open
-// floor between it and her control head will do: each has the same desk, and the modules move round as more are added.
 function checkFreighterConsoleSolid() {
   ship("freighter");
   const module = CONSOLE_MODULES.map((id) => must(`find skyliners:${id} 128 1`).rows[0]).filter(Boolean)
@@ -3928,10 +3099,6 @@ function checkFreighterConsoleSolid() {
     `${along} blocks short of its block's middle`);
 }
 
-// A freighter's outside is as solid as it is drawn: dropped onto her laser cannon, the player stands on its housing
-// over its pedestal; onto her big satellite dish, on the middle of its bowl over its mount; and walked at from beside
-// her parcel scanner in her hold, its gantry's post stops them. With the fault they fell through the housing and the
-// bowl onto what is under them, and the post stood out past the scanner's block with nothing there.
 function checkFreighterOutsideSolid() {
   ship("freighter");
   for (const [block, [low, high], what] of [["laser_cannon", CANNON_HOUSING_TOP, "her laser cannon's housing"], ["big_satellite_dish", DISH_BOWL_TOP, "her big dish's bowl"]]) {
@@ -3952,14 +3119,6 @@ function checkFreighterOutsideSolid() {
     `${along} blocks from its middle`);
 }
 
-// LED strips laid by hand join up as train track does (see LedStripLineBlock): on the floor a run turns its corner when
-// a strip is laid beside its end; round a block hung in the air, strips on each of its four sides go on round its
-// corners into a ring; on the floor a run goes up a wall and over its top; under a ceiling a run lies straight; in a
-// room's corner a run along one wall turns onto the other; laid alone looking steeply up, a strip runs up its wall;
-// a run goes up a wall and on along the ceiling; and a strip laid beside the middle of a run leaves the run as it
-// was. Each strip's way through its block is read back,
-// end by end, each the face it lies on and the edge it leaves by. With the fault each strip lay alone along the far
-// side of its block from whoever laid it, joining nothing.
 function checkStripJoins() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   const [x, g, z] = [site.x, ground, site.z];
@@ -3969,17 +3128,14 @@ function checkStripJoins() {
   const lay = (at, from, yaw, pitch) => must(`server tp @p ${from.join(" ")} ${yaw} ${pitch}; wait 5t; place skyliners:led_strip ${at.join(",")}; wait 5t`);
   const layOn = (block, point, from, yaw, pitch) => must(`server tp @p ${from.join(" ")} ${yaw} ${pitch}; wait 5t; use ${block.join(",")} at ${point}; wait 5t`);
   const checks = [];
-  // On the floor: a run north, turning east at its end.
   const run = [[x, g, z], [x, g, z - 1], [x, g, z - 2]];
   run.forEach((at) => lay(at, [x + 0.5, g, z + 2.5], 180, 40));
   lay([x + 1, g, z - 2], [x + 3.5, g, z - 1.5], 90, 40);
   checks.push(["on the floor, a run goes straight on", [x, g, z - 1], "down:north down:south"],
     ["on the floor, the run's end turns round to a strip laid beside it", [x, g, z - 2], "down:south down:east"],
     ["on the floor, the strip laid beside the run's end runs on from it", [x + 1, g, z - 2], "down:west down:east"]);
-  // Beside the middle of the run, a strip leaves the run straight.
   lay([x - 1, g, z - 1], [x - 3.5, g, z - 0.5], -90, 40);
   checks.push(["on the floor, a strip laid beside the middle of a run leaves the run straight", [x, g, z - 1], "down:north down:south"]);
-  // Round a block hung in the air, a strip on each of its sides, the ring closing round its corners.
   const k = [x + 7, g + 3, z];
   must(`server setblock ${k.join(" ")} stone`);
   lay([k[0] - 1, k[1], k[2]], [k[0] - 3.5, k[1], k[2] + 0.5], -90, 0);
@@ -3990,7 +3146,6 @@ function checkStripJoins() {
     ["round a block, its north side's strip goes on round the corner from the west's", [k[0], k[1], k[2] - 1], "south:west south:east", "both"],
     ["round a block, its east side's strip goes on round the corner from the north's", [k[0] + 1, k[1], k[2]], "west:north west:south", "both"],
     ["round a block, its south side's strip closes the ring round both corners", [k[0], k[1], k[2] + 1], "north:west north:east", "both"]);
-  // On the floor up to a wall, up it and over its top.
   const w = x + 14;
   must(`server fill ${w} ${g} ${z - 1} ${w} ${g + 2} ${z - 1} stone`);
   lay([w, g, z + 1], [w + 0.5, g, z + 3.5], 180, 40);
@@ -4002,14 +3157,11 @@ function checkStripJoins() {
     ["up a wall, the strip runs straight up it", [w, g + 1, z], "north:down north:up"],
     ["at a wall's top, the strip goes on over its edge", [w, g + 2, z], "north:down north:up", "second"],
     ["on a wall's top, the strip comes over its edge and runs on along it", [w, g + 3, z - 1], "down:north down:south", "second"]);
-  // Under a ceiling, a run straight along it.
   const c = x + 20;
   must(`server fill ${c} ${g + 3} ${z - 1} ${c} ${g + 3} ${z} stone`);
   lay([c, g + 2, z], [c + 0.5, g, z + 2.5], 180, -40);
   lay([c, g + 2, z - 1], [c + 0.5, g, z + 2.5], 180, -40);
   checks.push(["under a ceiling, a run lies straight along it", [c, g + 2, z], "up:north up:south"]);
-  // In a room's corner, a run along one wall turns onto the other; and laid alone looking steeply up, a strip runs up
-  // its wall.
   const r = x + 26;
   must(`server fill ${r} ${g} ${z - 1} ${r + 3} ${g + 2} ${z - 1} stone; server fill ${r} ${g} ${z} ${r} ${g + 2} ${z + 3} stone`);
   layOn([r + 2, g + 1, z - 1], "0.5,0.5,1", [r + 2.5, g + 1, z + 2.5], 180, 0);
@@ -4018,7 +3170,6 @@ function checkStripJoins() {
   layOn([r + 3, g + 2, z - 1], "0.5,0.5,1", [r + 3.5, g, z + 0.6], 180, -60);
   checks.push(["in a room's corner, a run along one wall turns onto the other", [r + 1, g + 1, z], "north:east west:south"],
     ["laid alone looking steeply up, a strip runs up its wall", [r + 3, g + 2, z], "north:down north:up"]);
-  // From the floor up a wall and on along the ceiling.
   const q = x + 34;
   must(`server fill ${q} ${g} ${z - 1} ${q} ${g + 2} ${z - 1} stone; server fill ${q} ${g + 3} ${z - 1} ${q} ${g + 3} ${z + 3} stone`);
   lay([q, g, z + 1], [q + 0.5, g, z + 3.5], 180, 40);
@@ -4034,8 +3185,6 @@ function checkStripJoins() {
     const same = (strip.path ?? "").split(" ").sort().join(" ") === path.split(" ").sort().join(" ");
     expect(same && (!wrap || strip.wrap === wrap), `led strip: ${what}`, `${strip.path}${wrap ? `, round a corner at ${strip.wrap}` : ""}`);
   }
-  // Round the block, its south side's strip broken: the west side's stops filling that corner; the block gone, its
-  // strips go with it.
   must(`server tp @p ${k[0] + 0.5} ${k[1]} ${k[2] + 3.5} 180 0; wait 5t; mine ${k[0]},${k[1]},${k[2] + 1} timeout=5s; wait 5t`);
   const west = must(`skyliners:strip x=${k[0] - 1} y=${k[1]} z=${k[2]}`);
   expect(west.wrap === "first", "led strip: round a block, its south side's strip broken, the west side's leaves that corner", west.wrap);
@@ -4044,9 +3193,6 @@ function checkStripJoins() {
   expect(left === "none", "led strip: the block it lies on gone, a strip goes with it", left);
 }
 
-// Nothing of the mod's is walked through but what must be for what it does (see WALK_THROUGH): every state of every
-// block with a shape to aim at has one to bump into. With the fault some thirty blocks drawn with a body, from buttons
-// and lamps to the disco ball and the bowling pins, were walked through.
 function checkNothingWalkThrough() {
   const { blocks } = must("skyliners:walkthrough");
   const through = blocks ? blocks.split(",") : [];
@@ -4055,10 +3201,6 @@ function checkNothingWalkThrough() {
     unexpected.length ? `walked through: ${unexpected.join(", ")}` : `only ${through.join(", ") || "none"}`);
 }
 
-// A Spookie's hammock is as solid as it is drawn: its posts are blocks of their own, standing either side of its sling
-// as the freighter builds it and as it is set down by hand, and walked at from beyond either end, each post stops the
-// player; broken by a post in survival, it all comes down and gives back one hammock. With the fault its posts were
-// drawn from the sling's block, a block out either side of it with nothing there, and were walked straight through.
 function checkHammockPosts() {
   ship("freighter");
   const built = must("find skyliners:spookie_hammock 128 3").rows.map((row) => must(`block ${row.at_abs.join(",")}`).props?.part);
@@ -4086,10 +3228,6 @@ function checkHammockPosts() {
   expect(left === 0 && given === 1, "spookie hammock: broken by a post, it all comes down and gives back one hammock", `${left} blocks left, ${given} given back`);
 }
 
-// A big satellite dish's bowl is as solid as it is drawn, out past its block, however it is turned: set down by hand on
-// the ground, the game's time stood still so it holds still, and walked at from each side at its foot, its bowl stops the
-// player further out than its mount on the side it leans out over. With the fault only its mount and the middle of its
-// bowl over it were solid, and the player walked under the rest of the bowl right up to its mount from every side.
 function checkDishBowl() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   const at = [site.x, ground, site.z];
@@ -4103,7 +3241,6 @@ function checkDishBowl() {
   must(`server setblock ${at.join(" ")} air`);
 }
 
-// Drops the player, in survival, from over the middle of a block onto it; how high over the block they come to stand.
 function landsOn([x, y, z]) {
   survival();
   const there = must(`server tp @p ${x + 0.5} ${y + DROP_FROM} ${z + 0.5}; wait 40t; status`);
@@ -4111,11 +3248,7 @@ function landsOn([x, y, z]) {
   return round(there.pos[1] - y);
 }
 
-// The slim souvenir models set down on the ground are clicked only where they are drawn: aimed at from beside one where
-// nothing of it is, the click passes it by to the ground beyond; aimed at its model, it takes it. With the fault all
-// four shared one box, as big as the airliner's, and the rocket and the freighter took clicks well clear of them.
 function checkSouvenirShapes() {
-  // Out of every ship's way, short of the first site.
   const [x, z] = [-SITE_APART / 2, 0];
   creative();
   must(`server tp @p ${x} ${ground} ${z}; wait ${CHUNKS_TICKS}t`);
@@ -4129,20 +3262,16 @@ function checkSouvenirShapes() {
   must(`server setblock ${x} ${ground} ${z} air`);
 }
 
-// Whether the console module at a block has its slice of the ring, asked twice a second apart: a server still busy
-// with a ship just built may let a question go unanswered.
 function sliceOfRing(at) {
   const ask = `server data get block ${at.join(" ")} Facet.Inner`;
   return send(ask)[0].ok !== false || send(`wait 20t; ${ask}`).at(-1).ok !== false;
 }
 
-// Uses a console module on the ground as her pilot would, from her seat, or from the seat given.
 function useModule(at, seat = pilotSeat()) {
   must(`server tp @p ${seat[0] + 0.5} ${seat[1]} ${seat[2] + 0.5}; wait 10t; use ${seat.join(",")}; wait 10t; use ${at.join(",")}; wait 10t`);
   must("key press key.sneak 10t; wait 10t");
 }
 
-// Where a freighter's pilot sits, standing on the ground near the player: on her left, two blocks from her control head.
 function pilotSeat() {
   const [head] = must("find skyliners:autopilot 128 1").rows;
   const nose = must(`block ${head.at_abs.join(",")}`).props.facing ?? "north";
@@ -4150,7 +3279,6 @@ function pilotSeat() {
   return [head.at_abs[0] + 2 * lx, head.at_abs[1], head.at_abs[2] + 2 * lz];
 }
 
-// Where a freighter's co-pilot sits, standing on the ground near the player: on her right, two blocks from her head.
 function coPilotSeat() {
   const [head] = must("find skyliners:autopilot 128 1").rows;
   const nose = must(`block ${head.at_abs.join(",")}`).props.facing ?? "north";
@@ -4158,9 +3286,6 @@ function coPilotSeat() {
   return [head.at_abs[0] + 2 * rx, head.at_abs[1], head.at_abs[2] + 2 * rz];
 }
 
-// A freighter's climb boost: hovering, its button fires her lift flat out, her roar going up, and she climbs straight
-// up hard, gaining most of the height it takes her within the time it should and hardly drifting off her spot; then
-// her autopilot holds that height rather than pulling her back down.
 function checkFreighterClimbBoost() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -4194,9 +3319,6 @@ function checkFreighterClimbBoost() {
   must("skyliners:autopilot land");
 }
 
-// A freighter sent far past the edge of space: her autopilot takes y 2,500, past the 1,400 it stopped at before; her
-// climb button still climbs hard over the edge of space, where it used to say she was at the top; and set to the new
-// height she gets there and holds it.
 function checkFreighterSpaceCeiling() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${HIGHEST_ALTITUDE} speed=0`, BUILD_SECONDS);
@@ -4222,9 +3344,6 @@ function checkFreighterSpaceCeiling() {
     `at y ${top.altitude}, climbing ${top.climb}`);
 }
 
-// Her slam button from far out in space: hovering at y 2,500 it is lit, where past 160 blocks over the ground it used
-// to say no; pressed, she drives down far faster than she does from near the ground, all the way down, strikes it with
-// her crash and settles on her legs, the player aboard her unhurt.
 function checkFreighterSlamFromSpace() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${HIGHEST_ALTITUDE} speed=0`, BUILD_SECONDS);
@@ -4250,10 +3369,6 @@ function checkFreighterSlamFromSpace() {
   creative();
 }
 
-// A freighter knocked upside down rights herself: hovering high over the ground, she is turned over onto her back, and
-// her autopilot turns her back upright the shortest way and catches her fall well clear of the ground, then hovers
-// level again and climbs back to her height. Upside down she used to read herself as level and drive herself into the
-// ground on her own lift, lying there on her back.
 function checkFreighterRightsHerself() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${FLIP_HEIGHT} speed=0`, BUILD_SECONDS);
@@ -4284,9 +3399,6 @@ function checkFreighterRightsHerself() {
   must("skyliners:autopilot land");
 }
 
-// A freighter's spin button: hovering near the ground it only says no, with a low note, and she stays level; hovering
-// high, pressed, her lift roars and she rolls right over about her length, onto her back and on round, comes back
-// level well clear of the ground and hovers on.
 function checkFreighterSpin() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -4325,22 +3437,15 @@ function checkFreighterSpin() {
   must("skyliners:autopilot land");
 }
 
-// How far a ship's deck leans from upright, in degrees from 0 to 180, from a sampled reading of her pitch and roll.
 function upsetOf(row) {
   return Math.acos(Math.cos(row.pitch * Math.PI / 180) * Math.cos(row.roll * Math.PI / 180)) * 180 / Math.PI;
 }
 
-// Moves a flying ship straight up or down to a height at once, as a long climb would take her, and puts the player back
-// aboard at her climb button.
 function lift(ship, height) {
   const { at_abs: at } = must(`sable:info ${ship} side=server`);
   must(`server sable teleport ${ship} ${at[0]} ${height} ${at[2]}; wait 40t; sable:tp ${ship} skyliners:console_climb; wait ${LOOK_EVERY}t`);
 }
 
-// Space weather far past the edge of space: a freighter hovering at y 1,600 with the player aboard her in survival, a
-// meteor shower and then an asteroid storm brought over her: the alarm whoops and her computer warns of each; meteors
-// and rocks strike her, each strike heard, shoving her, a rock far harder than a meteor; her computer says it is all
-// clear; and afterwards she settles back level at the height she held, the player still aboard her and unhurt.
 function checkSpaceWeather() {
   const freighter = freighterInSpace("space weather");
   if (!freighter) {
@@ -4350,7 +3455,6 @@ function checkSpaceWeather() {
   const health = healthOf();
   const shoves = {};
   for (const [kind, { voice, strike, ticks, shoveLeast }] of Object.entries(WEATHER)) {
-    // Weather may blow by itself up there; once it has passed, none comes for a minute.
     quietSpace();
     const before = must(`sable:info ${freighter} side=server`);
     const since = now();
@@ -4382,10 +3486,6 @@ function checkSpaceWeather() {
   creative();
 }
 
-// Space weather strikes the rocket too: flown up to y 1,600 with the player aboard her in survival, an asteroid storm
-// brought over her: the alarm whoops and her flight deck announces it after the chime, rocks strike her, each heard,
-// shoving her and tipping her; she waits it out up there, holding her height, says it is all clear, and a while after
-// stands upright again, the player still aboard and unhurt.
 function checkRocketSpaceWeather() {
   layDown("rocket");
   must(`skyliners:autopilot fly altitude=${WEATHER_HEIGHT}`, BUILD_SECONDS);
@@ -4427,9 +3527,6 @@ function checkRocketSpaceWeather() {
   creative();
 }
 
-// A freighter hovering at y 1,600, past the black of space, the player aboard at her climb button and no weather
-// blowing; her id, or undefined if she never got there. Weather that blew by itself meanwhile may have left her low, a
-// solar flare's blackout dropping her, so she is waited for to be back up there.
 function freighterInSpace(what) {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${WEATHER_HEIGHT} speed=0`, BUILD_SECONDS);
@@ -4447,18 +3544,14 @@ function freighterInSpace(what) {
   return freighter;
 }
 
-// Whether a freighter's report has her hovering at y 1,600, past the black of space.
 function hoveringInSpace(report) {
   return report.phase === "cruise" && Math.abs(report.altitude - WEATHER_HEIGHT) < SPACE_HELD_WITHIN && Math.abs(report.climb) < 1;
 }
 
-// Waits for any space weather blowing over the nearest ship to pass: it may blow by itself up there.
 function quietSpace() {
   waitForReport(() => must("skyliners:spaceweather"), (weather) => weather.blowing === "none", WEATHER_TICKS_MOST);
 }
 
-// Seats the player at a flying freighter's laser cannon, from beside its seat among her blocks; whether the view went
-// up to its sight.
 function atTheGun(freighter) {
   const [cannon] = must(`sable:find ${freighter} skyliners:laser_cannon 1 side=server`).rows;
   const seats = must(`sable:find ${freighter} skyliners:pilot_seat 20 side=server`).rows.map((row) => row.at);
@@ -4475,8 +3568,6 @@ function atTheGun(freighter) {
   return seated;
 }
 
-// How far the first rock flying in to strike her, in a report of the space weather, is from the cannon's sight, in
-// blocks; far off for none.
 function rockFromSight(weather) {
   const sight = gunnerSight();
   if (!weather.rock_at || !sight) {
@@ -4485,15 +3576,11 @@ function rockFromSight(weather) {
   return Math.hypot(...weather.rock_at.split(",").map((v, i) => Number(v) - sight.at[i]));
 }
 
-// Waits for a rock to be flying in to strike her within so many blocks of the cannon's sight; the weather's report
-// then, or undefined if none came.
 function rockWithin(within) {
   return waitForReport(() => must("skyliners:spaceweather"), (weather) => weather.coming > 0 && rockFromSight(weather) <= within
     && withinTheGun(weather.rock_at), ROCK_WEATHER_TICKS);
 }
 
-// Whether a spot in the world, as a report gives it, lies where the cannon can look: not far under level, past her
-// hull.
 function withinTheGun(at) {
   const sight = gunnerSight();
   if (!sight) {
@@ -4503,9 +3590,6 @@ function withinTheGun(at) {
   return Math.atan2(y - sight.at[1], Math.hypot(x - sight.at[0], z - sight.at[2])) * 180 / Math.PI > -ROCK_LOWEST;
 }
 
-// The turn that aims the cannon's sight where the first rock flying in, in a report of the space weather, will be so
-// many ticks on, for it to fly into the sight. The seated gunner turns in her frame, which her flight turns in the
-// world, so the turn is the player's own corrected by how far the sight's look in the world is off the rock's way.
 function aimAhead(weather, ahead) {
   const at = weather.rock_at.split(",").map(Number);
   const vel = weather.rock_vel.split(",").map(Number);
@@ -4517,37 +3601,27 @@ function aimAhead(weather, ahead) {
   return `turn ${round(yaw + round180(wanted.toward - looking.toward))} ${round(pitch - (wanted.up - looking.up))}`;
 }
 
-// A way in the world as Minecraft turns a look: round from south, toward west, and up from level, in degrees.
 function angles([x, y, z]) {
   return { toward: Math.atan2(-x, z) * 180 / Math.PI, up: Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI };
 }
 
-// How much a strike landing at a tick changes a ship's speed at most, in blocks a second, from just before it to a
-// second after; and how fast it sets her turning at most, in degrees a second, from how far she turns between samples.
 function strikeAt(ship, lands, lead = STRIKE_LEAD_TICKS, samples = STRIKE_SAMPLES) {
   const ahead = Math.max(0, lands - now() - lead);
   const rows = must(`wait ${ahead}t; sample sable:info ${ship} side=server every 2t x${samples}`, BUILD_SECONDS).rows.filter((row) => row.vel);
   return { shove: shoveIn(rows), spin: spinIn(rows) };
 }
 
-// The most a ship's speed changed from the first of some samples of her, in blocks a second.
 function shoveIn(rows) {
   const first = rows[0].vel;
   return Math.max(...rows.map((row) => Math.hypot(...row.vel.map((v, i) => v - first[i]))));
 }
 
-// How fast a ship turned at most between some samples of her taken every two ticks, in degrees a second, about any of
-// her axes.
 function spinIn(rows) {
   const turned = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   const rates = rows.slice(1).map((row, i) => Math.max(turned(row.yaw, rows[i].yaw), turned(row.pitch, rows[i].pitch), turned(row.roll, rows[i].roll)) * 10);
   return Math.max(0, ...rates);
 }
 
-// Aims the cannon's sight ahead of a rock flying in to strike her as it comes into its reach and launches two rockets
-// at it, a rock at a time, until one wears through or it has tried ROCK_AIM_TRIES times; what the sight said as each
-// pair was launched, the last first, and what it says after. She may still be turning from a strike, so the look in
-// the world drifts under a sight held still in her frame, and a try can miss.
 function shootRocks(before) {
   const tries = [];
   for (let tried = 0; tried < ROCK_AIM_TRIES; tried++) {
@@ -4566,10 +3640,6 @@ function shootRocks(before) {
   return tries;
 }
 
-// Space rocks shot down: a freighter hovering at y 1,600, the player at her laser cannon and an asteroid storm brought
-// over her, the server's config having strikes shove her none, so her cannon's aim holds; aimed at a rock flying in to
-// strike her, the cannon's sight locks on to it, and rockets launched at it home in and burst it, at the third try at
-// the latest: the server counts it shot down, and the player's client is told so, drawing it no more.
 function checkSpaceRocksShot() {
   const freighter = freighterInSpace("space rocks");
   if (!freighter || !atTheGun(freighter)) {
@@ -4585,7 +3655,6 @@ function checkSpaceRocksShot() {
   quietSpace();
 }
 
-// Bolts and rockets fired at the rocks of asteroid storms from the cannon the player sits at, for checkSpaceRocksShot.
 function shootSpaceRocks() {
   const before = must("skyliners:spaceweather");
   const asked = must("skyliners:spaceweather start=asteroid_storm");
@@ -4609,14 +3678,10 @@ function shootSpaceRocks() {
   expect(after?.bursts_seen > 0, "space rocks: the player's client is told it burst, and draws it no more", `${after?.bursts_seen} seen burst`);
 }
 
-// What the cannon is aimed by, in a report of the space weather, for the heaviest rock that is a real body.
 function realRockIn(weather) {
   return { rock_at: weather.real_at, rock_vel: weather.real_vel };
 }
 
-// Fires one bolt, at most, at a rock that is a real body, a rock at a time until one hits or it has tried
-// ROCK_BOLT_TRIES times; how much weight that rock lost to the bolt that hit it, undefined if none did. A rock that
-// landed meanwhile, breaking up on her, is no measure of the bolt.
 function boltAtARealRock() {
   for (let tried = 0; tried < ROCK_BOLT_TRIES; tried++) {
     const rock = waitForReport(() => must("skyliners:spaceweather"), (weather) => weather.real_coming === true && weather.real_mass >= ROCK_BOLT_LEAST
@@ -4635,10 +3700,6 @@ function boltAtARealRock() {
   return undefined;
 }
 
-// Space rocks to shoot at from afar: a freighter hovering at y 1,600, the player at her laser cannon and an asteroid
-// storm brought over her, strikes shoving her none; rocks become real bodies, which the cannon's sight locks on to and
-// its bolts and rockets break, well over 150 blocks from her middle, where they used to only then, too late for
-// rockets to crack a giant clear of her; and the player's client holds one that far off.
 function checkSpaceRocksFar() {
   const freighter = freighterInSpace("far rocks");
   if (!freighter || !atTheGun(freighter)) {
@@ -4654,7 +3715,6 @@ function checkSpaceRocksFar() {
   quietSpace();
 }
 
-// How far out an asteroid storm's rocks become real, on the server and on the player's client, for checkSpaceRocksFar.
 function farRocks() {
   const asked = must("skyliners:spaceweather start=asteroid_storm");
   expect(asked.started === "coming", "far rocks: an asteroid storm is brought over her", `${asked.started}`);
@@ -4668,10 +3728,6 @@ function farRocks() {
   expect(seen >= FAR_ROCK_SEEN, "far rocks: the player's client holds a rock's body that far off", `${round(seen)} blocks off at the farthest`);
 }
 
-// A storm's rocks fly on once it is over: an asteroid storm brought over a freighter hovering in space, strikes shoving
-// her none. Some seconds after her computer says it is all clear, rocks are still on their way past her, drawn by the
-// player's client, and the server has them there to be shot at; only once each has flown out of sight, a minute or so
-// on, are they all gone. They used to vanish where they were the moment it was over.
 function checkSpaceRocksFlyOn() {
   const freighter = freighterInSpace("rocks fly on");
   if (!freighter) {
@@ -4685,7 +3741,6 @@ function checkSpaceRocksFlyOn() {
   }
 }
 
-// An asteroid storm's rocks watched as it passes and after, for checkSpaceRocksFlyOn.
 function rocksFlyOn() {
   const since = now();
   const asked = must("skyliners:spaceweather start=asteroid_storm");
@@ -4701,9 +3756,6 @@ function rocksFlyOn() {
   expect(Boolean(gone), "rocks fly on: once each has flown out of sight, the last of them is gone", gone ? "" : `${must("skyliners:gunner").rocks_flying} still on their way`);
 }
 
-// A rock that strikes her stops at her hull: an asteroid storm brought over a freighter hovering in space, and the
-// rock that is a real body and coming at her followed until it has landed. It never gets anywhere near her middle, and
-// it has landed having met her.
 function checkSpaceRockSolid() {
   const freighter = freighterInSpace("solid rock");
   if (!freighter) {
@@ -4732,9 +3784,6 @@ function checkSpaceRockSolid() {
   quietSpace();
 }
 
-// A storm's rocks leave nothing behind: an asteroid storm brought over a freighter in space, and the world left and
-// joined again with rocks flying as real bodies. No body lighter than a ship comes back, ships from earlier checks
-// being there too, even once the sweep that takes up what no weather flies has had time to run.
 function checkSpaceRocksNotSaved() {
   const freighter = freighterInSpace("rocks not saved");
   if (!freighter) {
@@ -4753,10 +3802,6 @@ function checkSpaceRocksNotSaved() {
   expect(masses.length > 0 && rocks.length === 0, "rocks not saved: no rock comes back with the world, only ships", `${masses.length} bodies: ${masses.map(round).join(", ")}`);
 }
 
-// A solar flare's pulse: hovering in space, as it arrives her systems go out for five seconds, as a real one's could:
-// every thruster let go, the lights out and her screens dark, her computer saying so, then all of it coming back by
-// itself, and she climbs back from her fall, nobody aboard hurt. The server's config sets how long it lasts, her
-// screens staying dark all the while, even once she has fallen out of the weather.
 function checkFreighterBlackout() {
   const freighter = freighterInSpace("blackout");
   if (!freighter) {
@@ -4797,8 +3842,6 @@ function checkFreighterBlackout() {
   longerBlackout(freighter);
 }
 
-// A flare over a freighter with the server's config asking for a longer blackout: it lasts as long as that says, and
-// her screens stay dark all the while, even once she has fallen out of the weather.
 function longerBlackout(freighter) {
   must(`config skyliners server spaceWeather.flareBlackoutSeconds ${BLACKOUT_SET_SECONDS}`);
   try {
@@ -4860,11 +3903,6 @@ function checkGiantAsteroid() {
   creative();
 }
 
-// A giant asteroid cracked by rockets: a freighter hovering at y 1,600, the player at her laser cannon and a giant
-// asteroid brought over her, the server's config having strikes shove her none, so her cannon's aim holds; aimed at the
-// giant as it comes into reach as a real body, the rockets launched at it crack it right through, the server never
-// stalling. It flies on in pieces, each lighter than the giant, flying apart and off the course it held, and whatever
-// of it still meets her lands softer than the whole would have.
 function checkGiantAsteroidCracked() {
   const freighter = freighterInSpace("giant cracked");
   if (!freighter || !atTheGun(freighter)) {
@@ -4880,8 +3918,6 @@ function checkGiantAsteroidCracked() {
   quietSpace();
 }
 
-// Brings a giant asteroid over the freighter the player sits at the cannon of and launches rockets at it as it comes
-// into reach, for checkGiantAsteroidCracked.
 function crackGiant() {
   const asked = must("skyliners:spaceweather start=giant_asteroid");
   expect(asked.started === "coming", "giant cracked: a giant asteroid is brought over her", `${asked.started}`);
@@ -4926,13 +3962,10 @@ function crackGiant() {
   }
 }
 
-// Whether the giant, or a piece of it, has landed on her by a report of the space weather, since an earlier report.
 function giantLanded(weather, since) {
   return weather?.landed > since.landed && weather.last_giant === true;
 }
 
-// The pieces of a giant coming at her in a report of the space weather, the heaviest first: how heavy each is, in
-// Sable's units, and how fast it moves, in blocks a second; none for no report.
 function giantPieces(weather) {
   if (!weather?.pieces_coming) {
     return [];
@@ -4942,17 +3975,11 @@ function giantPieces(weather) {
     .sort((a, b) => b.mass - a.mass);
 }
 
-// The angle between two ways, in degrees.
 function degreesBetween(a, b) {
   const dot = a.reduce((sum, v, i) => sum + v * b[i], 0);
   return Math.acos(Math.max(-1, Math.min(1, dot / (Math.hypot(...a) * Math.hypot(...b))))) * 180 / Math.PI;
 }
 
-// A freighter's slam landing: hovering, its button lit, her thrusters roar and her computer braces everyone, and she
-// drives straight down where she is far faster than she ever lands, strikes the ground with her crash heard, yet
-// touches it slowly enough that nothing breaks, then stands level on her legs and switches off, its button dark. The
-// player, standing aboard at it in survival, is neither hurt nor left behind, and no piece of her is shed as a ship of
-// its own, even once her ramp has come down after.
 function checkFreighterSlam() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5007,8 +4034,6 @@ function checkFreighterSlam() {
   creative();
 }
 
-// A freighter's boost: cruising, its button fires her mains flat out a while, her roar going up and her speed with
-// it, and afterwards she slows back to her speed; pressed again straight after, it rests, saying so.
 function checkFreighterBoost() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5035,14 +4060,6 @@ function checkFreighterBoost() {
   must("skyliners:autopilot land");
 }
 
-// A freighter's hyperspace jump: flying along with no pin, her jump button says there is nowhere to jump to; flying to a
-// pin far off, a pillar of stone standing on it taller than she flies, the button spools her drive up, the land round
-// the pin loads as she spools without ever holding the server up, and she comes out over the pin, whoever pressed it
-// still aboard, her lowest block kept well clear over the pillar's top rather than in it, and no frame of the game
-// held up.
-// A freighter that jumps through hyperspace in the middle of an asteroid storm at y 1,600 leaves it behind: once she
-// is out at her pin, no storm blows round her, no rock of it is coming at her and none strikes her there. Its rocks
-// kept coming at her wherever she was, so the storm she jumped out of struck her again where she came out.
 function checkFreighterJumpOutOfStorm() {
   const freighter = freighterInSpace("jump out of a storm");
   if (!freighter) {
@@ -5099,7 +4116,6 @@ function checkFreighterJump() {
   send("?perf stop");
   must(`perf start jump; use ${at.join(",")}`);
   expect(Boolean(heard("*jump_drive_spool*", pressed, LOOK_EVERY)), "freighter: her jump button spools her drive up");
-  // Waited out on the client's clock: a question for the server would wait behind the land loading at her pin.
   must(`wait ${JUMP_WITHIN}t`, BUILD_SECONDS);
   const { summary } = must("perf stop");
   const longest = summary?.server?.mspt?.max ?? 0;
@@ -5128,11 +4144,6 @@ function checkFreighterJump() {
   must("skyliners:autopilot land");
 }
 
-// A freighter's hyperspace jump watched from the ground, where once she only vanished and reappeared: someone standing
-// off her course, between where she goes from and where she comes out, hears her charge whine up and go with a whump
-// where she was, and a rush and a thunderclap over her pin, each as heard near by, and sees a flash at each end,
-// glitter hanging in the air and her streaks of light, and her stretching out ahead into the jump and snapping back out
-// of a stretch over her pin.
 function checkFreighterJumpSeen() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5150,8 +4161,6 @@ function checkFreighterJumpSeen() {
   const { at } = must(`sable:find ${freighter} skyliners:console_jump 1 side=server`).rows[0];
   must(`sable:tp ${at.join(",")}; wait 20t`);
   const jumpsSeen = must("skyliners:stretch").jumps;
-  // Off her once the button has spooled her drive up, onto the ground: off her at once, the server would have her out
-  // of reach of the button before the click reached it.
   const pressed = now();
   must(`use ${at.join(",")}`);
   expect(Boolean(heard("*jump_drive_spool*", pressed, LOOK_EVERY)), "freighter: her jump button spools her drive up", site.what);
@@ -5181,10 +4190,6 @@ function checkFreighterJumpSeen() {
   must(`sable:tp ${at.join(",")}; wait 20t; skyliners:autopilot land`);
 }
 
-// A freighter's hyperspace jump heard from far off, where once it was heard no further than it was seen: someone over
-// three hundred blocks from both ends, high over the ground between them, hears her go with a whump and come out with a
-// thunderclap, each the duller one heard far off, and each as much later than she went as sound takes to come that far,
-// as thunder comes a second after the lightning.
 function checkFreighterJumpHeardFar() {
   const site = layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5201,7 +4206,6 @@ function checkFreighterJumpHeardFar() {
   must(`skyliners:autopilot fly altitude=${height} speed=${BOOST_CRUISE} pin=${pin[0]},${pin[1]}; wait 20t`);
   const { at } = must(`sable:find ${freighter} skyliners:console_jump 1 side=server`).rows[0];
   must(`sable:tp ${at.join(",")}; wait 20t`);
-  // Off her once the button has spooled her drive up, as freighter-jump-seen does, and up to the top of the world.
   const pressed = now();
   must(`use ${at.join(",")}`);
   expect(Boolean(heard("*jump_drive_spool*", pressed, LOOK_EVERY)), "freighter: her jump button spools her drive up", site.what);
@@ -5227,10 +4231,6 @@ function checkFreighterJumpHeardFar() {
   must("skyliners:autopilot land");
 }
 
-// Airframe fairings put down by hand turn corners as stairs do. Round an inside corner the middle one fills it in,
-// round an outside corner it rounds it off, and a run hung under a ceiling turns its corner too, as in a room's cove;
-// the fairings either side of a corner, a lone one and one in a straight run stay straight. Broken again, a corner's
-// neighbour straightens out.
 function checkFairingCorners() {
   creative();
   emptyHands();
@@ -5239,20 +4239,17 @@ function checkFairingCorners() {
   must(`server tp @p ${x} ${ground} 0; wait ${CHUNKS_TICKS}t; server fill ${x + 2 * FAIRING_APART - 2} ${hangs + 1} -3 ${x + 2 * FAIRING_APART + 2} ${hangs + 1} 3 stone`);
   must("server give @p skyliners:airframe_fairing 64; wait 5t; select 0");
   const shapeAt = ([px, py, pz]) => must(`block ${px},${py},${pz} side=server`).props?.shape ?? "straight";
-  // An inside corner, put down corner first, so it turns as its neighbours come.
   const inside = [x, rests, 0];
   putFairing(inside, "south");
   putFairing([x - 1, rests, 0], "south");
   putFairing([x, rests, 1], "west");
   expect(shapeAt(inside).startsWith("inner_"), "fairing: three put down round an inside corner, the middle one fills the corner in", shapeAt(inside));
   expect(shapeAt([x - 1, rests, 0]) === "straight" && shapeAt([x, rests, 1]) === "straight", "fairing: the two either side of an inside corner stay straight");
-  // An outside corner, put down corner last, so it turns as it goes down.
   const outside = [x + FAIRING_APART, rests, 0];
   putFairing([outside[0] - 1, rests, 0], "north");
   putFairing([outside[0], rests, 1], "east");
   putFairing(outside, "north");
   expect(shapeAt(outside).startsWith("outer_"), "fairing: three put down round an outside corner, the middle one rounds it off", shapeAt(outside));
-  // A cove: an inside corner hung under a stone ceiling.
   const cove = [x + 2 * FAIRING_APART, hangs, 0];
   putFairing(cove, "south", true);
   putFairing([cove[0] - 1, hangs, 0], "south", true);
@@ -5260,7 +4257,6 @@ function checkFairingCorners() {
   const hung = must(`block ${cove.join(",")} side=server`).props ?? {};
   expect(hung.half === "bottom" && (hung.shape ?? "straight").startsWith("inner_"), "fairing: hung under a ceiling round an inside corner, the middle one fills the corner in",
     `${hung.half ?? "top"} ${hung.shape ?? "straight"}`);
-  // A lone one and a straight run.
   const lone = [x + 3 * FAIRING_APART, rests, 0];
   putFairing(lone, "south");
   [0, 1, 2].forEach((i) => putFairing([lone[0] + 2 + i, rests, 0], "south"));
@@ -5270,8 +4266,6 @@ function checkFairingCorners() {
   expect(shapeAt(inside) === "straight", "fairing: one of an inside corner's neighbours broken, the corner straightens out", shapeAt(inside));
 }
 
-// Puts a fairing down by hand at a cell with its cut facing the given way: the player stands out from the cell that
-// way, looking back at the ground under it, or at the ceiling over it for one that hangs.
 function putFairing([px, py, pz], cut, hangs = false) {
   const [dx, dz] = STEPS[cut];
   const [sx, sz] = [px + 0.5 + dx * FAIRING_STAND_OFF, pz + 0.5 + dz * FAIRING_STAND_OFF];
@@ -5282,13 +4276,10 @@ function putFairing([px, py, pz], cut, hangs = false) {
   send(`place skyliners:airframe_fairing ${px},${py},${pz}`);
 }
 
-// The console's modules set up by hand: each kind stands on a floor as a desk, fixed to a wall as a plate and hung
-// under a ceiling as a wedge, each facing whoever put it up.
 function checkConsoleMounts() {
   creative();
   const x = nextSite++ * SITE_APART;
   const z = 0;
-  // A wall and a ceiling of stone running past the last kind's spot, two blocks apart from the first's.
   const far = x - 2 + 2 * CONSOLE_KINDS.length;
   must(`server tp @p ${x} ${ground} ${z}; wait ${CHUNKS_TICKS}t; server fill ${x - 6} ${ground} ${z - 4} ${far} ${ground + 3} ${z - 4} stone`);
   must(`server fill ${x - 6} ${ground + 3} ${z - 3} ${far} ${ground + 3} ${z - 1} stone`);
@@ -5305,8 +4296,6 @@ function checkConsoleMounts() {
   }
 }
 
-// Cabin stairs set down by hand on a pool's floor fill with its water, as vanilla stairs do, instead of pushing it out
-// of the open half of their block and leaving a dry hole in the pool round their steps.
 function checkCabinStairsInWater() {
   creative();
   emptyHands();
@@ -5320,9 +4309,6 @@ function checkCabinStairsInWater() {
     `${stair.id} waterlogged=${stair.props?.waterlogged}`);
 }
 
-// Cabin stairs set down by hand in two rows meeting at a corner turn it as vanilla stairs do: an inner corner where a
-// row climbing north meets one climbing west inside an L, its steps rising on both sides, and an outer corner round an
-// L's outside, a single step up where the rows' upper steps meet; never two straight stairs butted together.
 function checkCabinStairsCorners() {
   creative();
   emptyHands();
@@ -5331,12 +4317,10 @@ function checkCabinStairsCorners() {
   must(`server tp @p ${x + 0.5} ${ground} ${z + 4.5}; wait ${CHUNKS_TICKS}t; server give @p skyliners:cabin_stairs 16; wait 5t; select 0`);
   const climbingNorth = (sx, sz) => must(`server tp @p ${sx + 0.5} ${ground} ${sz + 2.5} 180 40; wait 5t; place skyliners:cabin_stairs ${sx},${ground},${sz}`);
   const climbingWest = (sx, sz) => must(`server tp @p ${sx + 2.5} ${ground} ${sz + 0.5} 90 40; wait 5t; place skyliners:cabin_stairs ${sx},${ground},${sz}`);
-  // Inside an L: a row climbing north from the corner eastward, a row climbing west from it southward.
   [0, 1, 2].forEach((dx) => climbingNorth(x + dx, z));
   [1, 2].forEach((dz) => climbingWest(x, z + dz));
   const inner = must(`block ${x},${ground},${z} side=server`).props?.shape;
   expect(inner?.startsWith("inner"), "cabin stairs: two rows meeting inside an L turn the corner, its steps rising on both sides", `shape=${inner}`);
-  // Round an L's outside: a row climbing north up to the corner from the west, a row climbing west from it northward.
   const ox = x + 6;
   [0, 1, 2].forEach((dx) => climbingNorth(ox + dx, z));
   [1, 2].forEach((dz) => climbingWest(ox + 2, z - dz));
@@ -5344,8 +4328,6 @@ function checkCabinStairsCorners() {
   expect(outer?.startsWith("outer"), "cabin stairs: two rows meeting round an L's outside turn the corner, its one step up where theirs meet", `shape=${outer}`);
 }
 
-// A transponder's panel: every picture's button is on the screen, the panel not running off it, and each picks a
-// picture of its own, which the transponder keeps, the pictures for space among them.
 function checkTransponderPictures() {
   creative();
   const x = nextSite++ * SITE_APART;
@@ -5363,8 +4345,6 @@ function checkTransponderPictures() {
   send("?close");
 }
 
-// A freighter's jump drive in engineering: used, it spools up and fires, or sputters until thumped, when it fires; and
-// it shows which by its block, running or sputtering, as its rings do.
 function checkFreighterJumpDrive() {
   ship("freighter");
   const [drive] = must("find skyliners:jump_drive 128 1").rows;
@@ -5390,8 +4370,6 @@ function checkFreighterJumpDrive() {
   expect(must(`block ${at}`).props?.drive === "running", "freighter: fired, it runs", must(`block ${at}`).props?.drive);
 }
 
-// A freighter's breaker board in engineering: flipping engineering's switch puts the room's LED strips out, and flipping
-// it again brings them back as bright as they were.
 function checkFreighterBreakerBoard() {
   ship("freighter");
   const [board] = must("find skyliners:breaker_board 128 1").rows;
@@ -5414,8 +4392,6 @@ function checkFreighterBreakerBoard() {
   expect(back === before, "freighter: flipped again, they come back as bright as they were", `brightness ${back}, was ${before}`);
 }
 
-// A freighter's coolant valve in engineering: each turn of its wheel squeaks and raises its pressure; at full it blasts
-// steam and lets the pressure off again.
 function checkFreighterCoolantValve() {
   ship("freighter");
   const [valve] = must("find skyliners:coolant_valve 128 1").rows;
@@ -5441,22 +4417,17 @@ function checkFreighterCoolantValve() {
   expect(after.venting === "false" && Number(after.pressure) === 0, "freighter: venting, it lets the pressure off", `pressure ${after.pressure}`);
 }
 
-// A freighter's crossbow rack in her entry hall: an empty hand takes the laser crossbow down, and holding it racks it
-// again.
-// Where an entity is, by a selector from the player: its position, or undefined for none.
 function entityAt(selector) {
   const text = JSON.stringify(send(`server data get entity ${selector} Pos`)[0]);
   const found = [...text.matchAll(/(-?[0-9.]+(?:E-?[0-9]+)?)d/g)].map((match) => Number(match[1]));
   return found.length >= 3 ? found.slice(-3) : undefined;
 }
 
-// The player's health, in half hearts.
 function healthOf() {
   const text = JSON.stringify(send("server data get entity @p Health")[0]);
   return Number(/(-?[0-9.]+)f/.exec(text)?.[1]);
 }
 
-// Waits for a test of the player's position to hold, looking every few ticks; their position then, or undefined.
 function waitForPlayer(test, within) {
   for (let waited = 0; waited <= within; waited += 5) {
     const { pos } = must("wait 5t; status");
@@ -5467,7 +4438,6 @@ function waitForPlayer(test, within) {
   return undefined;
 }
 
-// Waits for an entity to stand on a pad's top, looking every few ticks; whether it did.
 function waitOnPad(selector, [px, py, pz], within) {
   for (let waited = 0; waited <= within; waited += 5) {
     must("wait 5t");
@@ -5479,9 +4449,6 @@ function waitOnPad(selector, [px, py, pz], within) {
   return false;
 }
 
-// A freighter's tractor beam as she stands on her legs: pressed with the player on it, its pad in her cargo hold lights
-// the beam under her belly and lets the player down it, unhurt; stepping out of the beam and back in, they are beamed
-// up onto the pad again, and so is a cow, but never a zombie; and the beam itself, pressed from the ground, goes dark.
 function checkFreighterTractorBeam() {
   ship("freighter");
   const [beamRow] = must("find skyliners:tractor_beam 128 1").rows;
@@ -5521,9 +4488,6 @@ function checkFreighterTractorBeam() {
   creative();
 }
 
-// A freighter's tractor beam as she hovers high over the ground: pressed with the player on it, her pad lights her beam
-// and the player sinks down it all the way to the ground, unhurt; and stepping out of the beam and back in, they are
-// beamed all the way up onto the pad again.
 function checkFreighterTractorBeamInFlight() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5561,9 +4525,6 @@ function checkFreighterTractorBeamInFlight() {
   send("?skyliners:autopilot land");
 }
 
-// Tractor beams set up by hand: one hung under a ceiling, which a sheep under it rides up onto a beam pad set down by
-// it, and which over lava lets nobody down from the pad; and one standing on a floor, which a player standing on it
-// floats up, and which, switched off by a redstone pulse, lets them float down unhurt.
 function checkTractorBeamByHand() {
   const [x, z] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -5612,12 +4573,6 @@ function checkTractorBeamByHand() {
   creative();
 }
 
-// A gravity switch's room weightless, a player standing in it a few blocks before the switch on its floor (at floor
-// height, in the world) and a cookie dropped further in: pressed, the switch says so by its sound and its state, and
-// her computer speaks; the player rises off the floor and floats, higher still while they hold jump and not falling
-// after; the cookie floats too; pressed again, everyone comes back down gently, unhurt, falling slowly. Every position
-// given is the world's, the switch's included, or, aboard her flying, her plot's, with where the player stands then
-// found by a marker. Gives whether the player floated.
 function checkWeightlessRoom(who, switchAt, facing, toWorld) {
   const [dx, dz] = STEPS[facing];
   const [sx, sy, sz] = switchAt;
@@ -5648,7 +4603,6 @@ function checkWeightlessRoom(who, switchAt, facing, toWorld) {
   const after = must("status").pos[1];
   expect(after - standing[1] >= ZERO_G_RISEN, `${who}: let go of jump, the player floats on, not falling back to the floor`,
     `${(after - standing[1]).toFixed(2)} up`);
-  // The cookie drifts up slowly, slower still on a busy server: it is looked at again, a little later, a few times.
   let cookieNow = entityAt("@e[type=item,tag=zero_g,limit=1]");
   for (let look = 0; look < ZERO_G_COOKIE_LOOKS && (!cookieNow || cookieNow[1] - cookieFrom[1] < ZERO_G_RISEN); look++) {
     must(`wait ${ZERO_G_WATCH_TICKS}t`);
@@ -5670,8 +4624,6 @@ function checkWeightlessRoom(who, switchAt, facing, toWorld) {
   return Boolean(risen);
 }
 
-// A freighter's club has a gravity switch by its doorway and rubber ducks on its tables; the room goes weightless and
-// back (see checkWeightlessRoom).
 function checkFreighterZeroGravity() {
   ship("freighter");
   const [row] = must("find skyliners:gravity_switch 128 1").rows;
@@ -5682,8 +4634,6 @@ function checkFreighterZeroGravity() {
   }
 }
 
-// A gravity switch set by hand on the wall of a little stone room makes that room weightless and back, and leaves
-// someone standing outside it as heavy as ever.
 function checkGravitySwitchByHand() {
   const [x, z] = [nextSite++ * SITE_APART, STAND_AWAY];
   const out = ZERO_G_ROOM_OUT;
@@ -5713,8 +4663,6 @@ function checkGravitySwitchByHand() {
   must(`server tp @p ${stand.join(" ")}; wait 5t; turn ${WAYS[facing][2] + 180} 0; use ${at.join(",")}; wait 5t`);
 }
 
-// A freighter hovering high over the ground: her club's gravity switch makes it weightless and back as it does on the
-// ground, everyone in it floating with her (see checkWeightlessRoom), its positions among her blocks.
 function checkFreighterZeroGravityInFlight() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5765,7 +4713,6 @@ function checkFreighterCrossbowRack() {
   creative();
 }
 
-// A freighter's rooms filled out with furniture of their own, so none stands bare.
 function checkFreighterFurnishings() {
   ship("freighter");
   for (const [room, pieces] of Object.entries(FURNISHINGS)) {
@@ -5775,17 +4722,10 @@ function checkFreighterFurnishings() {
   }
 }
 
-// A freighter lit all through: no spot inside her that someone could stand in is left unlit, where monsters could
-// spawn, as there were by her thrusters before, and none of her passages looks black.
-// Round a freighter's control head, how far across and how far above it her cockpit under the canopy reaches, in
-// blocks, for wall washers to be looked for in it; and how far below it her canopy's rim reaches, for floor lights.
 const COCKPIT_ACROSS = 6;
 const COCKPIT_ABOVE = 3;
 const COCKPIT_BELOW = 2;
 
-// A freighter's cockpit has no lamp hanging in the air under her canopy. Wall washers there drew their light up a wall
-// that is not there, as pale rectangles over her console; the floor lights that took their place lay on her canopy's
-// glass along its rim, which is drawn as one smooth dome, so they hung in the air either side of her console.
 function checkFreighterCockpitLights() {
   ship("freighter");
   const [{ at_abs: [x, y, z] }] = must("find skyliners:autopilot 128 1").rows;
@@ -5815,8 +4755,6 @@ function checkFreighterLit() {
   }
 }
 
-// A freighter's passenger screens, used aboard her once she flies: one shows the view from her outside cameras, where
-// pressing one once crashed the game reaching for a camera she did not have.
 function checkFreighterScreens() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -5825,8 +4763,6 @@ function checkFreighterScreens() {
   const screens = must(`sable:find ${freighter} skyliners:passenger_screen ${SCREENS_TRIED} side=server`).rows;
   expect(screens.length > 0, "freighter: aboard her flying, she has passenger screens");
   emptyHands();
-  // Each screen in turn until one is reached and pressed: one before a row of seats, as her lookout's nook has, is
-  // stood in front of among the seats and may not be reached from there.
   let pressed;
   for (const screen of screens) {
     pressed = pressScreen(screen.at);
@@ -5839,8 +4775,6 @@ function checkFreighterScreens() {
   must("key left_shift 5t; wait 10t");
 }
 
-// Stands before a passenger screen aboard a flying ship, at a plot position, and presses it: whether it clicked, and how
-// many thuds were heard.
 function pressScreen([sx, sy, sz]) {
   const at = [sx, sy, sz].join(",");
   const [dx, dz] = STEPS[must(`block ${at}`).props?.facing ?? "north"];
@@ -5850,12 +4784,6 @@ function pressScreen([sx, sy, sz]) {
   return { click: heard("*ui.button.click*", since, LOOK_EVERY), thud: played("*note_block.bass*", since).length };
 }
 
-// The Oval Window and the Porthole, each set by hand into an opening in a stone wall as a player would: each goes in
-// whole, filling the opening, the oval window shrinking to fit a smaller one, its inside toward whoever set it and its
-// dome out the far side; its glass dims at a touch with its chime, a block in the hand goes against the wall round its
-// hole without dimming it, and broken in survival it comes out whole, giving back one of itself. An oval window and a
-// porthole set into a hole in a floor from above lie flat in it, their inside up, the oval window shrinking to fit,
-// and come out whole too.
 function checkHandSetWindows() {
   const x0 = nextSite++ * SITE_APART;
   creative();
@@ -5865,20 +4793,16 @@ function checkHandSetWindows() {
     layIntoFloor(id, block, x0 + (HAND_SET_WINDOWS.length + i) * WINDOW_WALLS_APART, wide, along, pieces));
 }
 
-// How many blocks of a window, in a state if given, stand round the player.
 function windowPieces(id, state = "") {
   return must(`find skyliners:${id}${state} ${WINDOW_REACH} 50`).rows.length;
 }
 
-// How many of a window's items lie on the ground round the player or are in their inventory.
 function windowsGivenBack(id) {
   const lying = send(`?server execute if entity @e[type=item,distance=..${WINDOW_REACH},nbt={Item:{id:"skyliners:${id}"}}]`).at(-1).result ?? 0;
   const held = send(`?server clear @p skyliners:${id} 0`).at(-1).result ?? 0;
   return Number(lying) + Number(held);
 }
 
-// One window set by hand into an opening in a stone wall, a row of stone under it, the player in front of it to the
-// north; whether it goes in whole, dims from its glass and not from its collar, and comes out whole.
 function setIntoWall(id, block, x, wide, tall, pieces) {
   const sill = ground + 1;
   must(`server fill ${x - 2} ${ground} 0 ${x + wide + 1} ${sill + tall + 1} 0 stone; server fill ${x} ${sill} 0 ${x + wide - 1} ${sill + tall - 1} 0 air`);
@@ -5890,7 +4814,6 @@ function setIntoWall(id, block, x, wide, tall, pieces) {
   const name = `${id.replaceAll("_", " ")} in a ${wide} by ${tall} opening`;
   expect(windowPieces(block) === pieces && facing === "south", `${name}: set by hand into a wall, it fills it, its inside toward whoever set it`,
     `${windowPieces(block)} of ${pieces} pieces, facing ${facing}`);
-  // On its face toward the player, its inside: as its own model turns it, looking out south, its south face.
   const middle = `${x + Math.floor(wide / 2)},${sill + Math.floor(tall / 2)},0 at 0.5,0.5,1`;
   const used = now();
   must(`use ${middle}; wait 5t`);
@@ -5906,9 +4829,6 @@ function setIntoWall(id, block, x, wide, tall, pieces) {
   creative();
 }
 
-// A block in the hand used on a window's inner face, by its bottom corner on the side away from the wall, outside its
-// hole, and then on its glass: by the corner it is set there, the glass left as it was, and on the glass it dims it and
-// is not set.
 function holdingABlock(id, name, x, sill, middle, pieces) {
   emptyHands();
   must(`server give @p minecraft:oak_planks 2; wait 5t; select 0; use ${x},${sill},0 at ${1 - WINDOW_CORNER},${WINDOW_CORNER},1; wait 5t`);
@@ -5922,8 +4842,6 @@ function holdingABlock(id, name, x, sill, middle, pieces) {
     `${windowPieces(id, "[dim=2]")} of ${pieces} pieces two steps dim, ${inFront} in front of it`);
 }
 
-// A window set by hand into a hole in a stone floor, the player over it looking along the hole; whether it lies flat in
-// it, filling it, its inside up toward them, and comes out whole, giving back one of itself.
 function layIntoFloor(id, block, x, wide, along, pieces) {
   const floor = ground + 3;
   const far = -(along - 1);
@@ -5945,8 +4863,6 @@ function layIntoFloor(id, block, x, wide, along, pieces) {
   creative();
 }
 
-// A freighter's portholes along her long passages: she is built with them down both sides of her, looking out each
-// way, and each lets the sky's light into the passage inside it, which her skin kept dark there before.
 function checkFreighterPortholes() {
   ship("freighter");
   const portholes = must(`find skyliners:porthole 128 ${FREIGHTER_PORTHOLES * 4}`).rows.map((row) => row.at_abs);
@@ -5959,15 +4875,11 @@ function checkFreighterPortholes() {
     dark.length ? `dark inside ${dark.map((at) => at.join(",")).join(" ")}` : "");
 }
 
-// How much of the sky's light reaches the block inside a window looking out the way given, as a block's light.
 function skyLightInside(at, facing) {
   const [dx, dz] = STEPS[facing];
   return must(`block ${at[0] - dx},${at[1]},${at[2] - dz} light`).sky ?? 0;
 }
 
-// A round floor window laid from its item into the ground anywhere: every block of it blends into the grass it took
-// the place of; its panel, set down by it, opens and shuts it; and broken, it all comes out, the grass put back where
-// it was and the window given back.
 function checkFloorWindow() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   const [x, z] = [site.x, site.z];
@@ -5976,7 +4888,6 @@ function checkFloorWindow() {
   emptyHands();
   must(`server tp @p ${x + 0.5} ${ground} ${z - 3.5} 0 40; wait 40t`);
   must("server give @p skyliners:floor_window 1; server give @p skyliners:floor_window_panel 1; wait 5t; select 0");
-  // The window lays itself into the ground under where it is aimed, which Blockpilot's place does not look for.
   send(`place skyliners:floor_window ${x},${ground},${z}`);
   must("wait 10t");
   const laid = must("find skyliners:floor_window 12 100").rows.length;
@@ -5999,9 +4910,6 @@ function checkFloorWindow() {
   creative();
 }
 
-// A round floor window set by hand takes the largest size that fits the face it goes into, in a floor and in a wall
-// alike: the full size on a broad one, three across on a ledge three blocks wide and two on one two wide. Each opens and
-// shuts at a touch of its glass and, broken, comes out whole, the stone put back and the window given back.
 function checkFloorWindowSizes() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   for (let i = 0; i < SIZED_WINDOWS.length; i++) {
@@ -6013,9 +4921,6 @@ function checkFloorWindowSizes() {
   }
 }
 
-// Sets a round floor window by hand into a face of stone so many blocks wide, a floor's or a wall's, at the block
-// given, the player standing with their feet in the block given, on the floor or on a step before the wall, and checks
-// the size it takes there, that it opens and shuts at a touch of its glass, and that, broken, it comes out whole.
 function sizedWindow({ face, wide, size, blocks, at, feet }) {
   const [x, y, z] = at;
   const [low, high] = [Math.floor((wide - 1) / 2), Math.ceil((wide - 1) / 2)];
@@ -6050,9 +4955,6 @@ function sizedWindow({ face, wide, size, blocks, at, feet }) {
   send(`?server kill @e[type=item,distance=..${SIZED_COUNT_REACH}]`);
 }
 
-// A round floor window laid into a floor of gold reaching the floor's very edge, and opened: seen from beside the edge,
-// it shows the floor's own gold side there, as solid as the floor round it, not its grey well or the sky through a
-// side left out.
 function checkFloorWindowEdge() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   const [x, y, z] = [site.x, ground + 6, site.z];
@@ -6070,9 +4972,6 @@ function checkFloorWindowEdge() {
     `red ${round(seen.r)}, green ${round(seen.g)}, blue ${round(seen.b)}`);
 }
 
-// A freighter's beach in her lounge: her round floor window in the middle of its sand, blending into it, loungers,
-// palms, tiki torches and a parasol round it, and its panel, which opens the window onto its shaft down to the glass in
-// her belly.
 function checkFreighterBeach() {
   ship("freighter");
   const windows = must("find skyliners:floor_window 128 100").rows.map((row) => row.at_abs);
@@ -6104,35 +5003,27 @@ function checkFreighterBeach() {
   expect(must(`block ${middle.join(",")}`).props?.open === "false", "freighter: pressed again, it shuts");
 }
 
-// The middle of the block so many blocks back toward her stern from a block of a freighter, her bow lying along the axis
-// and the way given, as bowOf finds them; on the same row, where someone standing there has their feet.
 function backFrom(at, along, bow, back) {
   return at.map((value, axis) => (axis === 1 ? value : value + 0.5 - (axis === along ? bow * back : 0)));
 }
 
-// Whether an LED strip lies near a point, standing there.
 function stripsNear(stand) {
   must(`server tp @p ${stand.join(" ")}; wait 10t`);
   return must(`find skyliners:led_strip ${TIP_STRIPS_NEAR} 1`).rows.length > 0;
 }
 
-// Which way a freighter's bow lies from her middle, whichever way she was laid down: the axis, 0 for x or 2 for z, and
-// the sign along it, toward her cockpit, which stands out ahead of her more than to her side.
 function bowOf(middle) {
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
   const along = Math.abs(head[0] - middle[0]) > Math.abs(head[2] - middle[2]) ? 0 : 2;
   return { along, bow: Math.sign(head[along] - middle[along]) };
 }
 
-// The engines in a freighter's prongs: those standing further ahead of her middle than her rooms reach.
 function prongEngines(middle) {
   const { along, bow } = bowOf(middle);
   return must("find createpropulsion:creative_thruster 128 100").rows.map((row) => row.at_abs)
     .filter((at) => (at[along] - middle[along]) * bow > ROOMS_REACH);
 }
 
-// Whether a potted palm's fronds have room: air beside its crown, a row up, and no parasol beside it, whose canopy
-// would hide its crown.
 function crownInTheOpen([x, y, z]) {
   const beside = Object.values(STEPS).map(([dx, dz]) => [x + dx, y + 1, z + dz]);
   const round = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dz) => [x + dx, y, z + dz]));
@@ -6140,9 +5031,6 @@ function crownInTheOpen([x, y, z]) {
   return crown.every((block) => block?.id?.endsWith("air")) && !ground.some((block) => block?.id === "skyliners:parasol");
 }
 
-// A freighter's outside: she is built with every piece of it, as many as she should have of each at least; and each
-// outside fitting, put up by hand on a floor, on a wall and under a ceiling, takes the shape for where it went, as a
-// player clicking there would expect.
 function checkFreighterExterior() {
   const site = ship("freighter");
   for (const [id, least] of EXTERIOR_PIECES) {
@@ -6159,9 +5047,6 @@ function checkFreighterExterior() {
   FITTINGS_PUT_UP.forEach((id, i) => putUpEveryWay(id, x0 + i * STAND_APART, z0));
 }
 
-// A freighter's outside meets her hull: every fitting, light strip and navigation light, and her laser cannon, stands
-// against a whole block of her, face to face. Her skin is cut to her curve, and each piece used to stand on the edge of
-// its block over that cut, with a gap all round it under it.
 function checkFreighterExteriorFlush() {
   ship("freighter");
   const pieces = RESTING_PIECES.flatMap((id) => must(`find skyliners:${id} 128 ${RESTING_MOST}`).rows.map((row) => row.at_abs));
@@ -6172,7 +5057,6 @@ function checkFreighterExteriorFlush() {
     `${off.length} of ${pieces.length} stand off it${off.length ? `, as ${off.slice(0, 4).join("; ")}` : ""}`);
 }
 
-// The server's blocks at the positions given, read a script at a time.
 function readBlocks(positions) {
   const replies = [];
   for (let from = 0; from < positions.length; from += READS_AT_ONCE) {
@@ -6182,8 +5066,6 @@ function readBlocks(positions) {
   return replies;
 }
 
-// The block a piece of a ship's outside stands against: a light the way away from where it shines, a fitting under it
-// on a floor, over it under a ceiling, and behind it on a wall.
 function restsAgainst(at, piece) {
   const props = piece.props ?? {};
   const mount = piece.id?.endsWith("nav_light") ? "light" : props.mount ?? "floor";
@@ -6192,21 +5074,16 @@ function restsAgainst(at, piece) {
   return at.map((value, axis) => value + away[axis]);
 }
 
-// Whether a block is solid and whole, neither air nor skin cut to a curve: skin's shape 0, in its two parts, is whole.
 function wholeBlock(reply) {
   const props = reply?.props ?? {};
   return Boolean(reply?.id) && !reply.id.endsWith("air") && Number(props.shape_high ?? 0) === 0 && Number(props.shape_low ?? 0) === 0;
 }
 
-// How many blocks of the mod's of an id stand in the world round the player: Blockpilot gives the total only when there
-// are more than it lists.
 function found(id) {
   const reply = must(`find skyliners:${id} 128 1`);
   return reply.count ?? reply.rows.length;
 }
 
-// One fitting put up by hand as a player would, each way it goes up: standing on the ground, on the stand's wall and
-// under its overhang; whether each took the shape for where it went.
 function putUpEveryWay(id, x, z, mounts = ["floor", "wall", "ceiling"]) {
   emptyHands();
   must(`server give @p skyliners:${id} 3; wait 5t; select 0`);
@@ -6222,9 +5099,6 @@ function putUpEveryWay(id, x, z, mounts = ["floor", "wall", "ceiling"]) {
   }
 }
 
-// A furnished zeppelin's upper deck has a rail along its front edge out to her hull: walking forward off the deck past
-// the end of the wall with the fleet's paintings, the player is stopped at the edge. They stepped off its front corners
-// and fell four blocks into the dark among her girders.
 function checkZeppelinDeckFront() {
   ship("furnished_zeppelin");
   const wall = must("find skyliners:cabin_partition 128 400").rows.map((row) => row.at_abs);
@@ -6253,10 +5127,6 @@ function checkZeppelinDeckFront() {
     `at y ${round(there[1])}, the deck's floor under y ${floor + 1}`);
 }
 
-// Nothing on a zeppelin's outside hangs in the air off her hull, plain, furnished or festive, at either size: every light,
-// the festive wreath and her engine cars' struts sit on her cover. With the fault the cover behind them was cut back to
-// her curve, and the bulbs along her crown, her navigation lights, the floodlights under her keel, the festive fairy
-// lights and wreath, and her engine cars, whose struts met a slope, stood off it with daylight between them.
 function checkZeppelinOutsideFixed() {
   for (const what of ["zeppelin", "furnished_zeppelin", "festive_zeppelin"]) {
     for (const size of ZEPPELIN_SIZES) {
@@ -6269,10 +5139,6 @@ function checkZeppelinOutsideFixed() {
   }
 }
 
-// A zeppelin's flank screens are solid where their pictures are drawn and nothing of her stands out through them, plain,
-// furnished or festive, at either size. With the fault the screens were only drawn, a little off her cover, so a player
-// flew straight into the picture, and the festive fairy lights on the rings the screens cross stood out through them,
-// flickering half in front of the picture and half behind it.
 function checkZeppelinFlankScreens() {
   for (const what of ["zeppelin", "furnished_zeppelin", "festive_zeppelin"]) {
     for (const size of ZEPPELIN_SIZES) {
@@ -6286,8 +5152,6 @@ function checkZeppelinFlankScreens() {
   }
 }
 
-// A furnished zeppelin's secret techno room, kept dark for its lights: nothing spawns in it, so no monster waits there
-// for whoever opens the hatch. Its dance floor and walls let monsters spawn on them, as no other block of hers does.
 function checkZeppelinClubSpawns() {
   const site = ship("furnished_zeppelin");
   const floor = [CLUB_LOOK_ALONG / 2, CLUB_LOOK_ALONG, 3 * CLUB_LOOK_ALONG / 2].map((along) => {
@@ -6305,8 +5169,6 @@ function checkZeppelinClubSpawns() {
     `${room.spawnable} spots, ${room.unlit} unlit, first ${room.first || "none"}`);
 }
 
-// Fittings hung from a ceiling or fixed to a wall, put up by hand: set down on a bare floor each is refused, where it
-// stood in the air, a cord hanging from nothing or a plaque floating; on its own mount it goes up.
 function checkMountedOnly() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   creative();
@@ -6318,8 +5180,6 @@ function checkMountedOnly() {
   MOUNTED_ONLY.forEach(([id, mount], i) => putUpOnly(id, x0 + i * STAND_APART, z0, mount));
 }
 
-// Puts a fitting up by hand on a bare floor, where it is to be refused, and on its own mount, where it is to go up, at
-// the spots before a stand as putUpEveryWay uses them.
 function putUpOnly(id, x, z, mount) {
   emptyHands();
   must(`server give @p skyliners:${id} 3; wait 5t; select 0`);
@@ -6336,9 +5196,6 @@ function putUpOnly(id, x, z, mount) {
   expect(mounted.includes(id), `${name}: put up on a ${mount}, it goes up`, mounted);
 }
 
-// An orrery hung up by hand in a room built up in the open, a ceiling over it and a glass floor under it, draws no
-// planetarium's sky round it: the ground far under the floor passed for her dome's ring of ceiling, and a cone of night
-// sky filled the room. Hung in a rocket's nose, it draws her planetarium's sky over her cockpit still.
 function checkOrrerySky() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   creative();
@@ -6358,8 +5215,6 @@ function checkOrrerySky() {
   expect(inNose?.sky, "orrery: in a rocket's nose, it draws her planetarium's sky", `seen ${inNose?.seen}, sky ${inNose?.sky}`);
 }
 
-// Whether the orrery nearest the player draws its planetarium's sky, looked at from so far off its block: the player
-// stood there and the camera there, looking at it a while, as only an orrery drawn has its dome found.
 function skyOf([x, y, z], [dx, dy, dz]) {
   const eye = [x + 0.5 + dx, y + dy, z + 0.5 + dz];
   must(`server tp @p ${eye.join(" ")}; camera at ${eye.join(",")} look ${x + 0.5},${y + 0.5},${z + 0.5}; wait ${ORRERY_LOOK_TICKS}t`);
@@ -6368,9 +5223,6 @@ function skyOf([x, y, z], [dx, dy, dz]) {
   return read;
 }
 
-// A basketball hoop on its stand, set down on a floor: walking into it from the ring's side in survival, the player is
-// stopped by its stand. Its base, pole and backboard each rose less than a step, so the player climbed them like
-// stairs, over its top and down its far side.
 function checkHoopStand() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   creative();
@@ -6384,9 +5236,6 @@ function checkHoopStand() {
   expect(rose <= HOOP_STEP_MOST, "hoop: walking into its stand on a floor, the player is stopped, not stepped up it", `rose ${round(rose)} blocks`);
 }
 
-// A freighter's galleries: the fleet's models, the freighter's own among them, along the tube out to her cockpit, and
-// space posters on the wall of the tunnel down her port prong, both farther out from her middle than any room's wall
-// (her lounge's shelves have models too, and the walls across her beam the fleet's paintings).
 function checkFreighterGallery() {
   ship("freighter");
   const [{ at_abs: middle }] = must("find skyliners:laser_cannon 128 1").rows;
@@ -6402,8 +5251,6 @@ function checkFreighterGallery() {
     `${standing.length} of ${ahead.length} stand in the open${standing.length ? `, as at ${standing[0].join(",")}` : ""}`);
 }
 
-// A freighter's middle and her prongs' tips: the laser cannon on her axis, and the thrusters in the tips, her retros and
-// nose jets, the furthest of all her thrusters from her middle, the furthest first.
 function prongThrusters() {
   const [{ at_abs: middle }] = must("find skyliners:laser_cannon 128 1").rows;
   const reach = (at) => Math.hypot(at[0] - middle[0], at[2] - middle[2]);
@@ -6411,17 +5258,12 @@ function prongThrusters() {
   return { middle, tips: thrusters.slice(0, PRONG_THRUSTERS) };
 }
 
-// A point so many blocks back from a block toward a freighter's middle, down the length of her prong, at the block's
-// floor: where someone stands in the tunnel looking out along it to the block.
 function backToward(middle, at, blocks) {
   const [dx, dz] = [middle[0] - at[0], middle[2] - at[2]];
   const along = Math.abs(dz) >= Math.abs(dx) ? [0, Math.sign(dz)] : [Math.sign(dx), 0];
   return [at[0] + 0.5 + along[0] * blocks, at[1], at[2] + 0.5 + along[1] * blocks];
 }
 
-// A freighter's thrusters in her prongs' tips, her retros and her nose jets, boxed in behind her engine bays: aimed at
-// from down the tunnel, the crosshair rests on the bay, never on a thruster, and a survival player's pickaxe at what it
-// rests on breaks nothing. Her nose jets stood bare on the tunnels' floors before, creative blocks there for the taking.
 function checkFreighterEngineBays() {
   ship("freighter");
   const { middle, tips } = prongThrusters();
@@ -6442,10 +5284,6 @@ function checkFreighterEngineBays() {
   }
 }
 
-// A freighter's smugglers' hold, as a child would find it: down her starboard prong the tunnel ends at a wall whose one
-// brass rivet chimes now and then as you stand near it; knocked on, the panel beside it sounds hollow but stays shut;
-// the rivet pressed, the panel swings open with a hiss onto a den with a chest of loot; it shuts again by itself once
-// nobody stands in its doorway; and from inside it is pushed open by hand, so nobody is ever shut in.
 function checkFreighterSmugglerHold() {
   ship("freighter");
   const [rivet] = must("find skyliners:loose_rivet 128 1").rows;
@@ -6478,9 +5316,6 @@ function checkFreighterSmugglerHold() {
   expect(open(), "freighter: from inside her den, the panel is pushed open by hand");
 }
 
-// The secret panel and the loose rivet set up by hand away from any ship, as a player makes a secret door: the panel
-// stands in a gap in a stone wall and the rivet goes on the wall beside it; pressed, the rivet swings the panel open,
-// and pressed again shuts it. The rivet goes on a floor and under a ceiling too, a rivet's head on each.
 function checkSecretPanelByHand() {
   const x = nextSite++ * SITE_APART;
   creative();
@@ -6501,8 +5336,6 @@ function checkSecretPanelByHand() {
   expect(panel().props?.open === "true", "secret panel: the rivet beside it pressed, it swings open");
   must(`wait 30t; use ${x + 1},${ground + 1},-1; wait 10t`);
   expect(panel().props?.open === "false", "secret panel: the rivet pressed again, it shuts");
-  // Opened once more, and pushed shut by hand by whoever stands in its doorway: it would shut them inside its solid
-  // blocks, hurting them, so it waits for them with a chime.
   must(`wait 30t; use ${x + 1},${ground + 1},-1; wait 10t`);
   survival();
   must(`server tp @p ${x + 0.5} ${ground} 0.5 180 0; wait 5t`);
@@ -6515,9 +5348,6 @@ function checkSecretPanelByHand() {
   creative();
 }
 
-// A freighter's port prong a lookout: a seat faces a porthole down its tunnel, and at its tip, past her nose jet's
-// housing, a row of seats faces a screen of her outside cameras. Her port retro is the one further from her cockpit's
-// control head, out on her starboard side, and what is nearer her starboard retro, her cockpit among it, is left out.
 function checkFreighterLookout() {
   ship("freighter");
   const { middle, tips } = prongThrusters();
@@ -6531,10 +5361,6 @@ function checkFreighterLookout() {
     `${seats.length} blocks of seats, ${screens.length} screens`);
 }
 
-// Steel girders put down by hand next to each other, as a player starts a frame: the first, put down on the ground,
-// stands up on its footing as a pillar; one put on top runs on up as one column with it; one put against the column's
-// side lies out from it, the two bolted together there; and the one on top broken again, the others let go of it.
-// Girders used to overlap and clash where they met, and one on the ground read as a beam lying on its side.
 function checkGirdersJoin() {
   const [x, z] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -6546,7 +5372,6 @@ function checkGirdersJoin() {
   must(`server tp @p ${x + 2.5} ${ground} ${z - 2.5} 30 20; wait 10t`);
   send(`place skyliners:steel_girder ${x + 1},${ground + 1},${z}`);
   const [foot, top, beam] = [[x, ground, z], [x, ground + 1, z], [x + 1, ground + 1, z]].map((at) => must(`block ${at.join(",")} side=server`));
-  // Blockpilot leaves a property at its default off: a girder stands up and joins nothing unless it says.
   const joint = (girder, way) => girder.props?.[way] ?? "none";
   const axis = (girder) => girder.props?.axis ?? "y";
   const girders = [foot, top, beam].filter((girder) => girder.id === "skyliners:steel_girder").length;
@@ -6556,7 +5381,6 @@ function checkGirdersJoin() {
     `along ${axis(top)}, joined ${joint(foot, "up")} and ${joint(top, "down")}`);
   expect(axis(beam) === "x" && joint(beam, "west") === "girder" && joint(top, "east") === "girder", "steel girder: one put against the column's side lies out from it, bolted to it",
     `along ${axis(beam)}, its end ${joint(beam, "west")}, the column's side ${joint(top, "east")}`);
-  // The top one broken again, nothing beside it is left joined to the air.
   must(`server tp @p ${x - 1.5} ${ground} ${z - 2.5} -30 20; wait 10t`);
   send(`mine ${x},${ground + 1},${z}`);
   const [bare, loose] = [[x, ground, z], [x + 1, ground + 1, z]].map((at) => must(`block ${at.join(",")} side=server`));
@@ -6564,8 +5388,6 @@ function checkGirdersJoin() {
     `the column's top ${joint(bare, "up")}, the beam's end ${joint(loose, "west")}`);
 }
 
-// The beach's tiki torch and the floor window's panel, put up by hand on the ground and on a wall, each take a shape of
-// their own there: a torch standing tall or held out on a bracket, a panel on its post or flat in its rim.
 function checkBeachOnWalls() {
   const [x0, z0] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -6574,10 +5396,6 @@ function checkBeachOnWalls() {
   BEACH_ON_WALLS.forEach((id, i) => putUpEveryWay(id, x0 + i * STAND_APART, z0, ["floor", "wall"]));
 }
 
-// A freighter's bowling lane down her starboard prong, played as a player would: a ball taken from the ball return at
-// its head, bowled from the middle of the lane straight at the rack of ten, knocks pins down with a clatter, the head
-// pin among them; the ball goes back down the return by itself; and a few seconds later the pinsetter has stood every
-// pin up again.
 function checkFreighterBowling() {
   ship("freighter");
   const [ballReturn] = must("find skyliners:ball_return 128 1").rows;
@@ -6604,7 +5422,6 @@ function checkFreighterBowling() {
   const held = must("inv").rows.some((row) => row.item === "skyliners:bowling_ball");
   expect(held && Boolean(heard("skyliners:bowling_roll", took, LOOK_EVERY)), "freighter: used, her ball return hands over a bowling ball with a rumble");
   const yaw = Math.round((Math.atan2(tx, -tz) * 180) / Math.PI);
-  // Written with decimals: a whole number in a command is taken as the middle of its block, half a block off the line.
   must(`server tp @p ${(hx + tx * BOWL_FROM).toFixed(2)} ${ry + 0.1} ${(hz + tz * BOWL_FROM).toFixed(2)} ${yaw} 0; wait 10t; select 0`);
   const corners = [0, 2].map((axis) => pins.map((row) => row.at_abs[axis]));
   const rack = () => read([Math.min(...corners[0]), ry, Math.min(...corners[1])], [Math.max(...corners[0]), ry, Math.max(...corners[1])]);
@@ -6623,9 +5440,6 @@ function checkFreighterBowling() {
     `${standing} of ${BOWLING_PINS} standing, the ball ${gone ? "gone back" : "still out"}`);
 }
 
-// A bowling pin, a lane's boards and a ball return put up by hand away from any ship: the pin stands on a floor and is
-// refused on a wall, where a pin makes no sense; set down on the boards it stands on a square of them; and the ball
-// return takes a shape of its own on a floor and on a wall.
 function checkBowlingByHand() {
   const [x0, z0] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -6657,7 +5471,6 @@ function checkBowlingByHand() {
     `${onLane.id} on_lane=${onLane.props?.on_lane}`);
 }
 
-// A freighter lifting off takes all of her outside along: no piece of it is left on the ground where she stood.
 function checkFreighterExteriorLiftOff() {
   layDown("freighter");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -6668,17 +5481,11 @@ function checkFreighterExteriorLiftOff() {
   expect(left.length === 0, "freighter: lifting off, she leaves none of her outside behind", left.join(", "));
 }
 
-// How many blocks of her legs a freighter flying carries, by id: their struts, their foot plates and her ramp's call
-// button on one of them.
 function legBlocks(freighter) {
   const count = (id, most) => must(`sable:find ${freighter} skyliners:${id} ${most} side=server`).rows.length;
   return { struts: count("landing_gear", 100), feet: count("zeppelin_fabric", 100), button: count("ramp_button", 1) };
 }
 
-// A freighter's landing legs, watched from the ground: she is built with a bay where each leg meets her belly; once
-// she is well clear of the ground her legs draw up into it, no strut, foot plate or call button left hanging under
-// her; set to land, they are down again before her feet touch the ground, and she stands level on them, every block of
-// them back. Her legs used to hang under her all through every flight.
 function checkFreighterLegs() {
   layDown("freighter");
   const bays = found("leg_bay");
@@ -6712,8 +5519,6 @@ function checkFreighterLegs() {
     `${back.struts} of ${built.struts} struts, ${back.feet} of ${built.feet} foot plates, ${back.button} of ${built.button} button`);
 }
 
-// A freighter built with her legs fixed, the server config's freighter.retractingLegs off, as one built before her legs
-// drew up has them: she has no bays, flies with her legs down all the while and comes down on them as ever.
 function checkFreighterFixedLegs() {
   must("config skyliners server freighter.retractingLegs false");
   try {
@@ -6736,7 +5541,6 @@ function checkFreighterFixedLegs() {
   }
 }
 
-// A freighter's deck robot: walked up to, it chirps hello; touched, it trills back.
 function checkFreighterRobot() {
   ship("freighter");
   const robots = must(`find skyliners:deck_robot 128 ${FREIGHTER_ROBOTS + 1}`).rows;
@@ -6760,7 +5564,6 @@ function checkFreighterRobot() {
   expect(heard("skyliners:robot_trill", touched, ROBOT_HEARD_TICKS), "freighter: touched, her deck robot trills back");
 }
 
-// Lifts a freighter laid down off her legs to cruise, and puts the player aboard her, so she stays loaded flying off.
 function rideFreighterUp(head) {
   must(`skyliners:autopilot fly altitude=${head[1] + FREIGHTER_CLIMB} speed=0`, BUILD_SECONDS);
   const up = waitForReport(freighterReport, (report) => report.phase === "cruise", FREIGHTER_UP_TICKS);
@@ -6774,7 +5577,6 @@ function rideFreighterUp(head) {
   return true;
 }
 
-// Sends a freighter to land at a pin and says whether she came down level near it; her report once down.
 function landFreighterAt(head, x, z, where) {
   const since = now();
   must(`skyliners:autopilot fly altitude=${head[1] + FREIGHTER_CLIMB} speed=${DRAG_CRUISE} pin=${x},${z} land=true`);
@@ -6793,8 +5595,6 @@ function landFreighterAt(head, x, z, where) {
   return down;
 }
 
-// A rocket in flight: the countdown runs out, her engines fall silent with her, and whoever stood aboard floats down
-// unhurt under their parachute.
 function checkRocketSelfDestructInFlight() {
   layDown("rocket");
   const [{ at_abs: head }] = must("find skyliners:autopilot 128 1").rows;
@@ -6820,14 +5620,12 @@ function checkRocketSelfDestructInFlight() {
   creative();
 }
 
-// A curtain's piece as a command puts it up: one of a wall of them, facing north, joined to the rest.
 function curtainPiece(across, up, open) {
   const joined = { left: across > 0, right: across < CURTAIN_ACROSS - 1, down: up > 0, up: up < CURTAIN_UP - 1 };
   const props = Object.entries(joined).map(([name, value]) => `${name}=${value}`).join(",");
   return `skyliners:cabin_curtain[facing=north,open=${open},${props}]`;
 }
 
-// Hangs a curtain at the site, wider than anyone parts, and gives the column to walk through.
 function hangCurtain(site, open) {
   for (let across = 0; across < CURTAIN_ACROSS; across++) {
     for (let up = 0; up < CURTAIN_UP; up++) {
@@ -6843,14 +5641,11 @@ function takeDownCurtain(site) {
 
 const curtainOpen = (x, y, z) => read([x, y, z], [x, y, z]).get(key(x, y, z))?.includes("open=true") ?? false;
 
-// Walks at a curtain from the south in survival mode, and stops with the player's middle in it.
 function walkInto(x, z) {
   must(`server gamemode survival @p; server tp @p ${x + 0.5} ${ground} ${z + CURTAIN_RUN_UP + 0.5}; turn 180 0; wait 20t`);
   must(`move forward ${CURTAIN_WALK_TICKS}t`);
 }
 
-// On the ground: it parts round whoever walks through and nowhere else, with a swish, and shuts behind them; drawn open
-// by hand it stays open. Aboard an airliner too, where its blocks and the player are in different frames.
 function checkCurtainParts() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   creative();
@@ -6889,7 +5684,6 @@ function checkCurtainSwitchedOff(site) {
   }
 }
 
-// Walks through a curtain of a furnished airliner assembled and standing still, its blocks in Sable's plot.
 function checkCurtainPartsAboard() {
   layDown("furnished");
   board();
@@ -6919,13 +5713,8 @@ function checkCurtainPartsAboard() {
   must(`server tp @p 0 ${ground} 0`);
 }
 
-// How far past where an airliner built facing east was laid down the player stands to look over her fin, in blocks: her
-// tail ends about 145 blocks on, beyond the 128 a find reaches.
 const FIN_LOOK_FROM = 100;
 
-// An airliner built facing east has the lifting layer down the middle of her fin facing out of her sides, as one built
-// facing north does. Create Propulsion's wing never turned with her, so on her it faced along her and stood edge-on in
-// rows: a fin of grey slats with the sky between them.
 function checkFinTurnsWithTheAirliner() {
   const site = { x: nextSite++ * SITE_APART, z: 0 };
   creative();
@@ -6939,17 +5728,12 @@ function checkFinTurnsWithTheAirliner() {
     `${outOfHerSides} face out of her sides, ${alongHer} along her`);
 }
 
-// Where an airliner laid down facing north has her tailplane, from where she was laid down, in blocks: across, up from
-// the ground and back.
 const TAILPLANE_ACROSS = 36;
 const TAILPLANE_FROM_UP = 10;
 const TAILPLANE_TO_UP = 22;
 const TAILPLANE_FROM_BACK = 110;
 const TAILPLANE_TO_BACK = 160;
 
-// An airliner's tailplane is one surface out to its tips: where its lifting layer, a thin plate in the middle of its
-// block, steps up a row toward the tip, both columns either side of the step are closed with skin. The outer part of
-// it was left a row up beside the rest with an open slot between, as if it floated off the end of the tailplane.
 function checkTailplaneSteps() {
   const site = ship("airliner");
   const blocks = read([site.x - TAILPLANE_ACROSS, ground + TAILPLANE_FROM_UP, site.z - TAILPLANE_TO_BACK],
@@ -6968,14 +5752,9 @@ function checkTailplaneSteps() {
     `${open.length} of ${steps.length} open, the first at ${open[0]?.at ?? "none"}`);
 }
 
-// How far round the player an airliner's windscreen glass is looked for, in blocks, and how many of its blocks at most.
 const WINDSCREEN_REACH = 128;
 const WINDSCREEN_MOST = 1000;
 
-// An airliner's windscreen posts, the hull standing between panes of its glass, each run unbroken from the hull under
-// the glass to the hull over it: at a post's station along her nose, on its side, no glass crosses it. The posts
-// beside the pilots stopped a row short of the top, where her nose curves in over them, and glass ran on across above
-// them, so from the flight deck each ended in mid-air in the windscreen.
 function checkWindscreenPosts() {
   ship("airliner");
   const glass = must(`find skyliners:cockpit_glass ${WINDSCREEN_REACH} ${WINDSCREEN_MOST}`).rows.map((row) => row.at_abs);
@@ -7001,26 +5780,15 @@ function checkWindscreenPosts() {
     `${posts.size} posts, ${across.length} blocks of glass across them, the first at ${across[0]?.join(",") ?? "none"}`);
 }
 
-// Walking along the hull into an airliner's open passenger door, flat against it beside the doorway: how long the door
-// takes to swing open, and to swing shut once used again with nobody in its way, in ticks; how far beyond its panel's
-// far edge the player starts, in blocks; how long they walk at it, in ticks; and how far past that edge toward the
-// doorway the middle of them may get, in blocks (stopped, it is half their width short of it).
 const PANEL_OPEN_TICKS = 40;
 const PANEL_SHUT_TICKS = 40;
 const PANEL_RUN_UP = 1.5;
 const PANEL_WALK_TICKS = 30;
 const PANEL_PAST_MOST = 0;
-// How far out of the doorway the open panel's far edge stands, across from the doorway's left edge, in blocks: two
-// columns and a little past it on its hinge's side.
 const PANEL_FAR_EDGE = { left: -2.05, right: 4.05 };
-// How many blocks wide a plug door is, and how far out from it the player steps to be out of its way, in blocks.
 const DOOR_COLUMNS = 2;
 const PANEL_STEP_AWAY = 6;
 
-// An airliner's door at the top of her stairs, opened from there, stops whoever walks into its panel, swung round flat
-// against the hull beside the doorway as it is, and its blocks go once it is shut again. With the fault an open door
-// had nothing to bump into but a sliver across its doorway, and the player walked straight through its panel at the
-// top of the stairs.
 function checkDoorPanelSolid() {
   ship("airliner");
   const steps = must("find skyliners:airstair_step 128 1000 side=server").rows.map((row) => row.at_abs);
@@ -7042,7 +5810,6 @@ function checkDoorPanelSolid() {
   must(`fly off; server tp @p ${top[0] + 0.5} ${top[1] + 1} ${top[2] + 0.5} ${facingDoor} 0; wait 20t; ${use}; wait ${PANEL_OPEN_TICKS}t`);
   const opened = must(`block ${at.join(",")} side=server`).props.open === "true";
   expect(opened, "airliner: her door at the top of her stairs opens");
-  // Across from the doorway's left edge and out from the middle of its blocks, in the world.
   const point = (across, outward) => [0, 1].map((i) => at[i * 2] + 0.5 + right[i] * (across - 0.5) + out[i] * outward);
   const [sx, sz] = point(PANEL_FAR_EDGE[props.hinge] + side * PANEL_RUN_UP, 1);
   const yaw = Math.atan2(side * right[0], -side * right[1]) * 180 / Math.PI;
@@ -7052,7 +5819,6 @@ function checkDoorPanelSolid() {
   const past = side * (PANEL_FAR_EDGE[props.hinge] - across);
   expect(opened && past <= PANEL_PAST_MOST, "airliner: walking along her hull into her open door, its panel stops the player",
     `${round(past)} blocks past its far edge toward the doorway`);
-  // Standing at the top of the stairs is in the door's way: it waits, its panel still there, until they step down.
   must(`fly off; server tp @p ${top[0] + 0.5} ${top[1] + 1} ${top[2] + 0.5} ${facingDoor} 0; wait 20t; ${use}; wait 10t`);
   const held = must("find skyliners:parked_panel 16 20 side=server").rows.length;
   expect(held > 0, "airliner: waiting to shut while someone stands in its way, her door's panel still stops them", `${held} blocks`);
@@ -7062,13 +5828,6 @@ function checkDoorPanelSolid() {
   expect(left === 0, "airliner: shut again, her door's panel leaves nothing in the air beside the doorway", `${left} blocks left`);
 }
 
-// Where an airliner stood, looked down on once she is assembled to fly: how long after her autopilot is set to fly, in
-// ticks, so her Physics Assembler has assembled her and the glue she leaves has been swept up; how far up over the
-// ground it is looked from and how far round, in blocks, the look's cube floored by the first row of air over the flat
-// world's ground and reaching past her nose, wingtips and tail; how far ahead of where she is laid down her middle
-// lies, how far back her tail and how far ahead her nose, in blocks; how far behind where she is laid down a second
-// airliner is laid, in blocks, past her tail and the look but within reach of the sweep of her glue; and how many
-// leftovers are named.
 const ASSEMBLED_LOOK_TICKS = 200;
 const PATCH_LOOK = 96;
 const PATCH_MIDDLE_AHEAD = 75;
@@ -7077,17 +5836,11 @@ const PATCH_NOSE_ROOM = 5;
 const SECOND_BEHIND = 175;
 const PATCH_NAMED = 5;
 
-// An airliner assembled to fly takes all of herself along: nothing of hers is left in the world where she stood, no
-// block and no stretch of the Super Glue she was built with, while a second airliner laid just behind her keeps all of
-// its own glue, to take its own blocks along when it flies. With the fault one stretch of her glue, its spot in the
-// open air over her starboard wing, stayed behind unseen at every take-off, and would glue whatever was built there.
 function checkNothingLeftBehind() {
   const site = layDown("airliner");
   const behind = site.z - SECOND_BEHIND;
   standToBuild(site.x, behind);
   must("skyliners:build airliner", BUILD_SECONDS);
-  // Each held loaded, so every stretch of glue in it is counted wherever the player is; one at a time, as a single
-  // forceload holds so many chunks at most.
   const [west, east] = [site.x - PATCH_LOOK, site.x + PATCH_LOOK];
   const patches = [[site.z - PATCH_TAIL, site.z + PATCH_NOSE_ROOM], [behind - 2 * PATCH_LOOK, behind]];
   patches.forEach(([from, to]) => must(`server forceload add ${west} ${from} ${east} ${to}`));
@@ -7113,11 +5866,6 @@ function checkNothingLeftBehind() {
     `${secondAfter} of ${secondBefore} stretches`);
 }
 
-// An airliner flying on her autopilot with nobody aboard and someone flying after her: how long after she is set flying
-// her take-off and climb take, in ticks, before they leave her; how far behind her middle they keep, in blocks, first
-// past where the land under all of her is still simulated round them (some 130 blocks at a simulation distance of ten
-// chunks, 165 at twelve), then past the farthest anyone sees the land, 32 chunks; how often they look whether she is
-// there, in ticks, and how many times at each; and how far round them she is looked for, in blocks.
 const ALONE_CLIMB_TICKS = 600;
 const ALONE_BEHIND = 200;
 const ALONE_FAR_BEHIND = 560;
@@ -7125,11 +5873,6 @@ const ALONE_LOOK_TICKS = 10;
 const ALONE_LOOKS = 10;
 const ALONE_SIGHT = 800;
 
-// An airliner flying on her autopilot with nobody aboard stays in sight of someone flying after her, even past the
-// farthest anyone sees the land. With the fault, once she drew so far ahead that the land under all of her was no
-// longer simulated round anyone, Sable let her go, frozen where she was and gone from sight, and loaded her again as
-// they caught up: seen from a freighter flying after her, she blinked in and out of view a second at a time. And any
-// ship went out of sight 320 blocks off, though the land past it could be seen out to 512.
 function checkAirlinerFlyingAlone() {
   layDown("airliner");
   board();
@@ -7147,8 +5890,6 @@ function checkAirlinerFlyingAlone() {
     `in sight at ${far.seen} of ${ALONE_LOOKS} looks, ${ALONE_FAR_BEHIND} blocks behind her`);
 }
 
-// Keeps so far behind a flying ship's middle along her heading, as Minecraft yaw, looking each time whether she is in
-// sight: how many times she was, and where the server last had her, from where she was first.
 function followAlone(ship, from, yaw, behind) {
   const [east, south] = [-Math.sin(yaw * Math.PI / 180), Math.cos(yaw * Math.PI / 180)];
   let at = from;
@@ -7163,18 +5904,11 @@ function followAlone(ship, from, yaw, behind) {
   return { seen, at };
 }
 
-// An airliner left flying with nobody near (everyone UNATTENDED_AWAY off): how long she has to come down and stop on
-// the ground, in ticks; how often she is looked at meanwhile, in ticks, often enough to see her slow to a stop before
-// she is let go; how far over the ground she may be when stopped, in blocks; and slower than what, in blocks a second,
-// she has stopped.
 const AIRLINER_DOWN_TICKS = 2400;
 const AIRLINER_DOWN_LOOK = 5;
 const AIRLINER_DOWN_AGL = 3;
 const AIRLINER_STOPPED = 1;
 
-// An airliner left flying with nobody near, kept loaded as she flies, comes down by herself on the ground and rolls to
-// a stop there, rather than flying on for ever, coming down where the land under her is not loaded and sinking through
-// it, or freezing where she was as her wheels touched, let go still rolling.
 function checkAirlinerUnattendedFarOff() {
   const site = layDown("airliner");
   board();
@@ -7198,11 +5932,6 @@ function checkAirlinerUnattendedFarOff() {
   must(`server tp @p 0 ${ground} 0`);
 }
 
-// A cabin archway seen straight on: how far out from its wall the camera stands, in blocks; how far round each spot its
-// brightness is read, in blocks; where in its two upper corners, beside the curve, the spots are, in blocks in from its
-// outer edges and down from its top, clear of the seam along it; how bright a spot must be to be the cream wall there
-// and not something in front of it, a luma from 0 to 255; and how far apart the brightest and darkest spot of a corner
-// may be, which the texture's own speckle stays well within.
 const ARCH_LOOK_OUT = 4.5;
 const ARCH_SPOT = 0.04;
 const ARCH_ACROSS = [0.1, 0.4, 0.7];
@@ -7210,9 +5939,6 @@ const ARCH_DOWN = [0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
 const ARCH_CREAM = 100;
 const ARCH_MOST_SPREAD = 6;
 
-// The cream wall beside each of an airliner's cabin archways is lit evenly, seen from either side. With the fault the
-// flat wall round the curve, drawn as a fan of thin slivers, had each sliver's corners darkened by its own outline, so
-// light and dark rays fanned out across the wall from the arch.
 function checkArchWallsEven() {
   ship("furnished");
   const pieces = must("find skyliners:cabin_arch 128 400 side=server").rows.map((row) => row.at_abs);
@@ -7226,9 +5952,6 @@ function checkArchWallsEven() {
     uneven.map((corner) => `${corner.at}: ${corner.lumas.map(round).join(" ")}`).join("; "));
 }
 
-// The brightness of the spots in an archway's two upper corners, seen straight on from in front of one face of its wall
-// (at z), each corner's spots on the cream wall, and where it is; a corner something stands in front of has none, and
-// so do both where anything stands between them and the camera.
 function archCorners(archway, face) {
   const [left, right] = [Math.min(...archway.map(([x]) => x)), Math.max(...archway.map(([x]) => x)) + 1];
   const top = Math.max(...archway.map(([, y]) => y)) + 1;
@@ -7247,15 +5970,8 @@ function archCorners(archway, face) {
     .map((corner) => ({ ...corner, lumas: corner.lumas.every((luma) => luma >= ARCH_CREAM) ? corner.lumas : [] }));
 }
 
-// How far over the ground an airliner laid down stands the line between her two rows of windows, in blocks: her main
-// deck's are 12 and 13 up, her upper deck's 18 to 20.
 const WINDOW_DECKS_SPLIT = 15;
 
-// An airliner's cabin windows, each one straight pane: every window's panes, plain or cut to the curve, stand in one
-// column on their side of her, cut alike, each deck's window at a station straight up and down. With the fault, toward
-// her tail, where the hull curves two ways at once, a window ran on out over slivers of window stepping across the
-// curve beside it, each framed again and seen through the others, and the two panes of a tall one were cut at angles
-// of their own, bent in the middle, so from outside her rear windows looked broken and full of holes.
 function checkWindowsOnePane() {
   const site = ship("airliner");
   const panes = ["skyliners:cabin_window", "skyliners:cabin_window_shell"]
@@ -7279,16 +5995,9 @@ function checkWindowsOnePane() {
     `${bent.length} of ${windows.size} windows bent${bent.length ? `, first ${bent[0]}` : ""}`);
 }
 
-// How long after an airliner is set flying every seatbelt sign aboard must have lit, in ticks: the take-off
-// announcement, which switches them on, comes as her brakes come off, after the tower's clearance.
 const SEATBELT_LIT_WITHIN = 1200;
-// How far in front of a sign the player waits aboard to hear it, in blocks.
 const SEATBELT_STAND = 2;
 
-// An airliner's seatbelt signs hang on her cabin walls, the hull behind them her smooth skin, and her seatbelt switch
-// still lights them all: set flying, the take-off announcement switches them on. With the fault each sign was set into
-// the hull with a relay beside it to light it, the two standing out of her curve as whole white cubes with a pit beside
-// them, half hiding the windows next to them.
 function checkSeatbeltSigns() {
   layDown("airliner");
   const signs = must("find skyliners:seatbelt_sign 160 200 side=server").rows.map((row) => row.at_abs);
@@ -7297,7 +6006,6 @@ function checkSeatbeltSigns() {
   expect(plaques.length === signs.length, "airliner: her seatbelt signs hang on the cabin walls, none set into her skin standing out of its curve",
     `${signs.length - plaques.length} of ${signs.length} set into the skin`);
   board();
-  // Aboard in front of a sign, near enough to hear it ding.
   const [sx, sy, sz] = signs[0];
   const [dx, dz] = STEPS[plaques[0]?.props?.facing ?? "north"];
   must(`skyliners:autopilot fly altitude=${ground + FLIGHT_HEIGHT} speed=${FLIGHT_SPEED}; fly on; `
@@ -7313,18 +6021,11 @@ function checkSeatbeltSigns() {
   must(`server tp @p 0 ${ground} 0`);
 }
 
-// An airliner's jump lights beside her rear doors, seen from outside: how far out from the hull the camera stands,
-// in blocks; how far round a spot each brightness is measured, in blocks; how far forward along the hull the skin it
-// is held up against lies, in blocks; and how dark against that skin the spot of the light may look, as a share of
-// its brightness.
 const JUMP_LOOK_OUT = 5;
 const JUMP_SPOT = 0.2;
 const JUMP_HULL_AHEAD = 2;
 const JUMP_DARKEST = 0.75;
 
-// Beside each of an airliner's rear doors, where her jump light is set into the wall, her hull outside is closed and
-// as light as the skin round it. With the fault, where the hull tapers to the tail, the skin was not closed over the
-// light and its relay, and from outside the dark lamp showed as a black hole in the hull beside each rear door.
 function checkDoorsClosedRound() {
   const site = ship("airliner");
   const lights = must("find skyliners:jump_light 160 20 side=server").rows.map((row) => row.at_abs);
@@ -7347,33 +6048,17 @@ function checkDoorsClosedRound() {
     `${dark.length} of ${lights.length} dark${dark.length ? `: ${dark.join("; ")}` : ""}`);
 }
 
-// An airliner's laser path clearer, armed as she takes off: how many turrets it has (one under her nose, three along
-// her belly, two under each wing); where the stone it is to clear stands from the turret under the outer part of her
-// left wing (she faces south, so it is the one toward +x), in blocks out toward the tip and back toward the tail, and
-// how big it is across, along and up: a house in front of the wing, a pillar behind it and a tower out past the
-// wingtip; and how long the turrets have to clear them all once she is set flying, in ticks.
 const LASER_TURRETS = 8;
 const LASER_HOUSE = { out: 2, back: -22, size: [5, 5, 4] };
 const LASER_PILLAR = { out: -1, back: 11, size: [3, 3, 4] };
 const LASER_TOWER = { out: 50, back: -1, size: [3, 3, 6] };
 const LASER_CLEAR_TICKS = 400;
-// The runway under the middle of the airliner as she takes off, looked at for holes her turrets dug: how far it runs
-// back past her rearmost turret and on ahead of her flight deck, and how far out to either side of her middle, in
-// blocks; how high over the ground she has to be first, past where her turrets look all round, in blocks; and how long
-// she has to get there, in ticks.
 const LASER_RUNWAY_BEHIND = 20;
 const LASER_RUNWAY_AHEAD = 800;
 const LASER_RUNWAY_ACROSS = 12;
 const LASER_LIFTED = 40;
 const LASER_LIFT_TICKS = 1200;
 
-// An airliner's laser path clearer clears whatever stands about her on the ground, not only what is ahead of her
-// nose: a house in front of her left wing, behind her nose, a pillar behind that wing and a tower out past its tip,
-// all gone once she is armed and set flying, and the ground under them never dug below her wheels, nor the runway she
-// lifts off from, her nose up and her tail down. With the fault its one turret under the nose looked only ahead of the
-// nose, and an airliner set down among the houses of a village stayed stuck with a house under her wing; and with the
-// next, the turrets behind her main gear took the plane of her wheels, tilted as she lifted her nose, for the ground,
-// and dug holes in the runway behind her.
 function checkLaserClearsAllRound() {
   const site = layDown("airliner");
   board();
@@ -7384,7 +6069,6 @@ function checkLaserClearsAllRound() {
   if (!wing) {
     return;
   }
-  // Back toward her tail is away from her autopilot, in the cockpit; out toward this wing's tip is +x.
   const [autopilot] = must("find skyliners:autopilot 128 1 side=server").rows.map((row) => row.at_abs);
   const tail = Math.sign(wing[2] - autopilot[2]);
   const span = (from, size) => [Math.min(from, from + tail * (size - 1)), Math.max(from, from + tail * (size - 1))];
@@ -7442,16 +6126,10 @@ function checkLaserClearsAllRound() {
   }
 }
 
-// A main-deck window of an airliner with its shade pulled, seen from outside: how far out from it the player looks, in
-// blocks; how far round a spot each brightness is measured, in blocks; and how much darker than the hull beside it the
-// window must look, as a share of the hull's brightness.
 const SHADE_LOOK_OUT = 4;
 const SHADE_SPOT = 0.25;
 const SHADE_DARKER = 0.75;
 
-// An airliner's window with its shade pulled down still shows as a window from outside, darker than the white hull
-// round it. With the fault its outside showed the shade's pale plastic as if through clear glass, nearly as white as
-// the hull, and after a flight with the shades down her windows all but vanished.
 function checkWindowShadeOutside() {
   const site = ship("airliner");
   const panes = must("find skyliners:cabin_window_shell[down=true,up=false] 128 400 side=server").rows.map((row) => row.at_abs)
@@ -7473,8 +6151,6 @@ function checkWindowShadeOutside() {
     `${shaded ? "shade down" : "shade still up"}, window ${round(window)}, hull ${round(hull)}`);
 }
 
-// The step from a column of a tailplane's lifting layer to the one beside it toward her east, if its plate lies in
-// another row: whether either column leaves the other's row open there.
 function openSteps(blocks, plates, column, y) {
   const [x, z] = column.split(",").map(Number);
   const beside = plates.get(`${x + 1},${z}`);
@@ -7484,8 +6160,6 @@ function openSteps(blocks, plates, column, y) {
   return [{ at: key(x, y, z), open: !blocks.has(key(x, beside, z)) || !blocks.has(key(x + 1, y, z)) }];
 }
 
-// The full-size zeppelin, which costs enough to fly to slow a server down, is switched off unless a server turns it on:
-// its blueprints out of the creative tab and the half-size one built in their place.
 function checkZeppelinFullSizeOff() {
   const setting = must("config skyliners server zeppelin.fullSize");
   expect(setting.default === false, "zeppelin: full size is off by default", `default ${setting.default}`);
@@ -7498,8 +6172,6 @@ function checkControlSurfacesDefault() {
   expect(setting.default === true, "control surfaces: on by default", `default ${setting.default}`);
 }
 
-// Flies an airliner up and back down, on its control surfaces, and walks up its stairs where it came to rest: there it
-// stands on its suspension, not as it was built, and off square, so it is not the same walk as a new one's.
 function checkFlightAndLanding() {
   try {
     flyAndLand();
@@ -7508,10 +6180,6 @@ function checkFlightAndLanding() {
   }
 }
 
-// Flown by hand from a standstill, her thrust levers pushed to full with the parking brake off: how long her take-off
-// roll must last at least and at most, in seconds (the autopilot, once cleared, rolls about ten), and how far it must
-// run, in blocks; how often her speed and height are read and for how long, in ticks; and how high over the ground her
-// wheels must be for her to count as off it, in blocks.
 const HAND_ROLL_LEAST_SECONDS = 4;
 const HAND_ROLL_MOST_SECONDS = 15;
 const HAND_ROLL_LEAST_BLOCKS = 80;
@@ -7519,12 +6187,6 @@ const HAND_SAMPLE_EVERY = 5;
 const HAND_SAMPLES = 160;
 const HAND_OFF_THE_GROUND = 1.8;
 
-// An airliner flown by hand rolls a good way down the runway before she lifts off, her engines winding up as a jet's
-// do: her thrust levers pushed to full from a standstill, she leapt off the ground in under a second, 32 blocks on, the
-// engines' whole thrust there at once. She still lifts off by herself, the levers left at full, about as soon as the
-// autopilot takes her off: given a third of her thrust at full lever, she rolled at eleven blocks a second and never
-// left the ground, which this check missed while the autopilot, switched off before it had engaged, took her off for
-// it. So she is seen standing still, flown by hand, before her levers go up.
 function checkHandTakeoff() {
   layDown("airliner");
   board();
@@ -7547,21 +6209,14 @@ function checkHandTakeoff() {
     "hand take-off: she rolls a good way down the runway first, her engines winding up", `${seconds} s and ${Math.round(rolled)} blocks`);
 }
 
-// Releases an assembled airliner's parking brake, which is worked from a key under her flight deck's screens: the
-// brake set to released with its links kept, then the autopilot switched off, so every control sets its relays afresh.
 function releaseParkingBrake(ship) {
   const [{ at }] = must(`sable:find ${ship} skyliners:parking_brake 1 side=server`).rows;
   const line = must(`server data get block ${at.join(" ")}`).rows?.[0]?.line ?? "";
-  // A semicolon ends a step of a Blockpilot script, so those in the block's data are escaped.
   const nbt = line.slice(line.indexOf("{")).replaceAll(";", "\\;");
   const facing = must(`block ${at.join(",")}`).props?.facing ?? "north";
   must(`server setblock ${at.join(" ")} skyliners:parking_brake[facing=${facing},powered=false]${nbt} replace; wait 5t; skyliners:autopilot off; wait 10t`);
 }
 
-// Landed by hand, her thrust levers back at idle from cruising: how high over the ground she cruises first, in blocks,
-// and how long she is given to get up there, in ticks; how long her way down is watched, in samples; how high over the
-// ground her wheels count as down, in blocks; and how fast she may sink as she touches down, in blocks a second, and
-// how far her nose may point down, in degrees.
 const HAND_LAND_HEIGHT = 75;
 const HAND_LAND_CLIMB_TICKS = 900;
 const HAND_LAND_SAMPLES = 240;
@@ -7569,9 +6224,6 @@ const HAND_LAND_DOWN = 1.5;
 const HAND_LAND_SINK_MOST = 5;
 const HAND_LAND_NOSE_DOWN_MOST = 5;
 
-// An airliner flown by hand comes down to land when her thrust levers are pulled back to idle, low over the ground,
-// gently and level, her gear down: left to herself she slowed until her wings no longer held her and struck the ground
-// nose first, sinking at 11 blocks a second.
 function checkHandLanding() {
   layDown("airliner");
   board();
@@ -7582,7 +6234,6 @@ function checkHandLanding() {
   const rows = must(`skyliners:autopilot off; sample sable:info ${ship} brief every ${HAND_SAMPLE_EVERY}t x${HAND_LAND_SAMPLES}`, BUILD_SECONDS).rows;
   const down = rows.findIndex((row, i) => i > 0 && Number(row.agl) < HAND_LAND_DOWN);
   const coming = down > 0 ? [rows[down - 1], rows[down]] : [];
-  // Her climb as she meets the ground, and her pitch, which Blockpilot counts down from level with her nose.
   const sink = -Math.min(...coming.map((row) => Number(row.climb)));
   const noseDown = Math.max(...coming.map((row) => Number(row.pitch)));
   const struck = heard(IMPACT_SOUND, since, 0);
@@ -7593,18 +6244,10 @@ function checkHandLanding() {
   expect(!struck, "hand landing: she is never heard striking anything", struck ? soundOf(struck) : "");
 }
 
-// Flown by hand at full thrust from cruising: how long she is watched, in samples of HAND_SAMPLE_EVERY ticks (half a
-// minute and more, about one of the swings she flew); how fast she may sink at most, in blocks a second; and how far her
-// nose may swing between its highest and its lowest, in degrees.
 const HAND_FULL_SAMPLES = 200;
 const HAND_FULL_SINK_MOST = 4;
 const HAND_FULL_PITCH_SWING_MOST = 12;
 
-// An airliner flown by hand with her thrust levers pushed to full from cruising climbs steadily: left free in pitch,
-// she swung up and down by more than a hundred blocks half a minute apart, her nose rising 27 degrees and dropping 15,
-// diving at 26 blocks a second; and once fast, her engines cut at her top speed and winding up again from idle each
-// time she had slowed, she sped up and slowed and rose and sank every seven seconds. Air pockets and turbulence, which
-// drop and rock her on purpose, are switched off while she is watched.
 function checkHandFullThrust() {
   try {
     must("config skyliners server cabin.airPockets false; config skyliners server cabin.turbulence false");
@@ -7622,8 +6265,6 @@ function flyByHandAtFullThrust() {
   must(`wait ${CLIMB_OUT_TICKS}t`, BUILD_SECONDS);
   const [{ at: lever }] = must(`sable:find ${ship} skyliners:thrust_lever 1 side=server`).rows;
   const at = lever.join(",");
-  // The levers pushed to full while the autopilot still flies her, which leaves them be, so her engines go on from
-  // cruising thrust as it lets go, not from idle.
   must(`sable:tp ${at}; wait 20t; use ${at}; wait 2t; use ${at}; wait 2t; use ${at}; wait 2t; use ${at}; wait 5t`);
   const rows = must(`skyliners:autopilot off; sample sable:info ${ship} brief every ${HAND_SAMPLE_EVERY}t x${HAND_FULL_SAMPLES}`,
     BUILD_SECONDS).rows;
@@ -7638,13 +6279,9 @@ function flyByHandAtFullThrust() {
     `sinking ${round(sink)} blocks a second at most, her nose swinging through ${round(swing)} degrees`);
 }
 
-// A freighter hovering low over the ground for the landing assist to leave alone, in blocks, and how long after her
-// autopilot is switched off it is listened for, in ticks.
 const ASSIST_FREIGHTER_HEIGHT = 25;
 const ASSIST_LISTEN_TICKS = 60;
 
-// The airliner's landing assist is hers alone: a freighter hovering low over the ground with her autopilot switched
-// off is never taken by it, its chime never heard.
 function checkLandingAssistAirlinerOnly() {
   layDown("freighter");
   must(`skyliners:autopilot fly altitude=${ground + ASSIST_FREIGHTER_HEIGHT} speed=0`, BUILD_SECONDS);
@@ -7696,7 +6333,6 @@ function waitForMessage(match, since, within) {
   return false;
 }
 
-// Lowers the stairs of the airliner the player stands on and walks up them from the ground, up the middle.
 function walkUpFlownStairs() {
   const [controller] = must("sable:find here skyliners:airstair_controller 1").rows;
   must(`sable:tp ${controller.at}; wait 10t; use ${controller.at}; wait 150t`);
@@ -7716,14 +6352,11 @@ function walkUpFlownStairs() {
   expect(walked.climbed >= CLIMB_WANTED, "flight: walked up its stairs from the ground where it landed", `climbed ${walked.climbed} blocks, ending at ${walked.pos}`);
 }
 
-// What sets a kind of block apart for the mouse wheel: its id and any property that changes what it gives.
 function kindOf(state) {
   const picked = Object.entries(propsOf(state)).filter(([name]) => PICKED_APART_BY.has(name)).map(([name, value]) => `${name}=${value}`);
   return idOf(state) + (picked.length ? `[${picked.join(",")}]` : "");
 }
 
-// Tries the wheel on one block from one open side, at one point; what it gave, or undefined if the crosshair met
-// something else.
 function pickFrom(blocks, at, face, point) {
   const eye = at.map((value, axis) => value + 0.5 + face[axis] * EYE_OUT);
   emptyHands();
@@ -7739,8 +6372,6 @@ function pickFrom(blocks, at, face, point) {
   return must("mouse click middle; wait 4t; inv").rows[0]?.item ?? "nothing";
 }
 
-// Where to look on a block from a side: at the block, then round that face, as its shape may miss the middle (a
-// lifebuoy is a ring, and a wall light hangs to one side).
 function aimPoints(at, face) {
   const points = [at.join(",")];
   for (const [first, second] of FACE_OFFSETS) {
@@ -7773,7 +6404,6 @@ function pickSpot(blocks, at) {
   return undefined;
 }
 
-// The wheel on one kind of block: each of a few of them, those with the most open sides first.
 function pickKind(blocks, spots) {
   const tried = [...spots].sort((a, b) => openSides(blocks, b).length - openSides(blocks, a).length).slice(0, PICK_TRIES);
   for (const at of tried) {
@@ -7815,21 +6445,16 @@ function checkRocketMiddleClick() {
   expect(neverAimed.length === 0, "rocket: every block but the unseen ones can be aimed at", neverAimed.join(" "));
 }
 
-// An open airlock door has no shape to aim at, as it is not there to see: one is shut to try it.
 function shutAirlockDoor(blocks, at) {
   const { facing } = propsOf(blocks.get(key(...at)));
   must(`server setblock ${at.join(" ")} skyliners:airlock_door[facing=${facing},open=false]`);
 }
 
-// The stickers up on a sticker map, by the position of its part holding them (a plot position aboard), sorted.
 function stickersOn(at) {
   const [reply] = send(`?nbt ${at.join(",")} path=Stickers`);
   return reply.ok === false || typeof reply.value !== "object" ? [] : Object.keys(reply.value).sort();
 }
 
-// Flies the freighter up from where she stands, so high over her control head as it stood when she was built, with the
-// player aboard by her sticker map, turns the land round her into a biome and lands her there. Her board's part holding
-// its stickers, as a plot position, and the tick she was told to land; undefined if she did not get up or down.
 function stickerLanding(head, biome) {
   must(`skyliners:autopilot fly altitude=${head[1] + FREIGHTER_CLIMB} speed=0`, BUILD_SECONDS);
   const freighter = findShipFlying("skyliners:engine_grille");
@@ -7839,7 +6464,6 @@ function stickerLanding(head, biome) {
     expect(false, "freighter: her sticker map goes up with her whole");
     return undefined;
   }
-  // The client is sent her as a ship a moment after the server has her, and the player cannot board her before.
   must(`wait ${CHUNKS_TICKS}t; sable:tp ${freighter} skyliners:sticker_map; wait 10t`);
   const up = waitForReport(freighterReport, (report) => report.phase === "cruise", FREIGHTER_UP_TICKS);
   expect(Boolean(up), `freighter: she lifts off to be set down in the ${biome}`);
@@ -7855,9 +6479,6 @@ function stickerLanding(head, biome) {
   return down ? { board: holding.at, landed } : undefined;
 }
 
-// A freighter's sticker map: she is built with it on her wall; set down in the desert, it puts up the desert's sticker
-// with a fanfare, and her computer says so once her cockpit is quiet; set down there again, it puts up nothing more;
-// and the sticker is still up once the world has been left and joined again.
 function checkFreighterStickerMap() {
   layDown("freighter");
   const parts = must(`find skyliners:sticker_map 128 ${STICKER_PARTS} side=server`).rows;
@@ -7889,9 +6510,6 @@ function checkFreighterStickerMap() {
     stickersOn(first.board).join(","));
 }
 
-// A sticker map set up by hand on the ground: it hangs whole on a wall; used, it puts up a sticker for each kind of land
-// the player has been to, with a fanfare; used again with nothing new, it puts up nothing and sounds a low note; and its
-// stickers are still up once the world has been left and joined again.
 function checkStickerMapByHand() {
   const [x, z] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -7907,8 +6525,6 @@ function checkStickerMapByHand() {
   if (parts.length !== STICKER_PARTS) {
     return;
   }
-  // The plains the player stands on are granted along with the rest: revoked, the game gives them back by itself within
-  // a second or so, and coming back between the two uses they would be put up as new.
   send("?server advancement revoke @p only minecraft:adventure/adventuring_time");
   must("server advancement grant @p only minecraft:adventure/adventuring_time minecraft:desert; "
     + "server advancement grant @p only minecraft:adventure/adventuring_time minecraft:cherry_grove");
@@ -7927,19 +6543,13 @@ function checkStickerMapByHand() {
     stickersOn(at).join(","));
 }
 
-// How the nearest repair board stands, as Blockpilot's skyliners:repairs reads it; undefined with none near.
 function repairsReport(options = "") {
   const [reply] = send(`skyliners:repairs ${options}`.trim());
   return reply.ok === false ? undefined : reply;
 }
 
-// The plot positions of the fault spots a repair board's report says are at fault.
 const faultyOf = (report) => (report?.faulty ?? "").split(" ").filter(Boolean);
 
-// A freighter's running repairs: she is built with her repair board and fault spots; standing on the ground, none goes
-// off however short the time between faults is set; hovering, one goes off within that time, crackling or hissing; a
-// player who goes to it and whacks it with a spanner fixes it, a chime sounds, a star lights on the board and her
-// computer has its say; and the star is still lit once the world has been left and joined again.
 function checkFreighterRepairs() {
   layDown("freighter");
   const board = must("find skyliners:repair_board 128 2 side=server").rows;
@@ -7997,9 +6607,6 @@ function checkFreighterRepairs() {
   send("?skyliners:autopilot land");
 }
 
-// A fault panel set up by hand on a wall beside a repair board: a redstone signal coming on sets it sparking and
-// crackling; whacked with an empty hand it is fixed with a thump and a chime, lighting a star on the board; the board,
-// used by someone with no spanner, hands them one; and on the ground nothing sets it off by itself.
 function checkRepairsByHand() {
   const [x, z] = [nextSite++ * SITE_APART, STAND_AWAY];
   creative();
@@ -8198,14 +6805,11 @@ const CHECKS = {
   "rocket-middle-click": { run: checkRocketMiddleClick, about: "the mouse wheel gives something for every kind of block in the rocket", slow: true },
 };
 
-// Whether a child process is still running, or nothing here can tell. This script blocks Node's event loop, so a child
-// that has exited is never reaped: it stays a zombie, which still answers a signal, and only ps tells the two apart.
 function alive(pid) {
   const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
   return stdout === null || (stdout.trim() !== "" && !stdout.trim().startsWith("Z"));
 }
 
-// Whether the game answers; starts it if not and it was asked to. Whether it was started here.
 function reachGame() {
   const answers = () => existsSync(LAUNCHER) && spawnSync(LAUNCHER, ["--json", "status"], { encoding: "utf8" }).status !== 2;
   if (answers()) {
@@ -8229,7 +6833,6 @@ function reachGame() {
   throw new GameGone("the dev client did not come up");
 }
 
-// A fresh flat world, the player standing on its ground; a world already open is saved and left first.
 function freshWorld() {
   send("?leave", BUILD_SECONDS);
   send(`?delete world ${WORLD}`);
@@ -8278,7 +6881,6 @@ function main() {
   return failures.length === 0 ? 0 : 1;
 }
 
-// Closes a game started here: one that goes before it has replied has done what it was asked.
 function closeGame() {
   try {
     send("quit", REPLY_SECONDS);
@@ -8289,9 +6891,6 @@ function closeGame() {
   }
 }
 
-// A check that throws has failed, but the others still run; only losing the game itself ends it all. A player left dead
-// would fail every check after it for nothing, with nothing to say why: that is said once, here, and they are brought
-// back. A check that threw may have left the server slowed down on purpose, so that is ended here too.
 function runCheck(name) {
   try {
     CHECKS[name].run();

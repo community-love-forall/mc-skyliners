@@ -11,10 +11,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-/**
- * The window shades' control on the flight deck: each use runs every cabin window's shade down, or up again, front
- * to back, with the whirr of their motors.
- */
 public class WindowShadesBlock extends CabinControlBlock {
     private static final MapCodec<WindowShadesBlock> CODEC = simpleCodec(WindowShadesBlock::new);
     public static final BooleanProperty SHADED = CabinWindowBlock.SHADED;

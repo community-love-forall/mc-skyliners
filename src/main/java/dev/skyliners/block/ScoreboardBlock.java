@@ -21,11 +21,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A scoreboard for the court: home and guest, counting the baskets at the hoops near it (see {@link HoopBlock}).
- * Using it sounds the buzzer and starts a new game from nil all; sneaking, it starts hide and seek's countdown
- * instead, as the button by the hoop does (see {@link HideAndSeekButtonBlock}). FACING is the way its face looks.
- */
 public class ScoreboardBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<ScoreboardBlock> CODEC = simpleCodec(ScoreboardBlock::new);
 

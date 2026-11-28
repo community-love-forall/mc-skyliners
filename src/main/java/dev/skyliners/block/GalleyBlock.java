@@ -21,19 +21,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The galley, where the cabin crew's trolleys are stocked: using it fills every trolley standing by it, or, with none
- * there, rolls out a full one a couple of blocks in front of it. FACING is the way its front looks. Aboard an assembled
- * airliner the galley and the trolleys in its cabin all stand among the airliner's blocks (see {@link Trolley}), so it
- * looks for them, and rolls a new one out, right there, in flight as on the ground.
- */
 public class GalleyBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<GalleyBlock> CODEC = simpleCodec(GalleyBlock::new);
-    /** How near the galley a trolley has to stand to be restocked, in blocks. */
     private static final double REACH = 3;
-    /** The highest a floor covering in front of the galley may be, in blocks, for a trolley to be rolled out onto it. */
     private static final double LOW = 0.25;
-    /** How far out in front a new trolley is rolled, in blocks: far enough to step behind it and push. */
     private static final int ROLL_OUT = 2;
 
     public GalleyBlock(Properties properties) {
@@ -65,7 +56,6 @@ public class GalleyBlock extends HorizontalDirectionalBlock {
         if (trolleys.isEmpty()) {
             Direction front = state.getValue(FACING);
             BlockPos out = pos.relative(front, ROLL_OUT);
-            // Out across the floor in front, standing on anything low there, like carpet, with room behind it to push.
             double floorTop = floorTop(level, out);
             if (floorTop <= LOW && clear(level, pos.relative(front)) && clear(level, out)) {
                 level.addFreshEntity(Trolley.at(level, Vec3.atBottomCenterOf(out).add(0, floorTop, 0), front.toYRot()));
@@ -81,13 +71,11 @@ public class GalleyBlock extends HorizontalDirectionalBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** How high the floor covering at a spot stands, in blocks: none on a bare floor. */
     private static double floorTop(Level level, BlockPos at) {
         VoxelShape floor = level.getBlockState(at).getCollisionShape(level, at);
         return floor.isEmpty() ? 0 : floor.max(Direction.Axis.Y);
     }
 
-    /** Whether a trolley can stand at a spot: nothing but a low covering on the floor, and nothing above it. */
     private static boolean clear(Level level, BlockPos at) {
         return floorTop(level, at) <= LOW && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty();
     }

@@ -18,36 +18,15 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-/**
- * The casing of a freighter console module (see {@link ConsoleShape}), drawn in its block's own frame with block
- * textures, lit as a block is by the light where it stands and shaded by the way each face looks: on a floor a desk,
- * its fascia with a glowing strip along its top and a dark kick along its foot, its sloping top under the controls, the
- * leaning face round its screen, its back, and its sides where it ends; on a wall a plate; under a ceiling a wedge
- * leaning down. Slices of a ring are drawn as one moulded desk: each face's shading follows the ring round, from one end
- * of the slice to the other, so the light rolls round the curve instead of creasing where one slice meets the next.
- * Hands back the two faces the pictures and the controls go on.
- */
 final class ConsoleCasing {
     private static final ResourceLocation CASING = block("console_casing");
     private static final ResourceLocation DECK = block("console_deck");
-    /** The glowing strip along the top of a desk's fascia: how far under its top and how tall, in blocks. */
     private static final double STRIP_UNDER = 0.07;
     private static final double STRIP_TALL = 0.025;
-    /** The dark kick along the foot of a desk's fascia, how tall, in blocks. */
     private static final double KICK_TALL = 0.09;
-    /** How far a strip or a kick stands proud of the face it lies on, in blocks. */
     private static final double PROUD = 0.003;
-    /**
-     * How far in from a face's edges the pictures and controls on it keep, in blocks: the casing's bezel round the
-     * screen, and the border round the controls.
-     */
     private static final double BEZEL = 0.045;
-    /** How far a plate on a wall keeps its faces in from its block's edges, in blocks, so neighbouring plates show apart. */
     private static final double PLATE_MARGIN = 0.03;
-    /**
-     * How nearly a face must look toward a ring's middle or away from it, as the cosine across the floor plan, for its
-     * shading to roll round the ring: a desk's sides, looking along it, keep their own.
-     */
     private static final double ROLLED_FROM = 0.7;
     private static final int STRIP = 0xFF46C8F0;
     private static final int KICK = 0xFF15171A;
@@ -55,10 +34,6 @@ final class ConsoleCasing {
     private ConsoleCasing() {
     }
 
-    /**
-     * A face of a module that carries pictures or controls: its four corners as whoever works it sees it, in the block's
-     * own frame, left to right and bottom to top.
-     */
     record Surface(Vec3 bottomLeft, Vec3 bottomRight, Vec3 topLeft, Vec3 topRight) {
         Vec3 bottomMiddle() {
             return bottomLeft.add(bottomRight).scale(0.5);
@@ -68,7 +43,6 @@ final class ConsoleCasing {
             return topLeft.add(topRight).scale(0.5);
         }
 
-        /** How wide it is, at its narrower edge, in blocks: what is drawn on it keeps within that. */
         double width() {
             return Math.min(bottomLeft.distanceTo(bottomRight), topLeft.distanceTo(topRight));
         }
@@ -89,7 +63,6 @@ final class ConsoleCasing {
             return right().cross(up()).normalize();
         }
 
-        /** The same face kept so far in from each of its edges, in blocks. */
         Surface inset(double by) {
             Vec3 across = right().scale(by);
             Vec3 along = up().scale(by);
@@ -97,10 +70,6 @@ final class ConsoleCasing {
                 topRight.subtract(across).subtract(along));
         }
 
-        /**
-         * Its own frame pushed onto the pose: the middle of its bottom edge the origin, x to the right, y up it and z out
-         * of it toward whoever works it.
-         */
         void push(PoseStack pose) {
             Vec3 origin = bottomMiddle();
             Vec3 x = right();
@@ -115,11 +84,9 @@ final class ConsoleCasing {
         }
     }
 
-    /** The two faces of a module: its controls' and its screen's, each kept in from the casing's edges. */
     record Faces(Surface controls, Surface screen) {
     }
 
-    /** Draws a module's casing, lit with the light where it stands; the faces its controls and its screen go on. */
     static Faces draw(MultiBufferSource buffers, PoseStack.Pose pose, ConsoleShape shape, int light) {
         VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(TextureAtlas.LOCATION_BLOCKS));
         Painter painter = new Painter(solid, pose, light, shape.middle());
@@ -130,7 +97,6 @@ final class ConsoleCasing {
         };
     }
 
-    /** A desk: its fascia, top, screen's face, back and the sides it ends at. */
     private static Faces desk(Painter painter, ConsoleShape shape) {
         double front = ConsoleShape.FRONT_TOP;
         double deskBack = ConsoleShape.DESK_BACK;
@@ -155,7 +121,6 @@ final class ConsoleCasing {
         return new Faces(top.inset(BEZEL), screen.inset(BEZEL));
     }
 
-    /** A desk's side at one end, its outline the desk's profile, in two pieces: under its top and under its screen. */
     private static void side(Painter painter, ConsoleShape shape, double across, boolean left) {
         double share = ConsoleShape.DESK_SHARE;
         Vec3 frontFoot = at(shape, across, 0, 0);
@@ -173,15 +138,10 @@ final class ConsoleCasing {
         }
     }
 
-    /** A point of a desk: so far across from its left end, so far back from its near edge, and so high, in blocks. */
     private static Vec3 at(ConsoleShape shape, double across, double back, double height) {
         return shape.plan(across, back).add(0, height, 0);
     }
 
-    /**
-     * A plate on a wall: its face standing out from the wall, its edges round it, the screen over the controls on its
-     * face, as whoever stands before it sees it.
-     */
     private static Faces plate(Painter painter, Direction facing) {
         Vec3 out = Vec3.atLowerCornerOf(facing.getNormal());
         Vec3 right = Vec3.atLowerCornerOf(facing.getCounterClockWise().getNormal());
@@ -199,7 +159,6 @@ final class ConsoleCasing {
         return split(front);
     }
 
-    /** A square face round a middle, so far out each way, facing out with its right along the given way. */
     private static Surface box(Vec3 middle, Vec3 right, double half) {
         Vec3 across = right.scale(half);
         Vec3 up = new Vec3(0, half, 0);
@@ -207,10 +166,6 @@ final class ConsoleCasing {
             middle.add(across).add(up));
     }
 
-    /**
-     * A wedge hung under a ceiling: its face leaning down toward whoever stands before it, from its back's foot, half a
-     * block under the ceiling, up to the ceiling over its front edge; its back and its sides.
-     */
     private static Faces wedge(Painter painter, Direction facing) {
         Vec3 out = Vec3.atLowerCornerOf(facing.getNormal());
         Vec3 right = Vec3.atLowerCornerOf(facing.getCounterClockWise().getNormal());
@@ -228,7 +183,6 @@ final class ConsoleCasing {
         return split(face);
     }
 
-    /** A plate's or a wedge's face split into its controls, under {@link ConsoleShape#SCREEN_FROM}, and its screen over. */
     private static Faces split(Surface face) {
         Vec3 leftSplit = face.bottomLeft().lerp(face.topLeft(), ConsoleShape.SCREEN_FROM);
         Vec3 rightSplit = face.bottomRight().lerp(face.topRight(), ConsoleShape.SCREEN_FROM);
@@ -245,10 +199,6 @@ final class ConsoleCasing {
         return ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "block/" + name);
     }
 
-    /**
-     * Lays the casing's faces into a buffer: each tiled with a block texture, a block to a tile, its shading the way it
-     * looks, or for a slice of a ring the way the ring looks at each of its corners, round from its middle.
-     */
     private record Painter(VertexConsumer consumer, PoseStack.Pose pose, int light, @Nullable Vec3 ring) {
         void face(ResourceLocation texture, Surface surface) {
             TextureAtlasSprite sprite = sprite(texture);
@@ -261,7 +211,6 @@ final class ConsoleCasing {
             vertex(sprite, surface.topLeft(), 0, 0, normal, light);
         }
 
-        /** A strip of one colour across a face, between two heights over its foot, standing just proud of it, glowing. */
         void strip(Surface surface, double from, double to, int colour) {
             TextureAtlasSprite sprite = sprite(CASING);
             Vec3 up = surface.up();
@@ -286,10 +235,6 @@ final class ConsoleCasing {
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(lit).setNormal(pose, (float) shaded.x, (float) shaded.y, (float) shaded.z);
         }
 
-        /**
-         * The way a face looks at a corner, rolled round a ring: its lean kept, the way it faces across the floor plan
-         * turned to the ring's own there, toward the ring's middle or away from it as the face is; as it is off a ring.
-         */
         private Vec3 rolled(Vec3 at, Vec3 normal) {
             double across = Math.hypot(normal.x, normal.z);
             if (ring == null || across < 1e-3) {

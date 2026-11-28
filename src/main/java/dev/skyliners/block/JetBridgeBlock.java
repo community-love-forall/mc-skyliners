@@ -13,11 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The jet bridge, for the terminal: a plate set into the floor at the mouth of the bridge, FACING the way it reaches
- * out. Using it, or a redstone signal, sends the bridge out to an airliner door lined up ahead of it, or folds it back;
- * see {@link JetBridgeBlockEntity}. Broken, it takes the bridge away with it.
- */
 public class JetBridgeBlock extends AirstairControllerBlock {
     private static final MapCodec<JetBridgeBlock> CODEC = simpleCodec(JetBridgeBlock::new);
 
@@ -30,7 +25,6 @@ public class JetBridgeBlock extends AirstairControllerBlock {
         return CODEC;
     }
 
-    /** Facing the way the player placing it looks: out toward the apron. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -43,7 +37,6 @@ public class JetBridgeBlock extends AirstairControllerBlock {
         }
     }
 
-    /** Taken apart, it folds its bridge away; not when it is only moved, as Sable moves blocks, its bridge going with it. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!level.isClientSide && !movedByPiston && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof JetBridgeBlockEntity bridge) {

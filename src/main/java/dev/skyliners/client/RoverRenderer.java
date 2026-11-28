@@ -23,37 +23,23 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The rover (see {@link RoverModel}), turned the way it faces, its beacon blinking amber and lit while it drives; and
- * while it is on its winch's hook, the steel cable from the boom's trolley down to the hook, yellow lifting straps from
- * the hook to the corners of its deck, and the trolley itself, where the rover's bay has it (see {@link RoverRoute}),
- * as this client draws her.
- */
 public class RoverRenderer extends EntityRenderer<Rover> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "textures/entity/rover.png");
-    /** Model units to the block: the model is built at an eighth of a block a unit, a vanilla one at a sixteenth. */
     private static final float UNITS = 2;
-    /** How long the beacon is lit, and dark, each blink, in ticks: under three blinks a second. */
     private static final int BLINK_TICKS = 4;
-    /** The beacon's glass unlit: its amber, dimmed. */
     private static final int BEACON_DARK = 0xFF6A5030;
-    /** The cable's and straps' half widths, in blocks, and their colours: steel, and safety yellow. */
     private static final float CABLE_HALF = 0.04F;
     private static final float STRAP_HALF = 0.035F;
     private static final int CABLE = 0xFF5C6168;
     private static final int STRAP = 0xFFE0B020;
-    /** The hook: its half width and height, in blocks, and its iron. */
     private static final float HOOK_HALF = 0.08F;
     private static final float HOOK_HEIGHT = 0.22F;
     private static final int IRON = 0xFF8A8D91;
-    /** The trolley over the pulley: its half width and its height under the boom, in blocks, and its dark steel. */
     static final float TROLLEY_HALF = 0.25F;
     static final int TROLLEY = 0xFF2B2E34;
-    /** Where the straps meet the rover's deck, from its middle, in blocks: across, along, and up. */
     private static final double STRAP_ACROSS = 0.85;
     private static final double STRAP_ALONG = 1.2;
     private static final double DECK_TOP = 1.5;
-    /** How far off the camera the rover and its long cable are drawn while it is on the hook, in blocks. */
     private static final double SEEN = 160;
 
     private final RoverModel model;
@@ -64,7 +50,6 @@ public class RoverRenderer extends EntityRenderer<Rover> {
         this.shadowRadius = 1.1F;
     }
 
-    /** On the hook it is drawn while near, its box in view or not, as its cable reaches up out of it to her. */
     @Override
     public boolean shouldRender(Rover rover, Frustum frustum, double cameraX, double cameraY, double cameraZ) {
         if (rover.onTheHook()) {
@@ -90,7 +75,6 @@ public class RoverRenderer extends EntityRenderer<Rover> {
         super.render(rover, yaw, partialTick, pose, buffers, light);
     }
 
-    /** The trolley, cable, hook and straps, in the rover's own place, from where its bay's boom is drawn this frame. */
     private void winch(Rover rover, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         Vec3 at = rover.getPosition(partialTick);
         Vec3 pulley = pulley(rover, at, partialTick);
@@ -113,7 +97,6 @@ public class RoverRenderer extends EntityRenderer<Rover> {
         }
     }
 
-    /** Four straps from the hook down to the corners of the rover's deck, turned with it. */
     private static void straps(VertexConsumer consumer, PoseStack.Pose last, int light, Vec3 camera, float yaw, Vec3 hook) {
         double turn = Math.toRadians(yaw);
         Vec3 ahead = new Vec3(-Math.sin(turn), 0, Math.cos(turn));
@@ -126,10 +109,6 @@ public class RoverRenderer extends EntityRenderer<Rover> {
         }
     }
 
-    /**
-     * Where the trolley's pulley is drawn this frame, in the world: at the boom's tip over the drop, or over the rover
-     * as it is carried along the boom; null once its bay is not there to draw it from.
-     */
     @Nullable
     private static Vec3 pulley(Rover rover, Vec3 at, float partialTick) {
         Level level = rover.level();
@@ -148,7 +127,6 @@ public class RoverRenderer extends EntityRenderer<Rover> {
         return drawn(level, RoverRoute.at(bay, out, along, RoverRoute.PULLEY), partialTick);
     }
 
-    /** Where a point among her blocks is in the world as she is drawn this frame, or else as she last ticked. */
     static Vec3 drawn(Level level, Vec3 aboard, float partialTick) {
         SableClient.View view = SableClient.view(aboard, new Vec3(0, 0, 1), new Vec3(0, 1, 0), partialTick);
         return view != null ? view.eye() : SableClient.toWorld(level, aboard);

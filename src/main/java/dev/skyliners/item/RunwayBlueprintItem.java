@@ -14,13 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 
-/**
- * Lays down a runway for the airliner (see {@link RunwayBuild}). Used on the ground, the runway starts two blocks past
- * the block clicked, in its layer, centred on it, and runs away the way the player faces, replacing whatever is there.
- * One at a time: while a runway is being laid, another cannot be started.
- */
 public class RunwayBlueprintItem extends Item {
-    /** How far past the block clicked the runway starts, so the player is not standing on its threshold lights. */
     private static final int AHEAD = 2;
 
     public RunwayBlueprintItem(Properties properties) {

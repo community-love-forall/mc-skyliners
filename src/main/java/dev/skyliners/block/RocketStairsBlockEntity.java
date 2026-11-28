@@ -27,53 +27,25 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A rocket's boarding stairs (see {@link RocketStairsButtonBlock}): the stairs button inside by her front door keeps
- * her integral airstairs, as wide as the door, out of it down to the ground (see {@link BoardingAirstairs}),
- * folded away in a bay under her entry floor behind a hatch in her skin below the door, and the sliding airlock doors
- * across the doorway, which open as the stairs come out and shut as they fold away (see {@link AirlockDoors}). The
- * stairs come down of their own accord once she first stands built, and again once she is down on her fins after
- * flying with her autopilot off; they fold away as soon as her autopilot is set to fly or she moves, and her countdown
- * waits until they are all away and the doors shut (see {@link #holdsCountdown}), as they wait, with a chime, until
- * nobody is on them or in the doorway; while someone holds them so, everyone aboard is told once and her cockpit hears
- * the chime too. Any of her stairs buttons works the stairs by hand while she stands with her autopilot off, and her
- * airlock panel the doors, stairs out or not, so nobody is ever shut in or out where the stairs cannot come down;
- * flying, either only sounds a low note. The call button low on her front right fin, calling the stairs from the
- * ground, keeps no flight of its own.
- */
 public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, BoardingAirstairs.Keeper {
     private static final Loaded<RocketStairsBlockEntity> LOADED = new Loaded<>(RocketStairsBlockEntity.class);
-    /** How often the stairs look whether she has set off or come to rest, in ticks. */
     private static final int WATCH_TICKS = 10;
-    /** Faster than this, in blocks a second, she is moving: the stairs fold away, and will not come down. */
     private static final double MOVING = 1.0;
-    /** How many looks in a row she has to be still on the ground, after flying, before the stairs come down. */
     private static final int STILL_LOOKS = 4;
-    /** How often her cockpit hears the waiting chime while her countdown waits for someone to step clear, in ticks. */
     private static final int WAITING_CHIME = 40;
 
-    /** Her airstairs, kept by the button by her door; none in the call button. */
     @Nullable
     private BoardingAirstairs stairs;
-    /** The airlock doors across her doorway, kept with the stairs; none in a rocket built before them. */
     @Nullable
     private AirlockDoors doors;
-    /** Whether she has flown since the stairs were last worked, so they come down by themselves once she is down. */
     private boolean flown;
     private int stillLooks;
-    /** Whether her countdown waits for someone on the stairs or in the doorway, and everyone aboard has been told. */
     private boolean holding;
 
     public RocketStairsBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.ROCKET_STAIRS_ENTITY.get(), pos, state);
     }
 
-    /**
-     * Hands the button the airstairs it keeps, as the rocket is built with them away: where their head is from it, the
-     * ways out and to the right, how wide they are, how far they come down and in how many sections, their hatch, each
-     * block of it from the button, and the bay they stow in. They come down of their own accord once she is found
-     * standing on the ground.
-     */
     public void rigAirstairs(BlockPos head, Direction out, Direction right, int width, int rise, int sections,
                              List<AirstairControllerBlockEntity.Step> hatch, float hatchInset, int mouth) {
         stairs = new BoardingAirstairs(this, head, out, right, rise, sections, width, new Hatch(hatch), new BoardingAirstairs.Bay(hatchInset, mouth));
@@ -81,23 +53,16 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         setChanged();
     }
 
-    /**
-     * Hands the button the airlock doors across the doorway its stairs come out of, as she is built with them shut:
-     * where the doorway's bottom left block seen from outside is from it, the ways out and to the right, and how many
-     * blocks wide and rows tall it is.
-     */
     public void rigDoors(BlockPos corner, Direction out, Direction right, int width, int rows) {
         doors = new AirlockDoors(this, corner, out, right, width, rows);
         setChanged();
     }
 
-    /** The airlock doors it keeps, for its renderer to draw; none in a rocket built before them, or the call button. */
     @Nullable
     public AirlockDoors doors() {
         return doors;
     }
 
-    /** Her stairs button whose airlock doors an airlock panel at a block stands by; none by an open doorway. */
     @Nullable
     static RocketStairsBlockEntity doorsBy(ServerLevel level, BlockPos panel) {
         for (RocketStairsBlockEntity keeper : LOADED.in(level)) {
@@ -108,12 +73,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         return null;
     }
 
-    /**
-     * Her airlock panel used, on the server: while she stands, its cycle opens the doors, or they shut; with her stairs
-     * away, they come down first and the doors open as they set out, so the doors do not open over the drop to the
-     * ground. Where the stairs cannot come down, the doors still open after the stairs' low note, so nobody is shut in.
-     * Flying, only a low note.
-     */
     void workDoors(ServerLevel level, BlockPos panel) {
         if (doors == null) {
             return;
@@ -132,12 +91,10 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         doors.cycle(level, panel);
     }
 
-    /** The low note of a button or panel that does nothing now. */
     private static void refuse(ServerLevel level, BlockPos at) {
         level.playSound(null, at, SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.BLOCKS, BoardingAirstairs.REFUSED_VOLUME, BoardingAirstairs.REFUSED_PITCH);
     }
 
-    /** Opens the doors as the stairs set out, or shuts them once the flight is back off the sill. */
     @Override
     public void doorTo(ServerLevel level, boolean open) {
         if (doors != null) {
@@ -145,10 +102,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         }
     }
 
-    /**
-     * A stairs button pressed, on the server: her stairs fold away if they are down, or come down if they are away;
-     * nothing but a low note while she flies, or where it keeps no stairs and no rocket frames it.
-     */
     static void press(ServerLevel level, BlockPos button) {
         List<RocketStairsBlockEntity> flights = flights(level, button);
         if (flights.isEmpty() || flying(level, button)) {
@@ -162,7 +115,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         }
     }
 
-    /** Every flight of the rocket a block is part of, by the buttons keeping them; only its own off a rocket. */
     private static List<RocketStairsBlockEntity> flights(ServerLevel level, BlockPos button) {
         AutopilotBlockEntity rocket = AutopilotBlockEntity.framedBy(level, button, Craft.ROCKET);
         BoundingBox frame = rocket == null ? null : rocket.frame();
@@ -172,10 +124,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         return LOADED.in(level).stream().filter(flight -> flight.stairs != null && frame.isInside(flight.getBlockPos())).toList();
     }
 
-    /**
-     * Whether she flies: moving, or her autopilot set to fly, from the moment it is engaged and its countdown waits
-     * until it has brought her down and switched itself off.
-     */
     private static boolean flying(ServerLevel level, BlockPos pos) {
         if (SableFlight.velocity(level, Vec3.atCenterOf(pos)).length() > MOVING) {
             return true;
@@ -184,10 +132,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         return rocket != null && rocket.phase() != AutopilotBlockEntity.Phase.OFF;
     }
 
-    /**
-     * Whether her stairs hold her countdown before it begins (see {@code RocketPilot#holdCountdownWhile}): any of them
-     * in her autopilot's frame not yet all away, or their doors not yet shut.
-     */
     public static boolean holdsCountdown(ServerLevel level, BlockPos autopilotAt) {
         BoundingBox frame = level.getBlockEntity(autopilotAt) instanceof AutopilotBlockEntity autopilot ? autopilot.frame() : null;
         if (frame == null) {
@@ -201,12 +145,10 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         return false;
     }
 
-    /** Whether the stairs are all away and the doors shut. */
     private boolean closedUp() {
         return stairs != null && stairs.stowed() && (doors == null || doors.shut());
     }
 
-    /** Sets the stairs off down or up, if they are not already going that way. */
     private void go(ServerLevel level, boolean toDown) {
         if (stairs != null) {
             stairs.go(level, toDown);
@@ -214,7 +156,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         }
     }
 
-    /** Once a tick, on the server: the stairs a tick further, and now and then a look at how she is doing. */
     void serverTick(ServerLevel level) {
         if (stairs == null) {
             return;
@@ -229,10 +170,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         tellHolding(level);
     }
 
-    /**
-     * Everyone aboard told once that her countdown waits for someone on the stairs or in the doorway to step clear, as
-     * it begins to; and while it waits, her cockpit hears the chime the stairs or doors sound.
-     */
     private void tellHolding(ServerLevel level) {
         AutopilotBlockEntity rocket = AutopilotBlockEntity.framedBy(level, worldPosition, Craft.ROCKET);
         boolean now = rocket != null && rocket.phase() == AutopilotBlockEntity.Phase.TAKEOFF && (stairs.held() || doors != null && doors.held());
@@ -248,7 +185,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         holding = now;
     }
 
-    /** Once a tick, on a client: the stairs' clock, so they are drawn on their way between the server's word. */
     void clientTick() {
         if (stairs != null) {
             stairs.clientTick();
@@ -258,10 +194,6 @@ public class RocketStairsBlockEntity extends BlockEntity implements Airstairs, B
         }
     }
 
-    /**
-     * Folds the stairs away as she sets off, by her autopilot or otherwise, and makes sure the doors shut behind them;
-     * brings them down again once she is still on the ground after flying, her autopilot off.
-     */
     private void watch(ServerLevel level) {
         if (flying(level, worldPosition)) {
             stillLooks = 0;

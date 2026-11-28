@@ -13,11 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A galley oven, the stainless kind built into an airliner's galley, where the meals are heated: a dark glass door with
- * a chrome handle under a strip of controls and status lights. It cooks as a smoker does, food only and twice as fast
- * as a furnace (see {@link GalleyOvenBlockEntity}); while it cooks, its window glows. FACING is the way its door faces.
- */
 public class GalleyOvenBlock extends AbstractFurnaceBlock {
     private static final MapCodec<GalleyOvenBlock> CODEC = simpleCodec(GalleyOvenBlock::new);
 

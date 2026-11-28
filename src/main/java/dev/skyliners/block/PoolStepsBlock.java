@@ -14,13 +14,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-/**
- * Steps down into a swimming pool: stairs tiled as the pool's deck is, each tread a non-slip tile with a dark blue
- * edge along its front, so it shows under the water, the risers tiled the same. At either end of a flight (RAIL_LEFT
- * and RAIL_RIGHT, as someone climbing out sees it) a chrome grab rail curves up from the lower tread over the upper
- * one; steps side by side, climbing the same way, make one flight with a rail at each end. Otherwise a stair like
- * vanilla's: it climbs away from whoever puts it down, turns corners and fills with water the same.
- */
 public class PoolStepsBlock extends StairBlock implements Joining {
     private static final MapCodec<PoolStepsBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
         BlockState.CODEC.fieldOf("base_state").forGetter(steps -> steps.baseState), propertiesCodec()
@@ -54,7 +47,6 @@ public class PoolStepsBlock extends StairBlock implements Joining {
         return joined(super.updateShape(state, direction, neighbour, level, pos, neighbourPos), way -> level.getBlockState(pos.relative(way)));
     }
 
-    /** A rail at each end of the flight: on either side with no step of the same flight beside it. */
     @Override
     public BlockState joined(BlockState state, Function<Direction, BlockState> beside) {
         Direction climb = state.getValue(FACING);
@@ -66,7 +58,6 @@ public class PoolStepsBlock extends StairBlock implements Joining {
         return other.is(this) && other.getValue(FACING) == step.getValue(FACING) && other.getValue(HALF) == step.getValue(HALF);
     }
 
-    /** Mirrored, the left end of the flight is its right. */
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         BlockState mirrored = super.mirror(state, mirror);

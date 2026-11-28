@@ -16,24 +16,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.joml.Vector3f;
 
-/**
- * Draws a light's glow: a soft flare facing the camera, just off the lens, added onto whatever is behind it at full
- * brightness, so it reads at night from far off: from as far as a zeppelin's whole length, so its lights are seen
- * end to end, and never smaller to the eye than a point of light, as a real light far off is. Flashing lights follow
- * the game clock, the same on every client.
- */
 public class NavLightRenderer implements BlockEntityRenderer<NavLightBlockEntity> {
     private static final ResourceLocation GLOW = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "textures/misc/nav_glow.png");
-    /** The biggest a light's flare is drawn as near, in blocks: the festive star's. */
     private static final float BIGGEST = 6F;
-    /** How far off a light is drawn, in blocks: past a zeppelin's length, about 490. */
     private static final int VIEW_DISTANCE = 512;
-    /**
-     * The least a flare spans as seen, as its size over its distance from the camera: about half a degree, a bright
-     * point at any distance.
-     */
     private static final float LEAST_SPAN = 0.009F;
-    /** Where the light is from the camera, worked out afresh for each light on the render thread. */
     private final Vector3f fromCamera = new Vector3f();
 
     @Override
@@ -49,7 +36,6 @@ public class NavLightRenderer implements BlockEntityRenderer<NavLightBlockEntity
         Direction facing = light.getBlockState().getValue(NavLightBlock.FACING);
         pose.pushPose();
         pose.translate(0.5 + facing.getStepX() * 0.3, 0.5 + facing.getStepY() * 0.3, 0.5 + facing.getStepZ() * 0.3);
-        // The pose is the camera's, moved to the light, so how far it has moved is how far the light is.
         float distance = pose.last().pose().getTranslation(fromCamera).length();
         float size = Math.max(kind.size(), distance * LEAST_SPAN);
         int colour = kind.colour();

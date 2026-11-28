@@ -26,16 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * {@code /skyliners build <pos> <north|east|south|west> [furnished|zeppelin [furnished]|rocket|freighter|launch_pad]}:
- * builds an airliner, a zeppelin, a rocket, a freighter or a launch pad, for server operators without a blueprint in
- * hand, its nose tip at pos and its tail stretching away the given way. Unlike the blueprint it builds through
- * whatever is in the way, and reports how much that was. {@code /skyliners spaceweather
- * <meteor_shower|asteroid_storm|solar_flare>} brings space weather over the nearest rocket or freighter at once (see
- * {@link SpaceWeather}), to try it without waiting for it to blow up there.
- */
 final class SkylinersCommand {
-    /** How far from whoever runs it a rocket or freighter is looked for to bring space weather over, in blocks. */
     private static final double WEATHER_REACH = 256;
 
     private SkylinersCommand() {
@@ -62,10 +53,6 @@ final class SkylinersCommand {
         dispatcher.register(Commands.literal(Skyliners.MOD_ID).requires(source -> source.hasPermission(2)).then(build).then(weather));
     }
 
-    /**
-     * Space weather of a kind over the rocket or freighter nearest whoever runs it, at once, as long as she flies from y 1,500 up
-     * with someone aboard; or why not.
-     */
     private static int spaceWeather(CommandContext<CommandSourceStack> context, SpaceWeather.Kind kind) {
         CommandSourceStack source = context.getSource();
         AutopilotBlockEntity nearest = null;
@@ -92,10 +79,6 @@ final class SkylinersCommand {
         return build(context, along, AirframeLayout.create(SkylinersConfig.SCALE.get(), furnished), "commands.skyliners.build");
     }
 
-    /**
-     * A zeppelin's word in the command, built at full size, or at half where the server config keeps full size off
-     * (see {@link ZeppelinSize#buildable}), or at the size named after it, full only where it is allowed.
-     */
     private static LiteralArgumentBuilder<CommandSourceStack> sized(LiteralArgumentBuilder<CommandSourceStack> word, Direction along, ZeppelinOptions options) {
         word.executes(context -> buildZeppelin(context, along, options.sized(ZeppelinSize.buildable(ZeppelinSize.FULL))));
         for (ZeppelinSize size : ZeppelinSize.values()) {
@@ -104,7 +87,6 @@ final class SkylinersCommand {
         return word;
     }
 
-    /** A zeppelin at the size the command named: refused at full size where the server config keeps it off. */
     private static int buildNamedSize(CommandContext<CommandSourceStack> context, Direction along, ZeppelinOptions options) throws CommandSyntaxException {
         if (options.size() == ZeppelinSize.FULL && !ZeppelinSize.fullAllowed()) {
             context.getSource().sendFailure(Component.translatable("commands.skyliners.full_zeppelin_off"));

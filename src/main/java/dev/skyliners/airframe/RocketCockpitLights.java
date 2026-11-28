@@ -6,16 +6,8 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Lights over the cockpit (see {@link dev.skyliners.block.CabinLightBlock}): six flush panels set into the ring of
- * ceiling over her glass, evenly round it but for dead ahead and dead behind, each in the middle of the ring's width,
- * so the cockpit is lit at night as her rooms are with nothing hanging across the pilots' view out of the glass or up
- * into the dome.
- */
 final class RocketCockpitLights implements RocketPiece {
-    /** How far round from her front each light is, in degrees: six, evenly round, none dead ahead or behind. */
     private static final double[] ROUNDS = {30, 90, 150, 210, 270, 330};
-    /** How far out a step of the look along the ring of ceiling goes, in blocks. */
     private static final double STEP = 0.5;
     private static final BlockState LAMP = SkylinersRegistry.CABIN_LIGHT.get().defaultBlockState();
 
@@ -36,7 +28,6 @@ final class RocketCockpitLights implements RocketPiece {
         }
     }
 
-    /** The blocks of the ring of ceiling going out from her axis so far round from her front, from its inner edge out. */
     private List<BlockPos> ringAlong(double round) {
         List<BlockPos> ring = new ArrayList<>();
         int y = layout.domeFloor();

@@ -18,11 +18,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
-/**
- * A space poster rolled up (see {@link SpacePosterBlock}), its picture on it, to put up by hand: used on the side of a
- * block, the whole poster goes up against it, its middle in front of the block used, if every block of it has open air
- * to go in and a sturdy face behind it, with a painting's sound. Taken down, a poster gives this back.
- */
 public class SpacePosterItem extends Item {
     private final SpacePoster poster;
 
@@ -55,7 +50,6 @@ public class SpacePosterItem extends Item {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Whether a block of a poster facing one way can go up at a position: open air there and a sturdy face behind. */
     private static boolean fits(Level level, BlockPos at, Direction facing) {
         BlockPos behind = at.relative(facing.getOpposite());
         return !level.isOutsideBuildHeight(at) && level.getWorldBorder().isWithinBounds(at) && level.getBlockState(at).isAir()

@@ -16,12 +16,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A searchlight hung under a zeppelin's control car: a black drum with a big glass lens on a brass yoke, swung from its
- * handle in the car's lounge (see {@link SearchlightHandleBlock}). Lit, it glows and throws a beam of light down onto
- * the land, a pool of light where it falls (see the client's {@code SearchlightBeams}); its aim is kept by its block
- * entity. LIT is whether it is switched on.
- */
 public class SearchlightBlock extends Block implements EntityBlock {
     private static final MapCodec<SearchlightBlock> CODEC = simpleCodec(SearchlightBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
@@ -32,7 +26,6 @@ public class SearchlightBlock extends Block implements EntityBlock {
         registerDefaultState(stateDefinition.any().setValue(LIT, false));
     }
 
-    /** Hung only under something, as it is drawn: put down on a floor, its yoke reached up to nothing. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {

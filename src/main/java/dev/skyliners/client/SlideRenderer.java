@@ -29,17 +29,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws an evacuation slide from its control, wherever it is between packed and out (see {@link EvacuationSlide}): the
- * pack dropping out of the doorway, the slide unrolling and filling out down to the ground, and the slide out, as the
- * control's clock says between the last tick and this one. Drawn in the served door's own frame, so it comes out of the
- * right door whichever way the airliner was built, and aboard an assembled airliner wherever it stands. Each quad is lit
- * by the light where it is. Out and firm, the slide does not change: its quads are worked out once and kept.
- */
 public class SlideRenderer implements BlockEntityRenderer<SlideControlBlockEntity> {
-    /** How far off the slide is still drawn, in blocks: it is big enough to see from across the apron. */
     private static final int VIEW_DISTANCE = 256;
-    /** How far round its reach the slide is looked for to draw, in blocks. */
     private static final int REACH_MARGIN = 4;
     private static final Map<EvacuationSlide.Part, ResourceLocation> TEXTURES = new EnumMap<>(Map.of(
         EvacuationSlide.Part.LANE, texture("slide_lane"),
@@ -49,14 +40,12 @@ public class SlideRenderer implements BlockEntityRenderer<SlideControlBlockEntit
         EvacuationSlide.Part.GIRT, texture("slide_girt"),
         EvacuationSlide.Part.PACK, texture("slide_pack")
     ));
-    /** Each slide's quads out and firm, for the plan they were worked out for. */
     private final Map<SlideControlBlockEntity, Firm> firm = new WeakHashMap<>();
 
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "block/" + name);
     }
 
-    /** A drawn quad: its part and its corners (see {@link EvacuationSlide.Sink}). */
     private record Quad(EvacuationSlide.Part part, float[] corners) {
     }
 
@@ -123,10 +112,6 @@ public class SlideRenderer implements BlockEntityRenderer<SlideControlBlockEntit
         return quads;
     }
 
-    /**
-     * Drawn whether or not the section its control stands in is: the control is inside the hull, and seen from close by
-     * outside the hull hides that section, while the slide out on the apron is in plain view.
-     */
     @Override
     public boolean shouldRenderOffScreen(SlideControlBlockEntity slide) {
         return true;
@@ -137,7 +122,6 @@ public class SlideRenderer implements BlockEntityRenderer<SlideControlBlockEntit
         return VIEW_DISTANCE;
     }
 
-    /** Everything round the door, as far as the slide reaches out and down. */
     @Override
     public AABB getRenderBoundingBox(SlideControlBlockEntity slide) {
         EvacuationSlide.Plan plan = slide.plan();

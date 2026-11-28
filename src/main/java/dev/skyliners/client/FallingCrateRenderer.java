@@ -14,9 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 
-/** A care package on its way down: the crate itself, and over it, once open, its parachute swaying a little. */
 public class FallingCrateRenderer extends EntityRenderer<FallingCrate> {
-    /** Where the cords meet the crate: its top edges. */
     private static final float ANCHOR_X = 0.45F;
     private static final float ANCHOR_Y = 0;
 
@@ -37,7 +35,6 @@ public class FallingCrateRenderer extends EntityRenderer<FallingCrate> {
         if (crate.chuteOpen()) {
             float age = crate.tickCount + partialTick;
             pose.pushPose();
-            // Onto the crate's top, y down as the canopy is drawn, swaying slowly.
             pose.translate(0, 1, 0);
             pose.scale(1, -1, 1);
             pose.mulPose(Axis.ZP.rotationDegrees(4 * Mth.sin(age * 0.06F)));

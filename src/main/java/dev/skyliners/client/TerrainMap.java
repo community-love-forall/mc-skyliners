@@ -33,52 +33,29 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.slf4j.Logger;
 
-/**
- * What the passenger screens' route map (see {@link RouteMap}) knows of the land: the colour and height of the ground
- * in every column of every chunk seen from an airliner or a tower's radar, or surveyed by the server round a tower (see
- * {@link RadarSurvey}), and the villages the server has told of (see {@code VillagesBelow}). It is kept by world and
- * dimension, in a file of its own in the game's folder, so the map goes on growing flight after flight, as a handheld
- * map fills in.
- *
- * <p>The client only has the chunks round the player, so the land is taken in as the airliner flies over it: each tick
- * a few chunks round the airliner not yet taken in are looked at, nearest first, and those the client has are kept.
- * Each column keeps the map colour of its top block that has one (as vanilla's maps colour it), how deep the water
- * over it is, and its height, from which the map shades the slopes (see {@link LandTile}).
- */
 public final class TerrainMap {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** How far round the airliner the land is taken in, in chunks either way. */
     private static final int REACH = 10;
-    /** How many chunks round the airliner are looked at each tick, and how many of them taken in at most. */
     private static final int LOOK_PER_TICK = 48;
     private static final int TAKE_PER_TICK = 4;
-    /** Water deeper than this, in blocks, is drawn as deep as this. */
     static final int DEEPEST = LandTile.DEEPEST;
-    /** How often what has been taken in is saved, in milliseconds, besides on leaving the world. */
     private static final long SAVE_EVERY = 5 * 60 * 1000;
-    /** The file format's version: a file of another is started afresh. */
     private static final int VERSION = 1;
-    /** What a column not taken in yet reads as. */
     static final int UNKNOWN = -1;
-    /** The chunks round one, nearest first, as offsets. */
     private static final List<ChunkPos> ROUND = round();
 
-    /** The map of the world and dimension the player is in, if one is open. */
     @Nullable
     private static TerrainMap current;
 
     private final String world;
     private final String dimension;
-    /** Each chunk taken in, by its position: per column, its colour (and water depth over it), and its height. */
     private final Map<Long, Tile> tiles = new HashMap<>();
     private final Set<Long> villages = new HashSet<>();
-    /** Which of {@link #ROUND} to look at next, and round which chunk. */
     private int next;
     private long lookingRound = Long.MIN_VALUE;
     private boolean dirty;
     private long savedAt = Util.getMillis();
 
-    /** A chunk's columns, row by row: the colour (RGB, the water's depth in the top byte) and the height of each. */
     private record Tile(int[] colours, short[] heights) {
     }
 
@@ -87,7 +64,6 @@ public final class TerrainMap {
         this.dimension = dimension;
     }
 
-    /** The map of the world and dimension of this level, opened (and the last one saved) as the player moves between them. */
     @Nullable
     static TerrainMap of(Level level) {
         String world = worldKey(Minecraft.getInstance());
@@ -105,7 +81,6 @@ public final class TerrainMap {
         return current;
     }
 
-    /** The villages the server has told of under the airliner: kept on the map of the dimension the player is in. */
     public static void villages(List<BlockPos> found) {
         Level level = Minecraft.getInstance().level;
         TerrainMap map = level != null ? of(level) : null;
@@ -116,7 +91,6 @@ public final class TerrainMap {
         }
     }
 
-    /** Leaving the world: the map is saved, and closed. */
     public static void loggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         if (current != null) {
             current.save(false);
@@ -124,7 +98,6 @@ public final class TerrainMap {
         }
     }
 
-    /** One tick of an airliner over this place: takes in a few more of the chunks round it, and saves now and then. */
     void see(Level level, double x, double z) {
         long round = ChunkPos.asLong(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
         if (round != lookingRound) {
@@ -147,7 +120,6 @@ public final class TerrainMap {
         }
     }
 
-    /** Takes in the chunk, if the client has it; whether it did. */
     private boolean takeIn(Level level, int chunkX, int chunkZ) {
         LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, false);
         if (chunk == null || chunk.isEmpty()) {
@@ -157,7 +129,6 @@ public final class TerrainMap {
         return true;
     }
 
-    /** Keeps a chunk of land taken in, here or by the server. */
     private void put(long at, LandTile land) {
         Tile tile = new Tile(new int[LandTile.COLUMNS], land.heights().clone());
         for (int i = 0; i < LandTile.COLUMNS; i++) {
@@ -167,10 +138,6 @@ public final class TerrainMap {
         dirty = true;
     }
 
-    /**
-     * Land the server's survey round a tower has taken in (see {@link RadarSurvey}), by chunk: kept on the map of the
-     * dimension the player is in, as if the player had seen it, for the tower's radar and every other map.
-     */
     public static void surveyed(RadarLand payload) {
         Level level = Minecraft.getInstance().level;
         TerrainMap map = level != null ? of(level) : null;
@@ -182,24 +149,20 @@ public final class TerrainMap {
         }
     }
 
-    /** The column's colour (RGB, the water's depth over it in the top byte), or {@link #UNKNOWN} if not taken in yet. */
     int colour(int x, int z) {
         Tile tile = tiles.get(ChunkPos.asLong(x >> 4, z >> 4));
         return tile == null ? UNKNOWN : tile.colours()[(z & 15) << 4 | x & 15];
     }
 
-    /** The column's height, or {@link Integer#MIN_VALUE} if not taken in yet. */
     int height(int x, int z) {
         Tile tile = tiles.get(ChunkPos.asLong(x >> 4, z >> 4));
         return tile == null ? Integer.MIN_VALUE : tile.heights()[(z & 15) << 4 | x & 15];
     }
 
-    /** The villages known on the map, each by its middle (y 0). */
     List<BlockPos> villages() {
         return villages.stream().map(BlockPos::of).toList();
     }
 
-    /** The folder the game keeps the maps in, one file for each dimension of each world. */
     private Path file() {
         String name = dimension.replace(':', '_').replace('/', '_') + ".dat";
         return Minecraft.getInstance().gameDirectory.toPath().resolve("skyliners").resolve("route_maps").resolve(world).resolve(name);
@@ -228,10 +191,6 @@ public final class TerrainMap {
         }
     }
 
-    /**
-     * Saves what has been taken in, if anything new has been: in the background while flying, or at once on leaving.
-     * The tiles never change once taken in, so the background save writes them as they were.
-     */
     private void save(boolean background) {
         if (!dirty) {
             return;
@@ -295,10 +254,6 @@ public final class TerrainMap {
         }
     }
 
-    /**
-     * The world's name for its maps' folder: the save's folder in single player, the server's address in multiplayer;
-     * null with neither, as on the title screen.
-     */
     @Nullable
     private static String worldKey(Minecraft minecraft) {
         IntegratedServer server = minecraft.getSingleplayerServer();

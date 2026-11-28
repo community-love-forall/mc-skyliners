@@ -11,22 +11,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A zeppelin's engine cars heard from this client: each turning propeller plays the looping thrum of its car's big
- * diesel and the beat of its blades, louder and higher the faster it turns, played at its hub's block so that on a
- * zeppelin in flight Sable carries it along, as the airliner's engines are (see {@link EngineSounds}). Heard from
- * inside her hull it is muffled, the cars being out on her flanks.
- */
 public final class ZeppelinEngineSounds {
-    /** The sound each turning propeller is playing, until it stops or goes away. */
     private static final Map<PropellerBlockEntity, EngineSound> PLAYING = new WeakHashMap<>();
-    /** Below this spin, a share of full speed, an engine car is silent. */
     private static final float AUDIBLE = 0.02F;
-    /**
-     * How loud an engine car is, as a share of full, ticking over and at full speed, and heard from inside the hull;
-     * and its pitch ticking over and at full speed. How far it carries is set with the sound (see
-     * tools/generate_resources.mjs).
-     */
     private static final float IDLE_VOLUME = 0.35F;
     private static final float FULL_VOLUME = 1.0F;
     private static final float ABOARD_VOLUME = 0.4F;
@@ -36,7 +23,6 @@ public final class ZeppelinEngineSounds {
     private ZeppelinEngineSounds() {
     }
 
-    /** Each tick of a propeller on this client: its car's engine heard while it turns. */
     public static void tick(PropellerBlockEntity propeller) {
         if (propeller.spin() <= AUDIBLE) {
             return;
@@ -44,14 +30,12 @@ public final class ZeppelinEngineSounds {
         EngineSound sound = PLAYING.get(propeller);
         if (sound == null || sound.isStopped()) {
             sound = new EngineSound(propeller);
-            // Those stopped are let go of as a new one starts: each holds its propeller, which would keep its level.
             PLAYING.values().removeIf(EngineSound::isStopped);
             PLAYING.put(propeller, sound);
             Minecraft.getInstance().getSoundManager().play(sound);
         }
     }
 
-    /** One engine car's running sound, following its propeller's spin from the block entity it plays at. */
     private static final class EngineSound extends AbstractTickableSoundInstance {
         private final PropellerBlockEntity propeller;
 

@@ -7,22 +7,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Sent to everyone aboard a rocket or a freighter and near her as space weather is told, and again as it is over (see
- * {@link SpaceWeather}), one message each, for their client to show it: the alarm's picture on their screen and her
- * scanner, its meteors or rocks coming over the horizon and streaming past, a flare's glare, and the all-clear's tick.
- *
- * <p>What blows; when it was told, in game time; how long it is told before it is on her, and how long it is on her, in
- * ticks; its seed, from which every client works out the same streaks and rocks; the side of the sky it comes out of,
- * as a bearing in degrees as the game turns a look (see {@link SpaceWeather#toward}); where her middle was in the world
- * as it was told and how fast it moved, in blocks a second, from which it streams past as she flies on, so that she is
- * seen thrown about among it as she is struck; and whether it is over.
- */
 public record SpaceWeatherShown(SpaceWeather.Kind kind, long startedAt, int warningTicks, int stormTicks, long seed, float from, Vec3 centre,
                                 Vec3 velocity, boolean over) implements CustomPacketPayload {
     public static final Type<SpaceWeatherShown> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "space_weather"));
     public static final StreamCodec<ByteBuf, SpaceWeatherShown> STREAM_CODEC = StreamCodec.of(SpaceWeatherShown::write, SpaceWeatherShown::read);
-    /** Ticks a second. */
     private static final double TICKS = 20;
 
     private static void write(ByteBuf buffer, SpaceWeatherShown shown) {
@@ -49,10 +37,6 @@ public record SpaceWeatherShown(SpaceWeather.Kind kind, long startedAt, int warn
         return new SpaceWeatherShown(kind, startedAt, warningTicks, stormTicks, seed, from, centre, velocity, buffer.readBoolean());
     }
 
-    /**
-     * Where she would be so long after it was told, in ticks, had nothing struck her, in the world: what its streaks
-     * and rocks stream past.
-     */
     public Vec3 anchor(double since) {
         return centre.add(velocity.scale(since / TICKS));
     }

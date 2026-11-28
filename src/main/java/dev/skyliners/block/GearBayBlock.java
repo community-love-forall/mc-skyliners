@@ -11,11 +11,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The top of a retractable landing gear leg, where it meets the hull: the gear doors seen from below, and the leg's
- * hydraulics, which fold the leg up into the belly and lower it again (see {@link GearBayBlockEntity}). FACING is the
- * way the leg swings up: the nose gear forward, the main gear in toward the middle.
- */
 public class GearBayBlock extends RetractableLegBlock {
     private static final MapCodec<GearBayBlock> CODEC = simpleCodec(GearBayBlock::new);
 

@@ -19,10 +19,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A rack of packed parachutes by the doors, never empty: using it puts one straight on, in the chest slot, or hands
- * one over if something else is worn there. FACING is the way its front looks.
- */
 public class ParachuteRackBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<ParachuteRackBlock> CODEC = simpleCodec(ParachuteRackBlock::new);
 
@@ -41,7 +37,6 @@ public class ParachuteRackBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Put down by hand, its front looks at whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

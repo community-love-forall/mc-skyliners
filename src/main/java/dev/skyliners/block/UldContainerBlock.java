@@ -29,28 +29,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A ULD (unit load device), the aluminium container an airliner's baggage is loaded in: an LD3, two blocks wide, deep
- * and tall, one block of it for each corner. Ribbed aluminium sides in an extruded frame, the contour along one side
- * that fits it to the curve of a hold's floor (the lower half of that side slanting in to the base), a net door over
- * its front with the bags packed behind it, and its id stencilled on the other side: its type, AKE, its serial number,
- * one of a few (NUMBER), and the airline's code.
- * <p>
- * FACING is the way its door faces; HALF, FRONT and CONTOUR say which corner a block is: the lower or upper, at the
- * door or the back, on the contour side or the flat side. Put down, its door faces you and it reaches up, away from you
- * and to your right, the contour on your right; it needs the room for all of it, and comes down whole.
- */
 public class UldContainerBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<UldContainerBlock> CODEC = simpleCodec(UldContainerBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty FRONT = BooleanProperty.create("front");
     public static final BooleanProperty CONTOUR = BooleanProperty.create("contour");
-    /** Which of the serial numbers its id is stencilled with. */
     public static final IntegerProperty NUMBER = IntegerProperty.create("number", 0, 3);
-    /**
-     * The lower corner on the contour side, drawn facing north (the contour west): its side slants in from the
-     * container's full width to its base, in steps here; the model draws the slant smooth.
-     */
     private static final Map<Direction, VoxelShape> CONTOUR_BASE = TurnedShapes.of(Shapes.or(
         Block.box(6, 0, 0, 16, 4, 16),
         Block.box(4, 4, 0, 16, 9, 16),
@@ -74,12 +58,10 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, HALF, FRONT, CONTOUR, NUMBER);
     }
 
-    /** The container's corner at the door's foot on the flat side: the one put down, and the one that drops it. */
     public static boolean isOrigin(BlockState state) {
         return state.getValue(HALF) == DoubleBlockHalf.LOWER && state.getValue(FRONT) && !state.getValue(CONTOUR);
     }
 
-    /** Every corner of a container whose origin corner is {@code origin}, each with where it is. */
     public static Map<BlockPos, BlockState> corners(BlockPos origin, BlockState state) {
         Direction facing = state.getValue(FACING);
         BlockState base = state.setValue(HALF, DoubleBlockHalf.LOWER).setValue(FRONT, true).setValue(CONTOUR, false);
@@ -95,7 +77,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         return corners;
     }
 
-    /** Where a corner is from the origin corner, for a container facing that way. */
     private static BlockPos offset(BlockState corner, Direction facing) {
         BlockPos at = BlockPos.ZERO;
         if (corner.getValue(HALF) == DoubleBlockHalf.UPPER) {
@@ -110,7 +91,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         return at;
     }
 
-    /** It faces whoever puts it down, from the corner clicked; it needs all eight blocks free. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -125,7 +105,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         return state;
     }
 
-    /** The other seven corners go in round the one put down. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         corners(pos, state).forEach((at, corner) -> {
@@ -135,10 +114,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         });
     }
 
-    /**
-     * A corner whose neighbour in the container is gone goes too, so the container is only ever whole: each corner
-     * checks the three it touches, above or below, ahead or behind, and across.
-     */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         Direction facing = state.getValue(FACING);
@@ -156,7 +131,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         return super.updateShape(state, direction, neighbour, level, pos, neighbourPos);
     }
 
-    /** Broken in creative mode, the container comes down without dropping itself from its origin corner. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative() && !isOrigin(state)) {
@@ -174,7 +148,6 @@ public class UldContainerBlock extends HorizontalDirectionalBlock {
         return slanted ? CONTOUR_BASE.get(state.getValue(FACING)) : Shapes.block();
     }
 
-    /** Mobs go round it, slanted corners and all. */
     @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) {
         return false;

@@ -20,18 +20,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Goods on show against a wall, in two tiers, TIER: a cabinet standing on the floor, and lit shelves standing on a
- * cabinet (or on more shelves), the goods on them catching the light. Put down on one of its own kind it is the shelves,
- * anywhere else the cabinet; shelves with nothing of their kind under them come down. It is registered twice: the
- * lounge's back bar, its shelves of bottles, and the duty-free display, its showcase of perfumes and chocolates. FACING
- * is the way its front faces, its back to the wall.
- */
 public class DisplayShelfBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<DisplayShelfBlock> CODEC = simpleCodec(DisplayShelfBlock::new);
     public static final EnumProperty<Tier> TIER = EnumProperty.create("tier", Tier.class);
 
-    /** Which tier of the display it is. */
     public enum Tier implements StringRepresentable {
         CABINET,
         SHELVES;
@@ -42,7 +34,6 @@ public class DisplayShelfBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /** The shelves facing north: their frame and back, against the south side of the block. */
     private static final Map<Direction, VoxelShape> SHELF_SHAPES = TurnedShapes.of(Block.box(0, 0, 7, 16, 16, 16));
 
     public DisplayShelfBlock(Properties properties) {
@@ -60,7 +51,6 @@ public class DisplayShelfBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, TIER);
     }
 
-    /** Its front toward whoever puts it down: shelves on one of its own kind, a cabinet anywhere else. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         boolean onDisplay = context.getLevel().getBlockState(context.getClickedPos().below()).is(this);
@@ -68,7 +58,6 @@ public class DisplayShelfBlock extends HorizontalDirectionalBlock {
             .setValue(TIER, onDisplay ? Tier.SHELVES : Tier.CABINET);
     }
 
-    /** Shelves stand on one of their own kind. */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         return state.getValue(TIER) == Tier.CABINET || level.getBlockState(pos.below()).is(this);

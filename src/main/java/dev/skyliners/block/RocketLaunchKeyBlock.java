@@ -13,17 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-/**
- * A rocket's launch key, at the commander's inboard hand on the centre console: a key in its lock behind its plate's
- * picture of a rocket over her flame, amber while it stands off and green once turned. Turned on the ground with her
- * autopilot off, she flies what her screen last set; turned back during her countdown, she scrubs; once she has lifted
- * off it is stuck on and only thuds (see {@link dev.skyliners.autopilot.RocketFlight#control}). It stands turned
- * (TURNED) for as long as her autopilot flies her, and drops back off with a click as she lands.
- */
 public class RocketLaunchKeyBlock extends RocketControlBlock {
     private static final MapCodec<RocketLaunchKeyBlock> CODEC = simpleCodec(RocketLaunchKeyBlock::new);
     public static final BooleanProperty TURNED = BooleanProperty.create("turned");
-    /** How loud and how high the click of the key dropping back off is. */
     private static final float CLICK_VOLUME = 0.6F;
     private static final float CLICK_PITCH = 0.8F;
 
@@ -47,7 +39,6 @@ public class RocketLaunchKeyBlock extends RocketControlBlock {
         return RocketControls.Control.KEY;
     }
 
-    /** It never blinks: a turn refused only thuds. */
     @Override
     boolean blinksAfter(boolean taken) {
         return false;
@@ -58,7 +49,6 @@ public class RocketLaunchKeyBlock extends RocketControlBlock {
         return state.setValue(TURNED, panel.flying());
     }
 
-    /** Dropping back off as she lands, or as her countdown is scrubbed: a click. */
     @Override
     void changed(ServerLevel level, BlockPos pos, BlockState was, BlockState now) {
         if (was.getValue(TURNED) && !now.getValue(TURNED)) {

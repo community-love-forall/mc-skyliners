@@ -20,21 +20,12 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A lump of blue lav ice on the ground: the frozen blue toilet water an airliner's vacuum toilet drops (see
- * {@link dev.skyliners.entity.BlueIceChunk}), light blue, see-through and glinting. A chunk only leaves one where there
- * was nothing at all, on solid ground, and it never stays, nor does one a player sets down: it melts away a few minutes
- * after it lands, or at once when the ground under it goes. Broken, it gives nothing back.
- */
 public class LavIceBlock extends Block {
     private static final MapCodec<LavIceBlock> CODEC = simpleCodec(LavIceBlock::new);
     private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 8, 13);
-    /** How long it lies before it has melted away, in ticks: three minutes, and up to one more, so a pile thins out. */
     private static final int MELT = 3 * 60 * 20;
     private static final int MELT_SPREAD = 60 * 20;
-    /** One in so many of its display ticks it glints. */
     private static final int GLINT = 4;
-    /** Melting, the drips it leaves: how many and how far they spread. */
     private static final int DRIPS = 8;
     private static final double DRIP_SPREAD = 0.25;
 
@@ -52,10 +43,6 @@ public class LavIceBlock extends Block {
         return SHAPE;
     }
 
-    /**
-     * Solid to whoever walks into it, but not to what asks for its shape on no one's behalf, as Sable does for a ship's
-     * wheels rolling over the ground: a lump melting on a runway never jolts a landing airliner.
-     */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         boolean someone = context instanceof EntityCollisionContext entity && entity.getEntity() != null;
@@ -72,7 +59,6 @@ public class LavIceBlock extends Block {
         return direction == Direction.DOWN && !canSurvive(state, level, pos) ? Blocks.AIR.defaultBlockState() : state;
     }
 
-    /** Set down, it starts to melt. */
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         if (!oldState.is(this)) {
@@ -80,7 +66,6 @@ public class LavIceBlock extends Block {
         }
     }
 
-    /** Melted: gone, with a last drip. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.removeBlock(pos, false);

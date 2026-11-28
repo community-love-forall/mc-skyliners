@@ -28,28 +28,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A flight of blocks laid out and taken away stage by stage: the jet bridge's tunnel (see
- * {@link JetBridgeBlockEntity}), and the airstairs of airliners built before they folded into the hull (see
- * {@link AirstairBlockEntity}, which folds those away the first time). It knows the flight as a list of stages, from
- * the door outward, each a few blocks placed relative to itself and turned with it (see {@link Turning}), so the
- * mechanism keeps working wherever the airliner stands or flies, whichever way it is set down. Folding takes the
- * stages away from the far end back; unfolding lays them out again from the door out, one every few ticks, and stops
- * early where a stage meets the ground. It also works the door the flight serves, opening it as it unfolds and shutting
- * it as it folds.
- */
 public abstract class AirstairControllerBlockEntity extends BlockEntity {
-    /** Ticks between stages: quick enough to watch, slow enough to see each step fold. */
     private static final int STAGE_TICKS = 3;
-    /** While someone stands on the stairs, how often folding looks again whether they have stepped off. */
     private static final int CLEAR_CHECK_TICKS = 10;
 
-    /** One block of the stairs: where it goes relative to the controller, and what it is. */
     public record Step(BlockPos offset, BlockState state) {
-        /**
-         * The block turned with the controller (see {@link Turning}): where it goes, and the way it faces, turned as Sable
-         * turns the blocks it moves; while loading there is no level to turn it in.
-         */
         @SuppressWarnings("deprecation")
         Step turned(Rotation turn) {
             return turn == Rotation.NONE ? this : new Step(offset.rotate(turn), state.rotate(turn));
@@ -57,15 +40,11 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
     }
 
     private List<List<Step>> stages = List.of();
-    /** How many stages are out right now, counted from the door. */
     private int out;
     private boolean extending;
-    /** Unfolding met the ground (or something else) before the last stage, and stopped there. */
     private boolean grounded;
-    /** Folding is held up by someone on the stairs; the chime has sounded. */
     private boolean waiting;
     private int cooldown;
-    /** Where the door the stairs serve is, from the controller: its bottom left part; null for none. */
     @Nullable
     private BlockPos door;
 
@@ -73,7 +52,6 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
         super(type, pos, state);
     }
 
-    /** Hands the controller the flight it was built with, already standing, and where the door it serves is from it. */
     protected void configure(List<List<Step>> stages, BlockPos door) {
         this.stages = stages;
         this.out = stages.size();
@@ -82,53 +60,41 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /**
-     * Turns its links, the flight's stages and the door, mending them (see {@link Turning#mend}); saving them is up to
-     * the caller.
-     */
     protected void turnLinks(Rotation turn) {
         stages = stages.stream().map(stage -> stage.stream().map(step -> step.turned(turn)).toList()).toList();
         door = Turning.turn(door, turn);
     }
 
-    /** Lays out a new flight to unfold, in place of the old one, which must be all folded away. */
     protected void replan(List<List<Step>> stages) {
         this.stages = stages;
         setChanged();
     }
 
-    /** Whether the stairs are out or coming out. */
     protected boolean unfolding() {
         return extending;
     }
 
-    /** Whether the stairs are all out, down to the ground or as far as they go. */
     protected boolean extended() {
         return extending && (grounded || out == stages.size());
     }
 
-    /** Whether the stairs are all folded away and staying that way. */
     protected boolean folded() {
         return !extending && out == 0;
     }
 
-    /** Whether any stage of the flight is out. */
     protected boolean standing() {
         return out > 0;
     }
 
-    /** How many stages the flight has. */
     protected int stageCount() {
         return stages.size();
     }
 
-    /** Where the door the flight serves is from the controller, its bottom left part; null for none. */
     @Nullable
     protected BlockPos door() {
         return door;
     }
 
-    /** Folds the stairs away at once, as when the controller itself is broken. */
     protected void foldAway() {
         if (level != null) {
             while (out > 0) {
@@ -139,7 +105,6 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** Folds the stairs away if they are out or coming out, otherwise unfolds them; the door they serve goes with them. */
     public void toggle() {
         extending = !extending;
         grounded = false;
@@ -172,7 +137,6 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
             for (Step step : stage) {
                 BlockState there = level.getBlockState(worldPosition.offset(step.offset()));
                 if (!there.isAir() && !there.canBeReplaced()) {
-                    // Down on the ground (or against something else): the stairs end here.
                     grounded = true;
                     setChanged();
                     return;
@@ -185,7 +149,6 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
             effects(level, stage, true);
         } else {
             if (occupied(level)) {
-                // Nobody gets folded up with the stairs: wait for them to step off, chiming once to say so.
                 if (!waiting) {
                     waiting = true;
                     level.playSound(null, worldPosition, SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.BLOCKS, 1.0F, 0.7F);
@@ -205,14 +168,12 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
     private void takeAway(Level level, List<Step> stage) {
         for (Step step : stage) {
             BlockPos at = worldPosition.offset(step.offset());
-            // Only what the stairs put there: a block someone built in their place stays.
             if (level.getBlockState(at).is(step.state().getBlock())) {
                 level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
     }
 
-    /** Whether anyone stands on, or is passing through, any part of the stairs that is out. */
     private boolean occupied(ServerLevel level) {
         List<AABB> spots = new ArrayList<>();
         for (int i = 0; i < out; i++) {
@@ -223,32 +184,18 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
         return anyoneIn(level, spots);
     }
 
-    /**
-     * Whether anyone who holds stairs still (see {@link #holds}) is in any of the boxes, given among the controller's
-     * own blocks: where it stands in the world, or aboard an assembled airliner, where everyone is seen in the
-     * airliner's frame.
-     */
     protected boolean anyoneIn(ServerLevel level, List<AABB> spots) {
         return anyoneIn(level, worldPosition, spots, AirstairControllerBlockEntity::holds);
     }
 
-    /**
-     * Whether someone holds stairs or a ramp still by standing in their way: anyone living but a hostile mob, or a
-     * zombie that wandered onto them would keep them from moving for as long as it stood there.
-     */
     static boolean holds(LivingEntity entity) {
         return entity.isAlive() && !(entity instanceof Enemy);
     }
 
-    /**
-     * Whether anyone alive is in any of the boxes, given among the blocks of whatever holds a block: where it stands in
-     * the world, or aboard an assembled airliner or zeppelin, where everyone is seen in its frame.
-     */
     static boolean anyoneIn(ServerLevel level, BlockPos holder, List<AABB> spots) {
         return anyoneIn(level, holder, spots, LivingEntity::isAlive);
     }
 
-    /** Whether anyone of those it counts stands in any of some spots, given in the holder's own frame. */
     static boolean anyoneIn(ServerLevel level, BlockPos holder, List<AABB> spots, Predicate<LivingEntity> counts) {
         if (spots.isEmpty()) {
             return false;
@@ -257,7 +204,6 @@ public abstract class AirstairControllerBlockEntity extends BlockEntity {
         for (AABB spot : spots) {
             all = all.minmax(spot);
         }
-        // However the airliner is turned, the boxes lie within half their diagonal of their middle.
         Vec3 middle = SableFlight.toWorld(level, all.getCenter());
         double reach = Math.sqrt(all.getXsize() * all.getXsize() + all.getYsize() * all.getYsize() + all.getZsize() * all.getZsize()) / 2 + 2;
         AABB near = new AABB(middle, middle).inflate(reach);

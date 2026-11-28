@@ -29,42 +29,16 @@ import net.neoforged.neoforge.client.model.data.ModelProperty;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-/**
- * How a round or oval window set by hand (the oval window, {@link OvalWindowBlock.Wall#MATCHED}, or lying flat, and
- * every porthole) takes on the look of the wall, floor or roof it is set into, all three its wall here. Where the
- * rocket's windows show her cover's weave (outside round the collar, on the inner face round the lip, and on the
- * window's outer edges), such a window shows the faces of the wall beside it instead. They are cut round the collar and
- * the lip just as the weave is, and laid on as the wall lays them, so the wall seems to run on up to the steel.
- *
- * <p>Each piece looks like the nearest block of the wall beside the window, to the left and right of its rows, so a
- * wall of courses or stripes runs on through the window's corners as it does beside them, and a sill or lintel of
- * something else stays out of the frame. A block counts as wall if it is a full block drawn from a model and not
- * see-through in part, as stained glass is. A piece with no such block beside its window, as on a window standing on
- * its own, keeps the weave, as does one too far into the oval to show any wall. The wall is read from the world as the
- * piece's section is built for drawing ({@link Baked#getModelData}), and the faces worked out for each block are kept.
- */
 public final class OvalWindowWall {
-    /**
-     * Where the tint indices of the faces taken from the wall begin: the wall's own index is added to this, so its
-     * colour handler colours them (grass, leaves) while the window's own faces keep the livery.
-     */
     static final int WALL_TINT = 1000;
-    /** The block the piece looks like, from the world. */
     private static final ModelProperty<BlockState> WALL = new ModelProperty<>();
-    /** The seed the wall's model picks its variant by: one look for every window, whatever its place. */
     private static final long SEED = 42;
-    /** A stretch narrower than this, as a fraction of the block, is left out. */
     private static final float SLIVER = 1e-4F;
-    /** How many corners a quad has. */
     private static final int QUAD = 4;
 
     private OvalWindowWall() {
     }
 
-    /**
-     * A window's tint: the wall's own colour on the faces taken from it, the livery's on the rest (see
-     * {@link ZeppelinPaint}).
-     */
     public static int tint(BlockState state, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, int tintIndex) {
         if (tintIndex < WALL_TINT) {
             return ZeppelinPaint.tint(state, level, pos, tintIndex);
@@ -73,10 +47,6 @@ public final class OvalWindowWall {
         return wall == null ? -1 : Minecraft.getInstance().getBlockColors().getColor(level.getBlockState(wall), level, wall, tintIndex - WALL_TINT);
     }
 
-    /**
-     * The block of the wall beside a piece's window that the piece looks like: the nearest one that is wall; null for
-     * none, or for a piece not set into a wall by hand.
-     */
     @Nullable
     static BlockPos wallBeside(BlockGetter level, BlockPos pos, BlockState piece) {
         if (!(piece.getBlock() instanceof OvalWindowPieceBlock window) || !window.setByHand(piece)) {
@@ -90,7 +60,6 @@ public final class OvalWindowWall {
         return null;
     }
 
-    /** The blocks to the left and right of the window's rows, in its wall, nearest the piece first. */
     private static List<BlockPos> besideWindow(OvalWindowPieceBlock window, BlockPos pos, BlockState piece) {
         Direction left = window.left(piece);
         List<BlockPos> beside = new ArrayList<>();
@@ -103,7 +72,6 @@ public final class OvalWindowWall {
         return beside;
     }
 
-    /** Whether a block is wall a window can look like: a full block drawn from a model, nowhere see-through in part. */
     private static boolean isWall(BlockGetter level, BlockPos at) {
         BlockState state = level.getBlockState(at);
         return !(state.getBlock() instanceof OvalWindowPieceBlock) && state.getRenderShape() == RenderShape.MODEL && state.isCollisionShapeFullBlock(level, at)
@@ -114,15 +82,7 @@ public final class OvalWindowWall {
         return Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
     }
 
-    /**
-     * A stretch of one of a piece's faces that the wall shows on. It records the side the face looks toward, how far
-     * along that side's axis the face lies in the block, and the stretch across it, as fractions of the block: a and
-     * b run along the other two axes, z and y across a side looking east or west, x and z across one looking up or
-     * down, x and y across one looking north or south. Each is lit as a block's side is, and hidden by a block
-     * standing against it.
-     */
     record Patch(Direction side, float depth, float fromA, float fromB, float toA, float toB) {
-        /** The same stretch in the block once the piece is turned the way it looks. */
         Patch turned(Transformation turn) {
             Direction.Axis axis = side.getAxis();
             Vector3f from = turn(turn, point(axis, depth, fromA, fromB));
@@ -133,10 +93,6 @@ public final class OvalWindowWall {
                 Math.min(b(now, from), b(now, to)), Math.max(a(now, from), a(now, to)), Math.max(b(now, from), b(now, to)));
         }
 
-        /**
-         * The part of a face of the wall's block, on the same side, that falls on this stretch, laid on this face as
-         * the wall lays it on its own; null where none does.
-         */
         @Nullable
         BakedQuad cut(BakedQuad quad) {
             Direction.Axis axis = side.getAxis();
@@ -181,7 +137,6 @@ public final class OvalWindowWall {
             return ModelQuads.bake(facingOut(corners), sprite, side, false, tint);
         }
 
-        /** The corners in the order that faces them the way the side looks, so the face is drawn from that side. */
         private Corner[] facingOut(Corner[] corners) {
             Vector3f first = corners[0].at();
             Vector3f made = new Vector3f(corners[1].at()).sub(first).cross(new Vector3f(corners[2].at()).sub(first));
@@ -192,7 +147,6 @@ public final class OvalWindowWall {
         }
     }
 
-    /** A point in the block on a plane across an axis: so far along the axis, and at (a, b) across it. */
     private static Vector3f point(Direction.Axis axis, float depth, float a, float b) {
         return switch (axis) {
             case X -> new Vector3f(depth, b, a);
@@ -201,12 +155,10 @@ public final class OvalWindowWall {
         };
     }
 
-    /** How far across a plane square to an axis a point lies, along the first of the other two axes. */
     private static float a(Direction.Axis axis, Vector3f point) {
         return axis == Direction.Axis.X ? point.z() : point.x();
     }
 
-    /** How far across a plane square to an axis a point lies, along the second of the other two axes. */
     private static float b(Direction.Axis axis, Vector3f point) {
         return axis == Direction.Axis.Y ? point.z() : point.y();
     }
@@ -217,16 +169,9 @@ public final class OvalWindowWall {
         return new Vector3f(placed.x(), placed.y(), placed.z());
     }
 
-    /**
-     * A piece of a window that can be set by hand, as baked: drawn as the rocket's are (its model as given), or, with a
-     * wall found beside it, its steel alone with the wall's faces on its stretches.
-     */
     static final class Baked extends BakedModelWrapper<BakedModel> {
-        /** The piece without the faces the wall takes the place of. */
         private final BakedModel steel;
-        /** Where on the piece the wall shows, in the block as the piece is turned. */
         private final List<Patch> patches;
-        /** By the wall's block, its faces on the piece, by the side (by its index) each is drawn against. */
         private final Map<BlockState, List<List<BakedQuad>>> faces = new ConcurrentHashMap<>();
 
         Baked(BakedModel weave, BakedModel steel, List<Patch> patches) {
@@ -235,7 +180,6 @@ public final class OvalWindowWall {
             this.patches = patches;
         }
 
-        /** The wall the piece looks like, read from the world; nothing for a piece too far into the oval to show it. */
         @Override
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
             BlockPos wall = patches.isEmpty() ? null : wallBeside(level, pos, state);
@@ -259,7 +203,6 @@ public final class OvalWindowWall {
             return all;
         }
 
-        /** The wall's faces on the piece's stretches, by the side they are drawn against. */
         private List<List<BakedQuad>> wallFaces(BlockState wall) {
             BakedModel model = model(wall);
             List<List<BakedQuad>> wallSides = new ArrayList<>();

@@ -26,24 +26,11 @@ import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
 
-/**
- * A picture board's block entity: what its zeppelin's flank screens show (see {@link PictureBoardBlock}), which of
- * the posters, the map handed to it, when the picture last changed, so every client flickers it over together; and,
- * set when the zeppelin is built, where the screens are from the board: the point on the hull's axis level with their
- * front edge, as an offset from the board, and the way aft along it.
- */
 public class PictureBoardBlockEntity extends BlockEntity {
-    /** How often the map it holds is sent to the players in its level, in ticks, as a map in a frame is. */
     private static final int MAP_EVERY = 40;
-    /**
-     * How far past their own blocks the blocks the screens are solid with reach, in blocks, and so how much further
-     * round a player a ship's collisions look near the screens (see {@link FlankScreenBlock} and {@link #screensNear}).
-     */
     public static final int SCREENS_REACH = 1;
-    /** Every board loaded, on the server and on clients, for a ship's collisions to find the screens by. */
     private static final Loaded<PictureBoardBlockEntity> LOADED = new Loaded<>(PictureBoardBlockEntity.class, true);
 
-    /** What the screens show. */
     public enum Picture {
         OFF, POSTERS, COLOURS, MAP, FACES, FLIGHT;
 
@@ -57,11 +44,9 @@ public class PictureBoardBlockEntity extends BlockEntity {
         }
     }
 
-    /** The posters the screens show in turn, travel posters first and then adverts, each painted and headlined. */
     public enum Poster {
         NETHER, END, JUNGLE, PEAKS, CREEPER_INSURANCE, VILLAGER_BANK, GOLEM_GUARDS, CAKE_BY_AIR;
 
-        /** The name its picture and its headline go by. */
         public String key() {
             return name().toLowerCase(Locale.ROOT);
         }
@@ -74,9 +59,7 @@ public class PictureBoardBlockEntity extends BlockEntity {
     @Nullable
     private BlockPos screens;
     private Direction aft = Direction.SOUTH;
-    /** How big its zeppelin's hull is; full size for one saved before sizes were. */
     private ZeppelinSize size = ZeppelinSize.FULL;
-    /** Round both its screens, in its level's blocks, kept as they are placed; null if not built with them. */
     @Nullable
     private AABB aroundScreens;
 
@@ -92,45 +75,33 @@ public class PictureBoardBlockEntity extends BlockEntity {
         return Poster.values()[Math.floorMod(poster, Poster.values().length)];
     }
 
-    /** The filled map handed to it; empty for none. */
     public ItemStack map() {
         return map;
     }
 
-    /** The game time its picture last changed at. */
     public long changed() {
         return changed;
     }
 
-    /**
-     * Where the screens are from it: the point on the hull's axis level with their front edge; null if not built so.
-     */
     @Nullable
     public BlockPos screens() {
         return screens;
     }
 
-    /** The way aft along the hull's axis. */
     public Direction aft() {
         return aft;
     }
 
-    /** Round both its screens, in its level's blocks; null if it was not built with them. */
     @Nullable
     public AABB aroundScreens() {
         return aroundScreens;
     }
 
-    /**
-     * Whether any loaded board's screens are near a box of blocks, its lowest and highest corners given, without making
-     * anything: a ship's collisions ask it for every entity near her.
-     */
     public static boolean screensNear(Level level, BlockPos low, BlockPos high) {
         return LOADED.any(level, board -> board.aroundScreens != null && board.aroundScreens.intersects(
             low.getX(), low.getY(), low.getZ(), high.getX() + 1, high.getY() + 1, high.getZ() + 1));
     }
 
-    /** Where its screens are in its level, worked out again once they are placed or read back. */
     private void placedScreens() {
         aroundScreens = screens == null ? null : FlankScreen.of(size).around(worldPosition.offset(screens), aft);
     }
@@ -153,15 +124,10 @@ public class PictureBoardBlockEntity extends BlockEntity {
         LOADED.remove(this);
     }
 
-    /** How big its zeppelin's hull is, which says where on it the screens are (see {@link FlankScreen}). */
     public ZeppelinSize size() {
         return size;
     }
 
-    /**
-     * Where the screens are from it and the way aft, as the zeppelin is built (turned as she was placed), and how big
-     * her hull is.
-     */
     public void placeScreens(BlockPos axis, Direction aft, ZeppelinSize size) {
         screens = axis;
         this.aft = aft;
@@ -170,7 +136,6 @@ public class PictureBoardBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** Shows a picture: the next poster if posters are shown already. */
     void show(Picture shown) {
         if (shown == Picture.POSTERS && picture == Picture.POSTERS) {
             poster = Math.floorMod(poster + 1, Poster.values().length);
@@ -179,7 +144,6 @@ public class PictureBoardBlockEntity extends BlockEntity {
         pictureChanged();
     }
 
-    /** Takes a filled map, one of a stack, to show; whatever map it held before, handed back. */
     ItemStack hang(ItemStack maps) {
         ItemStack before = map;
         map = maps.copyWithCount(1);
@@ -188,7 +152,6 @@ public class PictureBoardBlockEntity extends BlockEntity {
         return before;
     }
 
-    /** Hands its map back, and the screens go dark. */
     ItemStack unhang() {
         ItemStack before = map;
         map = ItemStack.EMPTY;
@@ -197,10 +160,6 @@ public class PictureBoardBlockEntity extends BlockEntity {
         return before;
     }
 
-    /**
-     * Once a tick on the server: every so often, the map it holds is sent to everyone in its level, so their screens
-     * show it as it fills in, whether they have held it or not.
-     */
     void serverTick() {
         if (map.isEmpty() || !(level instanceof ServerLevel server) || server.getGameTime() % MAP_EVERY != 0) {
             return;

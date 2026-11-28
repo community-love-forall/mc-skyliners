@@ -16,56 +16,30 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/**
- * The rocket's rover bay (see {@link RoverBayBlockEntity}), drawn from the middle of its door's sill out of plain
- * coloured boxes: the door, in her livery outside, folding down outward on its hinge into a platform whose deck, its
- * inner face, is grey ribbed plate edged in yellow and black hazard stripes, held by two stay chains from the
- * doorway's top corners; the rover's cradle inside, its rails, stop bar and glowing charging pad; the boom, banded in
- * yellow and black hazard stripes, sliding out of its housing on the wall over the doorway as the door opens, its
- * stripes going with it; and, while the rover is not on its hook, the boom's
- * trolley with the hook wound up under it, waiting over the platform or at the boom's tip. Laid out as the bay's route
- * is (see {@link RoverRoute}): out of her along +z, up along +y, from the hinge.
- */
 public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity> {
-    /** The door's half width, in blocks, a little under the doorway's, and how far its hazard stripes reach in. */
     private static final float HALF_WIDTH = 1.45F;
     private static final float STRIPE = 0.2F;
-    /** How long each hazard stripe is, and how far apart the deck's ribs are, along the door, in blocks. */
     private static final float STRIPE_LENGTH = 0.25F;
     private static final float RIB_SPACING = 0.4F;
-    /** How far the deck plate, its ribs and its stripes stand proud of the door's inner face, in blocks. */
     private static final float PLATE = 0.03F;
     private static final float RIB = 0.05F;
-    /** What makes a block's tint, which has no alpha, a colour drawn solid. */
     private static final int OPAQUE = 0xFF000000;
     private static final int DECK = 0xFF4B4F56;
     private static final int RIB_GREY = 0xFF373A40;
     private static final int HAZARD_YELLOW = 0xFFE8B828;
     private static final int HAZARD_BLACK = 0xFF1C1D20;
-    /** The stay chains: their half thickness, in blocks, their steel, and how far open they show from, in degrees. */
     private static final float CHAIN_HALF = 0.035F;
     private static final int CHAIN = 0xFF3A3D42;
     private static final double CHAINS_FROM = 2;
-    /**
-     * The boom's half width, and how long each of its hazard stripes is along it, in blocks; its housing's half width
-     * and how far it reaches over and under the boom, in blocks, and its grey.
-     */
     private static final float BOOM_HALF = 0.15F;
     private static final double BOOM_STRIPE = 0.3;
     private static final float HOUSING_HALF = 0.45F;
     private static final float HOUSING_MARGIN = 0.1F;
     private static final int HOUSING = 0xFF5A5E66;
-    /** The hook wound up under the waiting trolley: how far under its pulley it hangs, and its size, in blocks. */
     private static final float HOOK_BELOW = 0.3F;
     private static final float HOOK_HALF = 0.08F;
     private static final float HOOK_HEIGHT = 0.22F;
     private static final int IRON = 0xFF8A8D91;
-    /**
-     * The rover's cradle on the bay's floor: its two rails, how far out from its middle they lie either side, their
-     * half width and height, and how far they reach ahead of and behind its middle; the stop bar across its front, so
-     * far ahead of its middle, and its half depth; and the charging pad between the rails, its half width and half
-     * length, and its glowing strip's half width, in blocks.
-     */
     private static final float RAIL_OUT = 1.3F;
     private static final float RAIL_HALF = 0.08F;
     private static final float RAIL_HEIGHT = 0.06F;
@@ -78,12 +52,7 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
     private static final float PAD_HEIGHT = 0.03F;
     private static final int PAD = 0xFF2A2D33;
     private static final int CHARGE = 0xFF40D0F0;
-    /** How far round the door's middle its boom and platform reach, for when it is drawn, in blocks. */
     private static final double REACH = RoverRoute.BOOM_OUT + 1;
-    /**
-     * How far off the bay is still drawn, in blocks: as far as the rocket itself is, as the plug doors are (see
-     * {@code PlugDoorRenderer}), or her shut door would leave a hole in her skin.
-     */
     private static final int VIEW_DISTANCE = 1024;
 
     @Override
@@ -104,16 +73,11 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
         pose.popPose();
     }
 
-    /**
-     * The colour of her skin over the door, in whatever livery she wears, for the door's outside to match it: the
-     * cover's paint just over the doorway, as the client paints her.
-     */
     private static int skin(RoverBayBlockEntity bay) {
         BlockPos over = bay.getBlockPos().above(RoverHatchBlock.ROWS);
         return OPAQUE | ZeppelinPaint.tint(SkylinersRegistry.ZEPPELIN_COVER.get().defaultBlockState(), bay.getLevel(), over, 0);
     }
 
-    /** The door, folded so far open on its hinge, its outside in her skin's colour, with its stay chains. */
     private static void door(PoseStack pose, VertexConsumer consumer, int light, float open, int skin) {
         double angle = RoverRoute.doorAngle(open);
         pose.pushPose();
@@ -144,11 +108,6 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
         }
     }
 
-    /**
-     * The rover's cradle on the floor inside the door: two yellow rails either side of where its wheels stand, a stop
-     * bar in yellow and black across its front, and between the rails a dark charging pad with a cyan strip glowing
-     * down its middle.
-     */
     private static void cradle(PoseStack.Pose at, VertexConsumer consumer, int light) {
         float middle = (float) -RoverRoute.CRADLE_IN;
         for (float side : new float[]{-RAIL_OUT, RAIL_OUT}) {
@@ -165,10 +124,6 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
             PAD_HEIGHT + PLATE, middle + PAD_HALF_LENGTH - CHARGE_HALF);
     }
 
-    /**
-     * The boom out of its housing over the doorway, so far out from the hinge, in yellow and black stripes counted back
-     * from its tip, so they slide out with it.
-     */
     private static void boom(PoseStack.Pose at, VertexConsumer consumer, int light, double tip) {
         float bottom = (float) RoverRoute.BOOM_BOTTOM;
         float top = (float) RoverRoute.BOOM_TOP;
@@ -182,7 +137,6 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
         }
     }
 
-    /** The trolley waiting so far out along the boom, the hook wound up under it; nothing while it is housed. */
     private static void trolley(PoseStack.Pose at, VertexConsumer consumer, int light, double along) {
         if (along < RoverRoute.BOOM_IN + RoverRenderer.TROLLEY_HALF) {
             return;
@@ -195,7 +149,6 @@ public class RoverBayRenderer implements BlockEntityRenderer<RoverBayBlockEntity
         FlatQuads.box(consumer, at, light, IRON, -HOOK_HALF, hook - HOOK_HEIGHT, z - HOOK_HALF, HOOK_HALF, hook, z + HOOK_HALF);
     }
 
-    /** A bar of one colour from one point to another, so many blocks either side of its line. */
     private static void bar(PoseStack pose, VertexConsumer consumer, int light, int colour, Vec3 from, Vec3 to, float half) {
         Vec3 way = to.subtract(from);
         float length = (float) way.length();

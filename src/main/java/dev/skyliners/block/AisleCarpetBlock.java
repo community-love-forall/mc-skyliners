@@ -12,13 +12,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-/**
- * The aisle's runner: cabin carpet woven in fine ribs running along the aisle, with a strip of floor path lights along
- * one edge, as an airliner's emergency lighting leads down the aisle to the exits: small warm white lights in an
- * aluminium channel set flush into the pile, glowing whatever the light around but lighting nothing. Laid down either
- * side of an aisle, its lights along the edge toward the seats, the two strips mark the way out. FACING is the edge
- * the lights run along; put down, that is the edge you face.
- */
 public class AisleCarpetBlock extends CabinCarpetBlock {
     private static final MapCodec<AisleCarpetBlock> CODEC = simpleCodec(AisleCarpetBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;

@@ -18,14 +18,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The freighter's canopy as it is seen (see {@link CanopyLiningBlockEntity}): an unseen block in the air of her
- * cockpit, near the tip of her canopy, whose renderer draws the whole canopy, inside and out, as one smooth dome of
- * tinted glass framed by slim ribs, where her glass, which draws nothing, would otherwise show its blocks stepping
- * round her curve. It has no shape to bump into or aim at and nothing to pick or break; only her build lays it, since
- * it means nothing outside a canopy, and taking her apart takes it with her. FACING is the way her canopy points, her
- * bow.
- */
 public class CanopyLiningBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CanopyLiningBlock> CODEC = simpleCodec(CanopyLiningBlock::new);
 
@@ -44,13 +36,11 @@ public class CanopyLiningBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING);
     }
 
-    /** Drawn by its renderer alone, the whole canopy at once. */
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
-    /** Nothing to aim at or bump into: the pilots look through where it stands. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.empty();

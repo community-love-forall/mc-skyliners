@@ -13,13 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 
-/**
- * A zeppelin's boarding stairs' push-button: a lit push-button (see {@link LitButtonBlock}), its amber cap showing the
- * airliner's airstairs' staircase, so it needs no reading. One stands on the lower deck's floor at the head of each
- * flight of boarding stairs, keeping that flight (see {@link BoardingStairsBlockEntity}), and one low on the outside of
- * the control car, to call them down from the ground. Pressed, it folds every flight of its zeppelin's boarding stairs
- * away into her belly, or brings them down again; with her moving, it only sounds a low note.
- */
 public class BoardingStairsButtonBlock extends LitButtonBlock implements EntityBlock {
     public BoardingStairsButtonBlock(BlockSetType type, Properties properties) {
         super(type, properties);

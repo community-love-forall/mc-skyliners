@@ -29,63 +29,33 @@ import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/**
- * A birthday greeting for whoever plays as the account the client config's {@code birthdayPlayer} names, called by its
- * {@code birthdayName}, on the day its {@code birthdayDate} gives: coming aboard a freighter, a banner sweeps down over
- * the top of the view, bunting and balloons round "HAPPY BIRTHDAY", their age when the year they were born is given,
- * and the name, in bouncing rainbow letters, confetti falling over everything, while her computer wishes them a happy
- * birthday to a fanfare and fireworks burst round them. Each freighter greets them once that day, kept on this client
- * until they leave the world, nothing saved, nothing sent. Playing as anyone else, on any other day, or with any of the
- * three settings empty, it looks for nothing.
- */
 public final class BirthdayBanner {
-    /** How far from her middle across counts as aboard her, in blocks. */
     private static final double ABOARD_ACROSS = 26;
-    /** How far above or below her middle counts as aboard her, in blocks. */
     private static final double ABOARD_UP = 12;
-    /**
-     * How long off every freighter counts as having come aboard anew, in ticks: longer than a freighter takes to be
-     * assembled round someone aboard, which moves her autopilot and so makes her look like another ship.
-     */
     private static final int OFF_TICKS = 100;
-    /** How long the banner shows, and how long it takes to sweep in and out, in ticks. */
     private static final int SHOWN_TICKS = 220;
     private static final int SWEEP_TICKS = 18;
-    /** How many confetti pieces fall, and how many fireworks burst. */
     private static final int CONFETTI = 140;
     private static final int FIREWORKS = 5;
-    /** How big the words are drawn at most, times the font's own size; a long name is drawn smaller to fit. */
     private static final float WORDS_SCALE = 2;
-    /** How much room the words leave at each end of the ribbon, in GUI pixels. */
     private static final int WORDS_MARGIN = 10;
-    /** Where the banner's top rests while it shows, and where it sweeps in from, above the view, in GUI pixels. */
     private static final int BANNER_TOP = 8;
     private static final int BANNER_HIDDEN_TOP = -80;
-    /** How far apart the bunting's flags hang along it, in GUI pixels. */
     private static final int FLAG_PITCH = 14;
-    /** The colours of its letters, bunting, balloons, confetti and fireworks, in turn: the rainbow and pink. */
     private static final int[] RAINBOW = {0xFFFF4D4D, 0xFFFF9F1C, 0xFFFFE14D, 0xFF5BE35B, 0xFF4DC3FF, 0xFFB46CFF, 0xFFFF6EC7};
 
-    /** The freighters that have greeted them, each by where her autopilot is, and the day they did. */
     private static final Set<Long> greeted = new HashSet<>();
     private static LocalDate greetedOn;
-    /** How long they have been off every freighter, in ticks, up to {@link #OFF_TICKS}. */
     private static int offFor = OFF_TICKS;
     private static double shownAt = Double.NaN;
     private static long seed;
-    /** What the banner says, as {@link #cheer} has it. */
     private static String words = "";
-    /** The client config's birthday as last read, and that setting as it was then, read again only when it changes. */
     private static Birthday birthday;
     private static String readDate = "";
 
     private BirthdayBanner() {
     }
 
-    /**
-     * Once a client tick: whether they have just come aboard a freighter that has not greeted them today, greeting them
-     * if so. Out of the world, which freighters have greeted them is forgotten: the next world's are other ships.
-     */
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -115,13 +85,11 @@ public final class BirthdayBanner {
         }
     }
 
-    /** Whether they play as the account whose birthday the client config gives: never with none given. */
     private static boolean isTheirs(LocalPlayer player) {
         String account = SkylinersClientConfig.BIRTHDAY_PLAYER.get().strip();
         return !account.isEmpty() && account.equalsIgnoreCase(player.getGameProfile().getName());
     }
 
-    /** Whether today is the birthday the client config gives. */
     private static boolean isBirthday(LocalDate today) {
         String date = SkylinersClientConfig.BIRTHDAY_DATE.get().strip();
         if (!date.equals(readDate)) {
@@ -131,13 +99,11 @@ public final class BirthdayBanner {
         return birthday != null && birthday.isOn(today);
     }
 
-    /** What the banner says: "HAPPY 8TH BIRTHDAY SAM!", or with no age when the year they were born is not given. */
     private static String cheer(String name, int age) {
         String turning = age > 0 ? age + ordinal(age) + " " : "";
         return "HAPPY " + turning + "BIRTHDAY " + name.toUpperCase(Locale.ROOT) + "!";
     }
 
-    /** The English ending of an ordinal number: ST, ND, RD or TH, as in 1ST, 2ND, 3RD, 4TH and 11TH to 13TH. */
     private static String ordinal(int number) {
         if (number % 100 >= 11 && number % 100 <= 13) {
             return "TH";
@@ -150,7 +116,6 @@ public final class BirthdayBanner {
         };
     }
 
-    /** The autopilot of the freighter whose disc a point is in, so aboard her; null aboard none. */
     private static AutopilotBlockEntity freighterAboard(ClientLevel level, Vec3 at) {
         for (AutopilotBlockEntity autopilot : AutopilotBlockEntity.loaded(level)) {
             Vec3 middle = autopilot.craft() == Craft.FREIGHTER ? FreighterFlight.middleOf(autopilot) : null;
@@ -161,12 +126,10 @@ public final class BirthdayBanner {
         return null;
     }
 
-    /** Whether a point is in the disc round a freighter's middle in the world, so aboard her. */
     private static boolean inDisc(Vec3 at, Vec3 middle) {
         return Math.abs(at.y - middle.y) <= ABOARD_UP && Math.hypot(at.x - middle.x, at.z - middle.z) <= ABOARD_ACROSS;
     }
 
-    /** The greeting: the banner from now, her computer's words and a fanfare, and fireworks round them. */
     private static void greet(Minecraft minecraft, ClientLevel level, LocalPlayer player) {
         shownAt = DrawingClock.ticks(0);
         seed = level.getGameTime();
@@ -182,7 +145,6 @@ public final class BirthdayBanner {
         }
     }
 
-    /** Over the view while it shows: the banner sweeping in and out, its letters bouncing, confetti falling. */
     public static void overlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
         if (Double.isNaN(shownAt)) {
             return;
@@ -199,7 +161,6 @@ public final class BirthdayBanner {
         banner(graphics, width, top, age);
     }
 
-    /** The banner: a ribbon across the top, bunting along it, a balloon at each end and the words on it. */
     private static void banner(GuiGraphics graphics, int width, int top, float age) {
         int left = width / 8;
         int right = width - left;
@@ -217,7 +178,6 @@ public final class BirthdayBanner {
         words(graphics, left, right, top + 24, age);
     }
 
-    /** A balloon bobbing on its string at a point. */
     private static void balloon(GuiGraphics graphics, int x, int y, float age, int colour) {
         int bob = Math.round(Mth.sin(age * 0.15F) * 3);
         for (int dy = -11; dy <= 11; dy++) {
@@ -228,10 +188,6 @@ public final class BirthdayBanner {
         graphics.fill(x, y + bob + 11, x + 1, y + bob + 34, 0xFFDDDDDD);
     }
 
-    /**
-     * The words across the ribbon between its ends, twice their usual size or as big as fits, each letter its own
-     * colour of the rainbow, bouncing in a wave.
-     */
     private static void words(GuiGraphics graphics, int left, int right, int y, float age) {
         Font font = Minecraft.getInstance().font;
         float scale = Math.min(WORDS_SCALE, (right - left - 2F * WORDS_MARGIN) / Math.max(1, font.width(words)));
@@ -250,7 +206,6 @@ public final class BirthdayBanner {
         }
     }
 
-    /** Confetti falling over the whole view, each piece tumbling down from its own spot at its own speed. */
     private static void confetti(GuiGraphics graphics, int width, int height, float age) {
         RandomSource random = RandomSource.create(seed);
         for (int piece = 0; piece < CONFETTI; piece++) {
@@ -263,12 +218,9 @@ public final class BirthdayBanner {
         }
     }
 
-    /** A birthday as the client config gives it: its day of the year, and the year they were born when that is given. */
     private record Birthday(MonthDay day, int born) {
-        /** The year they were born when it is not given. */
         private static final int NOT_GIVEN = 0;
 
-        /** A birthday read from "MM-DD" or a whole date of birth, "YYYY-MM-DD"; null for nothing set or anything else. */
         static Birthday read(String date) {
             try {
                 if (date.length() == "MM-DD".length()) {
@@ -281,13 +233,11 @@ public final class BirthdayBanner {
             }
         }
 
-        /** Whether it is on a day: a birthday on the 29th of February comes on the 28th in a year without one. */
         boolean isOn(LocalDate today) {
             MonthDay kept = day.isValidYear(today.getYear()) ? day : day.withDayOfMonth(day.getDayOfMonth() - 1);
             return kept.equals(MonthDay.from(today));
         }
 
-        /** How old they turn in a day's year, or 0 when the year they were born is not given or not yet past. */
         int age(LocalDate today) {
             return born == NOT_GIVEN ? 0 : Math.max(0, today.getYear() - born);
         }

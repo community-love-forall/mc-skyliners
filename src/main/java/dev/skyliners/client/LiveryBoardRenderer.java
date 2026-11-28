@@ -14,14 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws over a livery board (see {@link LiveryBoardBlock}): its painted swatches lit as every touch panel's tiles are
- * (see {@link TouchPanelArt#painted}), the one its zeppelin wears marked as picked and the one the crosshair rests on
- * lit up; and, while the zeppelin is being repainted, the painters' cradles riding along her (see
- * {@link PaintersCradles}). Drawn as far off as the whole zeppelin is seen.
- */
 public class LiveryBoardRenderer implements BlockEntityRenderer<LiveryBoardBlockEntity> {
-    /** How far off the board's face the swatches' light is drawn, in blocks. */
     private static final float LIFT = 0.004F;
 
     @Override
@@ -34,15 +27,11 @@ public class LiveryBoardRenderer implements BlockEntityRenderer<LiveryBoardBlock
         }
     }
 
-    /** The swatches' light just off the board's face, which faces the board's way, the livery worn picked (or none). */
     private static void swatches(LiveryBoardBlockEntity board, @Nullable Livery worn, PoseStack pose, MultiBufferSource buffers) {
         Direction facing = board.getBlockState().getValue(LiveryBoardBlock.FACING);
         int looked = TouchPanelArt.lookedAt(board);
         int picked = Livery.swatchPlace(Craft.ZEPPELIN, worn);
         pose.pushPose();
-        // Onto the painted face from its bottom left corner, x to the viewer's right and y up, z out of the face: the
-        // board stands at the back of its block, so its face is short of the block's middle by half a block less the
-        // board's thickness.
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         pose.translate(-0.5F, -0.5F, LiveryBoardBlock.THICKNESS / 16F - 0.5F);
@@ -63,7 +52,6 @@ public class LiveryBoardRenderer implements BlockEntityRenderer<LiveryBoardBlock
         return 512;
     }
 
-    /** The whole zeppelin's box, which the cradles ride along. */
     @Override
     public AABB getRenderBoundingBox(LiveryBoardBlockEntity board) {
         return PaintersCradles.box(board.getLevel(), board.getBlockPos());

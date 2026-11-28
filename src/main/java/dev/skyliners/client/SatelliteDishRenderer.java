@@ -13,16 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/**
- * Draws a satellite dish's dish over its mount (see {@link SatelliteDishBlock}), its own model turned about where its
- * mount holds it and drawn as big as the block says: on a floor turning round and round, tipped up at the sky; under a
- * ceiling turning round, tipped down at the ground; on a wall looking out from it, tipped up a little, sweeping from
- * side to side, by the game's time, as it is solid (see {@link SatelliteDishBlock#pose}). Left out while out of sight.
- */
 public class SatelliteDishRenderer implements BlockEntityRenderer<SatelliteDishBlockEntity> {
-    /** How far round where it is held the small dish reaches, turned any way, in blocks, for leaving it out unseen. */
     private static final float REACH = 1.2F;
-    /** How far off a dish is drawn, in blocks: from across a parked freighter and beyond. */
     private static final int VIEW_DISTANCE = 160;
 
     private final BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();

@@ -15,13 +15,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The captain's handset on the flight deck: a cradle with the receiver in it. Picked up, the next line is a cabin
- * announcement; picked up while sneaking, a radio call to the tower.
- */
 public class HandsetBlock extends RadioBlock {
     private static final MapCodec<HandsetBlock> CODEC = simpleCodec(HandsetBlock::new);
-    /** A module of the console with the cradle and its receiver on it. */
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = MountedModule.shapes(ConsoleModule.with(5, 4));
 
     public HandsetBlock(Properties properties) {
@@ -35,7 +30,6 @@ public class HandsetBlock extends RadioBlock {
         builder.add(MountedModule.MOUNT);
     }
 
-    /** Against the block clicked, as a button goes: on a floor, on a wall or under a ceiling (see {@link MountedModule}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());

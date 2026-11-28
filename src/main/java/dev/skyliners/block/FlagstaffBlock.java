@@ -16,11 +16,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A length of white-painted flagstaff, stacked up from a {@link FlagHalyardBlock} at its foot, the ship's colours
- * flown from its top. TOP is whether nothing more of the staff stands on it: the topmost length carries the staff's
- * gilded truck, the ball on its tip.
- */
 public class FlagstaffBlock extends Block {
     private static final MapCodec<FlagstaffBlock> CODEC = simpleCodec(FlagstaffBlock::new);
     public static final BooleanProperty TOP = BlockStateProperties.UP;

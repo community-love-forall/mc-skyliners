@@ -24,15 +24,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The drop release on the flight deck's centre console, beside the first officer, wired to the drop bay in the belly:
- * the first use opens the bay doors and arms it, each use after that drops the next load, and using it sneaking closes
- * the doors again. FACING is the way its face looks.
- */
 public class DropReleaseBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<DropReleaseBlock> CODEC = simpleCodec(DropReleaseBlock::new);
     public static final BooleanProperty ARMED = BooleanProperty.create("armed");
-    /** A module of the console with the release's guarded switch on it. */
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = MountedModule.shapes(ConsoleModule.with(3, 4));
 
     public DropReleaseBlock(Properties properties) {
@@ -50,7 +44,6 @@ public class DropReleaseBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING, ARMED, MountedModule.MOUNT);
     }
 
-    /** Against the block clicked, as a button goes: on a floor, on a wall or under a ceiling (see {@link MountedModule}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());

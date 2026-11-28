@@ -30,35 +30,17 @@ import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-/**
- * Looking through an assembled airliner's outside cameras from a passenger screen, the way a security camera is
- * watched: using the screen moves the player's view to the first camera (see {@link CameraSpot}), using it again
- * steps on to the next and, after the last, back to the cabin; sneaking goes straight back. The view rides with the
- * airliner, placed afresh every frame as the airliner is drawn. The player stays where they are, seated or standing,
- * and nothing they do reaches the world while they look: a click only steps the camera on, and the sneak that leaves
- * the view does not also get them up from their seat. Minecraft only moves a player, so the airliner only carries one
- * standing aboard and the server only hears where they are, while the view is on them: for each tick the view goes back
- * to the player, still and kept from the keys, and the lens takes it again before the frame is drawn. The hand, the
- * crosshair and the hotbar give way to the camera's name. The view goes back to the player as soon as the airliner, the
- * screen or the player is gone or out of reach. Only ever for the local player, on the client.
- */
 public final class PassengerCameras {
-    /** How loud the low thud is that says a screen has no camera to show here, and its pitch. */
     private static final float NO_CAMERA_VOLUME = 0.6F;
     private static final float NO_CAMERA_PITCH = 0.5F;
-    /** Further than this from the screen, in blocks, the player has left the airliner or been left behind. */
     private static final double REACH = 32;
-    /** The pitch of the click as the view changes. */
     private static final float CLICK_PITCH = 1.6F;
-    /** The camera's name in the top corner: where it starts, in GUI pixels, the margin of its dark backing around it. */
     private static final int LABEL_X = 10;
     private static final int LABEL_Y = 10;
     private static final int BACKING_MARGIN = 4;
-    /** The recording light before the name: its size and the gap after it, in GUI pixels, and ticks it is lit and dark. */
     private static final int LIGHT = 5;
     private static final int LIGHT_GAP = 5;
     private static final int BLINK_TICKS = 10;
-    /** How far up from the bottom of the screen the hint about the keys sits, in GUI pixels. */
     private static final int HINT_Y = 40;
 
     private static final int BACKING = 0x90000000;
@@ -66,39 +48,29 @@ public final class PassengerCameras {
     private static final int WHITE = 0xFFF2F6FB;
     private static final int HINT = 0xFFB8C4D0;
 
-    /** The view through a camera, while there is one. */
     @Nullable
     private static Viewing viewing;
-    /** Whether the sneak key is kept from the player until it is let go, so leaving a view does not also stand them up. */
     private static boolean holdingSneak;
 
     private PassengerCameras() {
     }
 
-    /** Whether the local player is looking through an outside camera now. */
     static boolean looking() {
         return viewing != null;
     }
 
-    /** What is being looked through, from which screen, and what to give back afterwards. */
     private static final class Viewing {
         final PassengerScreenBlockEntity screen;
         final SableClient.Frame frame;
-        /** The airframe's blocks per metre. */
         final double scale;
         final Lens lens;
-        /** The player's own camera type and the way they looked, given back when they leave the view. */
         final CameraType cameraType;
         final float yRot;
         final float xRot;
         int camera;
-        /** Where the camera is fixed among the airliner's blocks. */
         CameraMount where;
-        /** How far the view leans with the airliner this frame, in degrees. */
         float roll;
-        /** Whether the use key is still down from the press that got here, which must not step on again. */
         boolean useHeld = true;
-        /** How many ticks the view has shown its camera: a circling camera circles by them. */
         int ticks;
 
         Viewing(PassengerScreenBlockEntity screen, SableClient.Frame frame, Lens lens, CameraType cameraType, float yRot, float xRot) {
@@ -112,14 +84,12 @@ public final class PassengerCameras {
             this.xRot = xRot;
         }
 
-        /** The cameras of the airframe watched, in the order using the screen steps through them. */
         final List<CameraSpot> cameras;
 
         CameraSpot camera() {
             return cameras.get(camera);
         }
 
-        /** Sets the camera up among the airliner's blocks. */
         void mount(int camera) {
             this.camera = camera;
             where = CameraMount.on(frame, scale, camera());
@@ -127,20 +97,11 @@ public final class PassengerCameras {
         }
     }
 
-    /**
-     * The cameras of an airframe of a kind this player looks through, in order: all of them but one circling the ship,
-     * as a zeppelin's flyby camera does, when that is switched off on this client (see
-     * {@link SkylinersClientConfig#FLYBY_CAMERA}).
-     */
     private static List<CameraSpot> shown(Craft craft) {
         boolean flyby = SkylinersClientConfig.FLYBY_CAMERA.get();
         return CameraSpot.of(craft).stream().filter(camera -> flyby || camera.orbitRadius() <= 0).toList();
     }
 
-    /**
-     * The local player has used a passenger screen: look through the first camera, if the airframe it is aboard has
-     * any it shows, which one whose only camera circles has not with the flyby camera off.
-     */
     public static void use(PassengerScreenBlockEntity screen) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -154,9 +115,6 @@ public final class PassengerCameras {
                 : "message.skyliners.passenger_screen.not_assembled"), true);
             return;
         }
-        // The server's settings, the airliner's scale among them, reach the client as it joins. The lens's eyes are as
-        // high as the player's, so the view does not slide while the camera eases from the one's eye height to the
-        // other's.
         Viewing view = new Viewing(screen, frame, new Lens(player.level(), player.getEyeHeight()),
             minecraft.options.getCameraType(), player.getYRot(), player.getXRot());
         if (view.cameras.isEmpty()) {
@@ -175,7 +133,6 @@ public final class PassengerCameras {
         click(minecraft);
     }
 
-    /** On to the next camera, or back to the cabin after the last. */
     private static void next(Minecraft minecraft, Viewing view) {
         click(minecraft);
         if (view.camera + 1 < view.cameras.size()) {
@@ -185,7 +142,6 @@ public final class PassengerCameras {
         }
     }
 
-    /** Gives the player their own view back, as it was; unless something else has taken the view over meanwhile. */
     private static void leave(Minecraft minecraft) {
         Viewing view = viewing;
         if (view == null) {
@@ -208,10 +164,6 @@ public final class PassengerCameras {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, CLICK_PITCH));
     }
 
-    /**
-     * Puts the lens where the camera is as the airliner is drawn at this partial tick, facing as it does and leaning
-     * with it; false once no airliner holds the camera.
-     */
     private static boolean place(Viewing view, float partialTick) {
         SableClient.View seen = view.where.view(partialTick, view.ticks + partialTick);
         if (seen == null) {
@@ -221,10 +173,6 @@ public final class PassengerCameras {
         return true;
     }
 
-    /**
-     * Before each tick the view goes back to the player, so they tick as they would looking themselves: carried by the
-     * airliner and heard by the server. Unless something else has taken the view over meanwhile.
-     */
     public static void lend(ClientTickEvent.Pre event) {
         Viewing view = viewing;
         Minecraft minecraft = Minecraft.getInstance();
@@ -238,10 +186,6 @@ public final class PassengerCameras {
         minecraft.setCameraEntity(minecraft.player);
     }
 
-    /**
-     * At the end of each tick: leaves the view once anything it needs is gone or something else has taken it over;
-     * otherwise the lens takes the view back to be drawn from, in first person.
-     */
     public static void tick(ClientTickEvent.Post event) {
         Viewing view = viewing;
         if (view == null) {
@@ -266,17 +210,12 @@ public final class PassengerCameras {
         }
     }
 
-    /**
-     * Whether the player is still near the screen, both as seen in the world: either may have its place among the
-     * airliner's blocks rather than in the world.
-     */
     private static boolean withinReach(LocalPlayer player, PassengerScreenBlockEntity screen) {
         Level level = player.level();
         Vec3 here = SableClient.toWorld(level, player.position());
         return here.distanceToSqr(SableClient.toWorld(level, screen.getBlockPos().getCenter())) <= REACH * REACH;
     }
 
-    /** Before each frame is drawn, the lens goes where the camera is now. */
     public static void frame(RenderFrameEvent.Pre event) {
         Viewing view = viewing;
         if (view != null && !place(view, event.getPartialTick().getGameTimeDeltaPartialTick(true))) {
@@ -284,7 +223,6 @@ public final class PassengerCameras {
         }
     }
 
-    /** The view leans with the airliner. */
     public static void angles(ViewportEvent.ComputeCameraAngles event) {
         Viewing view = viewing;
         if (view != null && event.getCamera().getEntity() == view.lens) {
@@ -292,7 +230,6 @@ public final class PassengerCameras {
         }
     }
 
-    /** Each camera sees through its own lens. */
     public static void fov(ViewportEvent.ComputeFov event) {
         Viewing view = viewing;
         if (view != null && event.usedConfiguredFov() && event.getCamera().getEntity() == view.lens) {
@@ -300,7 +237,6 @@ public final class PassengerCameras {
         }
     }
 
-    /** Clicks do nothing in the world while looking through a camera; using steps on to the next one. */
     public static void input(InputEvent.InteractionKeyMappingTriggered event) {
         Viewing view = viewing;
         if (view == null) {
@@ -314,10 +250,6 @@ public final class PassengerCameras {
         }
     }
 
-    /**
-     * The player does not walk or jump while they look. Sneaking leaves the view, and never reaches the player while
-     * they look or until they let go of it afterwards: seated, it would get them up.
-     */
     public static void movement(MovementInputUpdateEvent event) {
         Input input = event.getInput();
         if (viewing != null) {
@@ -365,10 +297,6 @@ public final class PassengerCameras {
         holdingSneak = false;
     }
 
-    /**
-     * Over the camera's picture, unless the GUI is hidden: its number and name in the top corner behind a blinking
-     * recording light, and which keys step on and go back along the bottom.
-     */
     public static void overlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Viewing view = viewing;
         Minecraft minecraft = Minecraft.getInstance();

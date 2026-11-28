@@ -31,23 +31,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The landing gear lever on the flight deck, as on an airliner's centre panel: a lever with a little wheel for a knob,
- * thrown back toward the pilots for the gear down and forward for it up, and in front of it three lamps, one for each
- * group of legs: green with the gear down and locked, red while it moves (and flashing red with the gear horn, coming
- * down to land with the gear up), dark with it up and stowed. Use it to throw it the other way (see
- * {@link GearLeverBlockEntity}). FACING is the way its face looks, toward the pilots.
- */
 public class GearLeverBlock extends BaseEntityBlock {
     private static final MapCodec<GearLeverBlock> CODEC = simpleCodec(GearLeverBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** Whether the lever is thrown for the gear down. */
     public static final BooleanProperty DOWN = BooleanProperty.create("down");
     public static final EnumProperty<Lamps> LAMPS = EnumProperty.create("lamps", Lamps.class);
-    /** A module of the console with the lever and its knob standing on it. */
     private static final VoxelShape SHAPE = ConsoleModule.with(2.5, 7);
 
-    /** What the lamps beside the lever show: dark, red or green. */
     public enum Lamps implements StringRepresentable {
         OFF, RED, GREEN;
 
@@ -72,7 +62,6 @@ public class GearLeverBlock extends BaseEntityBlock {
         builder.add(FACING, DOWN, LAMPS);
     }
 
-    /** Put down by hand, its face looks at whoever puts it down, as it looks at the pilots. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

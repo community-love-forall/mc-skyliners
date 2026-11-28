@@ -17,21 +17,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The bandstand in the freighter's Spacers' Club (see {@link BandstandBlockEntity}): a low wooden stage, its block's
- * own model, on which a jazz trio of robots of the deck robots' family, drawn by the client's
- * {@code BandstandRenderer}, play "Long Haul Swing" on upright bass, keyboard and drums, swaying to its beat, for
- * anyone who comes near (see the client's {@code ClubBand}). FACING is the way the band faces, out over the club.
- */
 public class BandstandBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<BandstandBlock> CODEC = simpleCodec(BandstandBlock::new);
-    /** How brightly its footlights light the band and the room round it, as a block's light level. */
     public static final int FOOTLIGHTS = 9;
-    /**
-     * Its stage, to stand on, and the band on it, to bump into, facing north: a slab as wide as the stage is drawn,
-     * three blocks across, its own block's and one either side, and a player's body over the middle of each third,
-     * as far apart as they are drawn (see the client's {@code BandstandRenderer}).
-     */
     private static final VoxelShape NORTH = Shapes.or(Block.box(-16, 0, 0, 32, 3, 16), Block.box(4, 3, 4, 12, 14, 12),
         Block.box(-11.2, 3, 4, -3.2, 14, 12), Block.box(19.2, 3, 4, 27.2, 14, 12));
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(NORTH);

@@ -25,12 +25,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A searchlight's handle in a zeppelin's control car: a brass column with a cross grip, worked by whoever takes it
- * (see {@link SearchlightHandleBlockEntity}). Used, it is taken, its searchlight under the car switched on and swung
- * wherever its operator looks; used again it is let go, the light left shining where it points; used sneaking, the
- * light is switched off. FACING is the way its operator faces as they stand at it.
- */
 public class SearchlightHandleBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<SearchlightHandleBlock> CODEC = simpleCodec(SearchlightHandleBlock::new);
     private static final VoxelShape SHAPE = Block.box(5, 0, 5, 11, 15, 11);
@@ -50,7 +44,6 @@ public class SearchlightHandleBlock extends HorizontalDirectionalBlock implement
         builder.add(FACING);
     }
 
-    /** Put down by hand, it faces whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -61,10 +54,6 @@ public class SearchlightHandleBlock extends HorizontalDirectionalBlock implement
         return SHAPE;
     }
 
-    /**
-     * Used, on the server: taken, let go, or with sneaking its light switched off. Nothing with the server's switch
-     * off.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!SkylinersConfig.SEARCHLIGHTS.get()) {

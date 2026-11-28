@@ -28,21 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/**
- * The zeppelins and rockets as this client paints them, each in its livery (see {@link Livery}): the tint each block
- * of a cover and of the fabric (and the frame round a rocket's windows) is drawn with, from the livery of the ship
- * whose box it lies in, silver where it is in none. Each tick it takes a fresh look at their autopilots, as their
- * blocks send them, into a list the threads that mesh the world's sections read as it stands; and as a repaint sweeps
- * over a ship, along a zeppelin from its nose to its tail and down a rocket from her nose to her foot, it has the
- * sections the new paint has reached since the tick before meshed again, so the paint moves over it a slice at a time,
- * and the rest is never meshed again for it; down a rocket the new paint runs on ahead of its edge in drips. Over a zeppelin's livery go what its features paint on it (see
- * {@link PaintOverlay}), the ship's colours on its fins among them, each meshed again where it is as it comes and goes.
- */
 public final class ZeppelinPaint {
-    /**
-     * A zeppelin or a rocket as this client paints it, how far from its nose the new paint has reached, in blocks (aft
-     * along a zeppelin, down a rocket), and what its features paint over it.
-     */
     private record Painted(Craft craft, BoundingBox box, BlockPos min, BlockPos max, Direction nose, ZeppelinSize size, Livery livery,
                            Livery before, double reached, List<PaintOverlay> overlays, int[] stories) {
         int colour(BlockPos pos, boolean fabric, boolean window) {
@@ -60,10 +46,6 @@ public final class ZeppelinPaint {
             return under.colour(spot, fabric);
         }
 
-        /**
-         * A rocket's block's colour: by how far up her it is, in which of her stories, and how far round her from her
-         * front, clockwise seen from above, her axis up the middle of her box.
-         */
         private int rocketColour(BlockPos pos, boolean fin, boolean window) {
             double down = max.getY() + 1 - (pos.getY() + 0.5);
             double height = 1 - down / (max.getY() + 1 - min.getY());
@@ -76,28 +58,17 @@ public final class ZeppelinPaint {
             return under.rocketColour(new Livery.RocketSpot(height, round, band, cockpit, window, pos.asLong()), fin);
         }
 
-        /** How far a block's middle lies out from the middle of the box the way given, in blocks. */
         private double along(BlockPos pos, Direction way) {
             double middle = (min.getX() + max.getX() + 1) / 2.0 * way.getStepX() + (min.getZ() + max.getZ() + 1) / 2.0 * way.getStepZ();
             return (pos.getX() + 0.5) * way.getStepX() + (pos.getZ() + 0.5) * way.getStepZ() - middle;
         }
     }
 
-    /** A whole turn round a rocket, in degrees. */
     private static final double FULL_TURN = 360;
-    /**
-     * The new paint's runs down a rocket ahead of its edge: how far the longest runs ahead, in blocks; how much of its
-     * length a run always keeps; and how fast its spurts come, in radians a block the edge comes down. A run never
-     * draws back up faster than the edge comes down, so no block once painted goes back to the old paint.
-     */
     private static final double DRIP_LONGEST = 5;
     private static final double DRIP_STEADY = 0.7;
     private static final double DRIP_SPURTS = 0.5;
 
-    /**
-     * How far the new paint has run ahead of its edge down a column of a rocket's blocks, in blocks, as the edge has
-     * come down so far: a few columns' runs long, most short, each running on in spurts of its own.
-     */
     private static double drip(BlockPos pos, double reached) {
         long seed = Mth.getSeed(pos.getX(), 0, pos.getZ());
         double length = (seed >>> 20 & 0xFFFF) / (double) 0xFFFF;
@@ -106,23 +77,16 @@ public final class ZeppelinPaint {
         return run * (DRIP_STEADY + (1 - DRIP_STEADY) * Math.sin(reached * DRIP_SPURTS + phase));
     }
 
-    /** What the features paint over a zeppelin's livery, one line each: taking a feature out is taking out its line. */
     private static final List<PaintOverlay.Source> OVERLAYS = List.of(
         ShipsColours::fins,
         ChristeningPaint::flanks);
 
-    /** The zeppelins as last seen, read by the meshing threads while the client's thread puts the next in its place. */
     private static volatile List<Painted> painted = List.of();
-    /** The same, by where each one's autopilot is: what was meshed for it, to mesh what changes. */
     private static final Map<BlockPos, Painted> MESHED = new HashMap<>();
 
     private ZeppelinPaint() {
     }
 
-    /**
-     * The tint a block of a ship's cover or fabric, or a rocket's window's frame, is drawn with where it stands: a
-     * window's frame all one colour, as the cover is where the window's middle is.
-     */
     public static int tint(BlockState state, @Nullable BlockAndTintGetter level, @Nullable BlockPos pos, int tintIndex) {
         boolean fabric = state.is(SkylinersRegistry.ZEPPELIN_FABRIC.get());
         boolean window = state.getBlock() instanceof OvalWindowBlock;
@@ -137,21 +101,15 @@ public final class ZeppelinPaint {
         return Livery.SILVER.colour(new Livery.Spot(0, 0, 0, 0, ZeppelinSize.FULL), fabric);
     }
 
-    /**
-     * Where the middle of the window a piece of a rocket's oval window is part of goes by: its middle column, in its
-     * top row (see {@link OvalWindowBlock}).
-     */
     private static BlockPos windowMiddle(BlockState piece, BlockPos pos) {
         Direction left = piece.getValue(OvalWindowBlock.FACING).getClockWise();
         return pos.relative(left, piece.getValue(OvalWindowBlock.COLUMN) - OvalWindowBlock.COLUMNS / 2).above(piece.getValue(OvalWindowBlock.ROW));
     }
 
-    /** The tint the cover and the fabric are drawn with in hand: silver. */
     public static int itemTint(ItemStack stack, int tintIndex) {
         return Livery.SILVER.colour(new Livery.Spot(0, 0, 0, 0, ZeppelinSize.FULL), false);
     }
 
-    /** Once a tick: the zeppelins' paint as their autopilots have it now, and what has to be meshed again for it. */
     public static void tick(ClientTickEvent.Post event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
@@ -174,7 +132,6 @@ public final class ZeppelinPaint {
         MESHED.putAll(seen);
     }
 
-    /** A zeppelin's or a rocket's paint as its autopilot has it now; null for an airliner's, or one not laid out. */
     @Nullable
     private static Painted paint(ClientLevel level, AutopilotBlockEntity autopilot) {
         Craft craft = autopilot.craft();
@@ -191,29 +148,19 @@ public final class ZeppelinPaint {
             ZeppelinFlight.sizeOf(autopilot), autopilot.livery(), autopilot.repaintedFrom(), reached, overlays, stories(autopilot));
     }
 
-    /**
-     * A rocket's stories' floors, rows up from her fins' feet, as her autopilot keeps them; for one built before it
-     * kept them, as one is built at the configured scale.
-     */
     private static int[] stories(AutopilotBlockEntity autopilot) {
         int[] kept = RocketFlight.storiesOf(autopilot);
         return kept.length > 0 ? kept : RocketSilhouette.stories(SkylinersConfig.SCALE.get());
     }
 
-    /** How far from its nose a repaint sweeps over a ship, in blocks: aft along a zeppelin, down all of a rocket. */
     private static double sweep(Craft craft, BoundingBox box, ZeppelinSize size) {
         return craft == Craft.ROCKET ? box.getYSpan() : Livery.sweep(size);
     }
 
-    /** What the features paint over a zeppelin's livery now, in its box, on a hull of its size. */
     private static List<PaintOverlay> overlays(ClientLevel level, BoundingBox box, ZeppelinSize size) {
         return OVERLAYS.stream().flatMap(overlays -> overlays.overlays(level, box, size).stream()).toList();
     }
 
-    /**
-     * Has the sections of a zeppelin meshed again where its paint differs from what was meshed for it: where its
-     * livery has changed, and where anything painted over it has come or gone.
-     */
     private static void remesh(@Nullable Painted before, Painted after) {
         remeshLivery(before, after);
         List<PaintOverlay> was = before == null ? List.of() : before.overlays();
@@ -221,7 +168,6 @@ public final class ZeppelinPaint {
         remeshGone(after.overlays(), was, after);
     }
 
-    /** Has a zeppelin meshed again where each of one set of things painted over it is that is not among another. */
     private static void remeshGone(List<PaintOverlay> these, List<PaintOverlay> others, Painted zeppelin) {
         for (PaintOverlay overlay : these) {
             if (!others.contains(overlay)) {
@@ -230,10 +176,6 @@ public final class ZeppelinPaint {
         }
     }
 
-    /**
-     * Has the sections of a zeppelin meshed again where its livery differs from what was meshed for it: the slice the
-     * new paint has swept over since, or all of it when it is new to this client, or painted anew at once.
-     */
     private static void remeshLivery(@Nullable Painted before, Painted after) {
         double sweep = sweep(after.craft(), after.box(), after.size());
         if (before == null) {
@@ -254,10 +196,6 @@ public final class ZeppelinPaint {
         }
     }
 
-    /**
-     * Has the sections of a ship meshed again from so far from its nose to so far, in blocks: aft along a zeppelin,
-     * down a rocket.
-     */
     private static void remesh(Painted zeppelin, double from, double to) {
         BoundingBox box = zeppelin.box();
         if (zeppelin.craft() == Craft.ROCKET) {
@@ -282,7 +220,6 @@ public final class ZeppelinPaint {
         }
     }
 
-    /** Has the sections of a ship's box meshed again from one row up to another, in blocks. */
     private static void remeshRows(BoundingBox box, int from, int to) {
         int low = SectionPos.blockToSectionCoord(Math.max(from, box.minY()));
         int high = SectionPos.blockToSectionCoord(Math.min(to, box.maxY()));

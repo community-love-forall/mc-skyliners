@@ -11,13 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/**
- * Draws a lift door's pane while it slides open or shut (see {@link LiftDoorBlock#SLIDING}), its block drawn empty
- * meanwhile: the shut door's own model, moved aside toward the shaft's wall as far as the door is open, easing off and
- * in (see {@link LiftDoorBlockEntity#openness}). Standing still, the door is drawn as its block and this draws nothing.
- */
 public class LiftDoorRenderer implements BlockEntityRenderer<LiftDoorBlockEntity> {
-    /** How far the pane slides aside into the shaft's wall, in blocks, as its open model has it. */
     private static final double SLIDE = 14 / 16.0;
 
     @Override
@@ -35,7 +29,6 @@ public class LiftDoorRenderer implements BlockEntityRenderer<LiftDoorBlockEntity
         pose.popPose();
     }
 
-    /** The pane reaches into the block beside the doorway as it slides. */
     @Override
     public AABB getRenderBoundingBox(LiftDoorBlockEntity door) {
         return new AABB(door.getBlockPos()).inflate(1, 0, 1);

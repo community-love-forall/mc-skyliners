@@ -29,38 +29,21 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The freighter's coolant valve in engineering (see {@link CoolantValveBlockEntity}): a big red valve wheel on a pipe
- * out of the wall, a pressure gauge over it and a vent pipe beside. Turn the wheel, using it, and it squeaks round a
- * quarter turn and the gauge's needle climbs a step toward red; at full pressure the vent blasts a great cloud of steam
- * with a whoosh and a hiss, and the needle sinks back to green as it lets the pressure off, the wheel turning back with
- * it. Used while it vents, it only clicks. The client's {@code CoolantValveRenderer} draws its wheel and gauge. FACING
- * is the way it faces out from the wall.
- */
 public class CoolantValveBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CoolantValveBlock> CODEC = simpleCodec(CoolantValveBlock::new);
-    /** How many quarter turns of the wheel bring it to full pressure. */
     public static final int FULL = 4;
-    /** How far its pressure stands, from none to full, and whether it is letting the pressure off. */
     public static final IntegerProperty PRESSURE = IntegerProperty.create("pressure", 0, FULL);
     public static final BooleanProperty VENTING = BooleanProperty.create("venting");
-    /** How long each step of the pressure takes to let off, venting, in ticks. */
     private static final int VENT_STEP_TICKS = 15;
-    /** How loud its squeak, its blast, its hiss and its busy click are. */
     private static final float SQUEAK_VOLUME = 0.8F;
     private static final float BLAST_VOLUME = 1.0F;
     private static final float HISS_VOLUME = 0.6F;
     private static final float BUSY_VOLUME = 0.4F;
-    /**
-     * Where its steam comes out: the vent's mouth, so far out from the wall, along the way it faces, so far toward the
-     * viewer's right and so high, as shares of its block; and how fast the steam blows up and out, in blocks a tick.
-     */
     private static final double VENT_OUT = 0.25;
     private static final double VENT_RIGHT = 0.25;
     private static final double VENT_UP = 1.0;
     private static final double STEAM_UP = 0.25;
     private static final double STEAM_OUT = 0.06;
-    /** Its plate, pipe and wheel against the wall, to bump into, by the way it faces. */
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
 
     static {
@@ -95,7 +78,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Turned a quarter, a step more pressure; at full, it vents. Venting, only a click. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level instanceof ServerLevel server) || player.isSpectator()) {
@@ -106,7 +88,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
             return InteractionResult.SUCCESS;
         }
         int pressure = state.getValue(PRESSURE) + 1;
-        // The rocket's greenhouse irrigation valve's squeak, a little higher each turn as the pressure climbs.
         server.playSound(null, pos, SkylinersRegistry.IRRIGATION_VALVE_SOUND.get(), SoundSource.BLOCKS, SQUEAK_VOLUME,
             0.8F + 0.1F * pressure);
         boolean full = pressure >= FULL;
@@ -119,9 +100,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
         return InteractionResult.SUCCESS;
     }
 
-    /**
-     * Used while it vents: a click, and its next step at once where that was lost, as when she was assembled meanwhile.
-     */
     private void busy(ServerLevel level, BlockPos pos) {
         level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, BUSY_VOLUME, 1.0F);
         if (!level.getBlockTicks().hasScheduledTick(pos, this)) {
@@ -129,7 +107,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
         }
     }
 
-    /** Venting, a step of pressure let off; all let off, it stops venting. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!state.getValue(VENTING)) {
@@ -142,9 +119,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
         }
     }
 
-    /**
-     * On the client, while it vents: steam billowing up out of its vent, carried along with her as she flies.
-     */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(VENTING)) {
@@ -154,7 +128,6 @@ public class CoolantValveBlock extends HorizontalDirectionalBlock implements Ent
         Direction right = facing.getCounterClockWise();
         Vec3 mouth = Vec3.atBottomCenterOf(pos).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(VENT_OUT - 0.5))
             .add(Vec3.atLowerCornerOf(right.getNormal()).scale(VENT_RIGHT)).add(0, VENT_UP, 0);
-        // Given off where its block is, in Sable's plot aboard a ship, Sable carries the steam along with her.
         for (int puff = 0; puff < state.getValue(PRESSURE) + 1; puff++) {
             level.addParticle(ParticleTypes.CLOUD, mouth.x, mouth.y, mouth.z, facing.getStepX() * STEAM_OUT + random.nextGaussian() * 0.02,
                 STEAM_UP * random.nextDouble(), facing.getStepZ() * STEAM_OUT + random.nextGaussian() * 0.02);

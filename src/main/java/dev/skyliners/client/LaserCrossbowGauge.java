@@ -15,26 +15,15 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-/**
- * The laser crossbow's heat gauge, a row of little bars under the crosshair while the crossbow in hand is warm (see
- * {@link LaserCrossbowItem}), so that even a player who cannot read sees it heat up: one bar lit for each step of heat,
- * from yellow through orange to red, going out again one by one as it cools. Overheated, every bar flashes red and
- * white while it vents, going out one by one from the right until it may fire again. Nothing shows while it is cool.
- */
 public final class LaserCrossbowGauge {
-    /** How many bars it has, how wide and tall each is and the gap between them, in the GUI's pixels. */
     private static final int BARS = 6;
     private static final int BAR_WIDTH = 3;
     private static final int BAR_HEIGHT = 4;
     private static final int BAR_GAP = 1;
-    /** How far below the middle of the screen its top is, clear of the crosshair, in the GUI's pixels. */
     private static final int BELOW_CROSSHAIR = 9;
-    /** Each bar's colour when lit, from the first, cool end to the last, hot one (alpha first). */
     private static final int[] HEAT_COLOURS = {0xFFFFE040, 0xFFFFC030, 0xFFFF9A20, 0xFFFF7018, 0xFFFF4010, 0xFFFF2010};
-    /** An unlit bar, and the dark backing behind them all (alpha first). */
     private static final int UNLIT = 0x50FFFFFF;
     private static final int BACKING = 0x90000000;
-    /** The two colours the bars flash between as it vents, and how long each shows, in ticks. */
     private static final int VENT_RED = 0xFFFF2818;
     private static final int VENT_WHITE = 0xFFFFF0E8;
     private static final double FLASH_TICKS = 3;
@@ -42,7 +31,6 @@ public final class LaserCrossbowGauge {
     private LaserCrossbowGauge() {
     }
 
-    /** Sets it up on this client, from the client's own setup. */
     static void register(IEventBus modEventBus) {
         modEventBus.addListener(LaserCrossbowGauge::onRegisterGuiLayers);
     }
@@ -52,7 +40,6 @@ public final class LaserCrossbowGauge {
             LaserCrossbowGauge::overlay);
     }
 
-    /** Draws it, while its own player looks through their own eyes holding a warm laser crossbow. */
     static void overlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -80,7 +67,6 @@ public final class LaserCrossbowGauge {
         }
     }
 
-    /** The laser crossbow its own player holds, the main hand first; null when they hold none. */
     @Nullable
     private static ItemStack held(LocalPlayer player) {
         for (InteractionHand hand : InteractionHand.values()) {

@@ -20,35 +20,17 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What one of the controls on a rocket's centre console works (see {@link RocketControlBlock}): her autopilot, as an
- * offset from the control turned with it (see {@link Turning}), set as she is built; a control put down by hand links
- * itself to the nearest autopilot within the flight deck's reach as it is first used or looked at. Every {@link
- * #LOOK_TICKS} ticks it reads what her autopilot shows and has its block show it, setting its block only when its lamps
- * change, so the clients are sent only that.
- */
 public class RocketControlBlockEntity extends BlockEntity {
-    /** How often it reads what her autopilot shows, in ticks. */
     private static final int LOOK_TICKS = 4;
-    /**
-     * The least time between two presses that each count, in ticks: longer than the four ticks the game repeats a held
-     * use key at, so holding it down never flips a switch back and forth.
-     */
     private static final int PRESS_GAP = 6;
-    /** How long a blink lasts, in ticks: a refusal's red, or the abort handle pulled out. */
     private static final int BLINK_TICKS = 8;
-    /** How loud and how low the note of a control linked to no rocket's autopilot is. */
     private static final float UNLINKED_VOLUME = 0.7F;
     private static final float UNLINKED_PITCH = 0.5F;
-    /** Long before any game time: never. */
     private static final long NEVER = Long.MIN_VALUE / 2;
 
-    /** Where her autopilot is, from this block; null until linked. */
     @Nullable
     private BlockPos autopilot;
-    /** Whether its link has been looked at since it was loaded, to mend it (see {@link Turning#mend}). */
     private boolean linkChecked;
-    /** When it was last pressed, and until when it blinks, in game time; neither saved. */
     private long lastPress = NEVER;
     private long blinkUntil = NEVER;
 
@@ -56,17 +38,12 @@ public class RocketControlBlockEntity extends BlockEntity {
         super(SkylinersRegistry.ROCKET_CONTROL_ENTITY.get(), pos, state);
     }
 
-    /** Links the control to her autopilot, as an offset from the control, as she is built. */
     public void link(BlockPos offset) {
         autopilot = offset;
         linkChecked = true;
         setChanged();
     }
 
-    /**
-     * Her autopilot, if it is there, on the server; an unlinked control, or one whose autopilot is gone (taken away, or
-     * her rebuilt), links itself to the nearest rocket's first, if there is one.
-     */
     @Nullable
     private AutopilotBlockEntity autopilot(ServerLevel level) {
         if (autopilot != null) {
@@ -87,7 +64,6 @@ public class RocketControlBlockEntity extends BlockEntity {
         return nearest;
     }
 
-    /** Once after loading, mends its link to her autopilot if it leads nowhere. */
     private void mendLink(ServerLevel level) {
         if (!linkChecked && autopilot != null) {
             linkChecked = true;
@@ -100,7 +76,6 @@ public class RocketControlBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** Used by a player, on the server: what its block does with a use, unless it comes too soon after the last. */
     void press(ServerLevel level, ServerPlayer player) {
         long now = level.getGameTime();
         boolean held = now - lastPress < PRESS_GAP;
@@ -110,11 +85,6 @@ public class RocketControlBlockEntity extends BlockEntity {
         }
     }
 
-    /**
-     * Asks her autopilot to work its control for a player, which answers them (see {@link RocketFlight#control});
-     * linked to none, a low note and why. It blinks as its block has it, and shows what it does at once. Whether it was
-     * taken.
-     */
     boolean ask(ServerLevel level, ServerPlayer player) {
         if (!(getBlockState().getBlock() instanceof RocketControlBlock block)) {
             return false;
@@ -132,14 +102,12 @@ public class RocketControlBlockEntity extends BlockEntity {
         return taken;
     }
 
-    /** Every {@link #LOOK_TICKS}, on the server: shows what her autopilot shows. */
     void tick(ServerLevel level) {
         if (Math.floorMod(level.getGameTime() + worldPosition.asLong(), LOOK_TICKS) == 0) {
             refresh(level);
         }
     }
 
-    /** Its block shows what her autopilot shows now, set only if that changes it, with the sound of the change. */
     private void refresh(ServerLevel level) {
         BlockState state = getBlockState();
         if (!(state.getBlock() instanceof RocketControlBlock block)) {

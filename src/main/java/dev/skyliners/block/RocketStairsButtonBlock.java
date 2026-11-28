@@ -15,13 +15,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A rocket's stairs button: a lit push-button (see {@link LitButtonBlock}), its amber cap showing the airliner's
- * airstairs' staircase, as a zeppelin's stairs button does, so it needs no reading. One stands inside by her front
- * door on her right, keeping her airstairs (see {@link RocketStairsBlockEntity}), and one low on the front of her
- * front right fin, to call them down from the ground. Pressed, it folds her stairs away into her or brings them down
- * again; while she flies, it only sounds a low note.
- */
 public class RocketStairsButtonBlock extends LitButtonBlock implements EntityBlock {
     public RocketStairsButtonBlock(BlockSetType type, Properties properties) {
         super(type, properties);
@@ -35,10 +28,6 @@ public class RocketStairsButtonBlock extends LitButtonBlock implements EntityBlo
         }
     }
 
-    /**
-     * Used while it is in, it does nothing more but let go again in a moment, in case the tick it waits on was lost,
-     * as Sable's assembly can lose one (see {@link LostTicks}).
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (state.getValue(POWERED) && level instanceof ServerLevel server) {

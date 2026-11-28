@@ -17,37 +17,15 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A block of a round floor window (see {@link FloorWindowBlock}): where the window's middle block is, as an offset from
- * it, and how big the window is and where its middle lies (see {@link WindowDisc}), both turned with the block if it is
- * ever loaded facing another way (see {@link Turning}); the floor its shut iris looks like, so the window blends into
- * the floor round it; the block it took the place of, put back when the window is taken out; and how deep a shaft runs
- * down under it, if any. Clients are sent them all to draw it. On the client it also keeps how far its iris has opened,
- * eased toward open or shut at a steady pace, so every block of the window, told at once, opens as one.
- */
 public class FloorWindowBlockEntity extends BlockEntity {
-    /** The floor a window blends into when it has been told none, as one built before its floor was known. */
     private static final BlockState PLAIN_FLOOR = Blocks.SMOOTH_STONE.defaultBlockState();
 
     private BlockPos toMiddle = BlockPos.ZERO;
     private BlockState floor = PLAIN_FLOOR;
     private BlockState replaced = Blocks.AIR.defaultBlockState();
-    /**
-     * How deep a round steel shaft runs down from under the window to where it looks out, in blocks, as through a
-     * ship's hull to the glass in her belly; none for a window laid straight into a floor.
-     */
     private int shaft;
-    /** How many blocks across the window is: one saved before sizes was the full size. */
     private int size = WindowDisc.FULL;
-    /**
-     * The way from the middle of this block to the window's middle, in half blocks, so the middle of an even-sized
-     * window, on a corner between blocks, is kept exactly.
-     */
     private BlockPos toCentre = BlockPos.ZERO;
-    /**
-     * On the client: how far the iris has opened, from 0 shut to 1 open; and when it was last drawn, on the drawing
-     * clock, in ticks.
-     */
     private double opened = Double.NaN;
     private double drawnAt = Double.NaN;
 
@@ -55,26 +33,14 @@ public class FloorWindowBlockEntity extends BlockEntity {
         super(SkylinersRegistry.FLOOR_WINDOW_ENTITY.get(), pos, state);
     }
 
-    /**
-     * Set as the window is laid: where its middle block is from this one, the floor it blends into and the block it
-     * took the place of.
-     */
     public void configure(BlockPos toMiddle, BlockState floor, BlockState replaced) {
         configure(toMiddle, floor, replaced, 0);
     }
 
-    /**
-     * The same for a full-sized window whose middle is the middle of its middle block, with a shaft so many blocks deep
-     * under it, down to where it looks out.
-     */
     public void configure(BlockPos toMiddle, BlockState floor, BlockState replaced, int shaftDepth) {
         configure(toMiddle, floor, replaced, shaftDepth, WindowDisc.FULL, toMiddle.multiply(2));
     }
 
-    /**
-     * The same for a window of any size: so many blocks across, its middle so many half blocks from this block's
-     * middle.
-     */
     public void configure(BlockPos toMiddle, BlockState floor, BlockState replaced, int shaftDepth, int size, BlockPos toCentre) {
         this.toMiddle = toMiddle.immutable();
         this.floor = floor;
@@ -88,55 +54,42 @@ public class FloorWindowBlockEntity extends BlockEntity {
         }
     }
 
-    /** The window's middle block. */
     public BlockPos middle() {
         return worldPosition.offset(toMiddle);
     }
 
-    /** Where the window's middle block is from this one. */
     public BlockPos toMiddle() {
         return toMiddle;
     }
 
-    /** The floor the window's shut iris looks like. */
     public BlockState floor() {
         return floor;
     }
 
-    /** How deep the window's shaft runs down under it, in blocks; none for most. */
     public int shaft() {
         return shaft;
     }
 
-    /** How many blocks across the window is. */
     public int size() {
         return size;
     }
 
-    /** How far out from the window's middle its glass reaches, to the inside of its ring, in blocks. */
     public double radius() {
         return WindowDisc.radius(size);
     }
 
-    /** The way from the middle of this block to the window's middle, in half blocks. */
     public BlockPos toCentre() {
         return toCentre;
     }
 
-    /** Every block of the window as it was laid: those standing and any gone since. */
     public List<BlockPos> disc() {
         return WindowDisc.blocks(worldPosition, toCentre, size, FloorWindowBlock.out(getBlockState()));
     }
 
-    /** The block this one took the place of, put back when the window is taken out. */
     public BlockState replaced() {
         return replaced;
     }
 
-    /**
-     * On the client: brings the iris on toward open or shut by so much of the way each tick, at a time on the drawing
-     * clock; gives how far it has opened, from 0 to 1. First drawn, it stands as it is told.
-     */
     public double toward(double ticks, boolean open, double perTick) {
         double target = open ? 1 : 0;
         if (Double.isNaN(opened)) {
@@ -165,10 +118,6 @@ public class FloorWindowBlockEntity extends BlockEntity {
         Turning.save(tag, getBlockState());
     }
 
-    /**
-     * Loaded again, its offsets to the middle are turned if the block has turned since they were saved; one saved
-     * before sizes is a full-sized window whose middle is its middle block's.
-     */
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);

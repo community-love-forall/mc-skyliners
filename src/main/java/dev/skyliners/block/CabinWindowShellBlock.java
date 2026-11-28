@@ -17,18 +17,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A cabin window cut to the curve of the hull like the skin around it, where the fuselage's side curves: the same
- * window as {@link CabinWindowBlock}, with its shade and its joins into tall windows, in a block the shape of the
- * skin there. Light comes through it unless its shade is down, and neighbouring panes join without a seam. Only the
- * blueprints place it; broken, it gives back a cabin window.
- */
 public class CabinWindowShellBlock extends ShellBlock {
-    /**
-     * Only the shapes a window in the cabin's side can take ({@link ShellGeometry#WINDOW_COUNT}). The window has
-     * eight states of its own for each shape, and the game keeps a table of every state's neighbours as large as all
-     * of its property values together, which every further shape would make that much larger again.
-     */
     public static final Cuts PANE_CUTS = Cuts.of(ShellGeometry.WINDOW_COUNT);
 
     public CabinWindowShellBlock(Properties properties, Supplier<? extends ItemLike> part) {

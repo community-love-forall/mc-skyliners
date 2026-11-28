@@ -32,64 +32,29 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * The rocket's rover bay, kept by the middle of its door's sill (see {@link RoverHatchBlock}): it holds its rover (see
- * {@link Rover}) every tick, telling it where the bay is among her blocks and how far the door is open, and works the
- * door and its winch for it. The door opens as the rover leaves its cradle and shuts once it is back in it, its motor
- * running and its latch clunking, and lying flat it is a platform anyone may walk out on after the rover; the winch's
- * ratchet is heard while the rover is on the hook. Its panel (see
- * {@link RoverPanelBlock}) sends the rover down, calls it home and hands out remotes paired with it, and its lamp shows
- * how the bay stands.
- *
- * <p>The door only opens while she stands still on her fins with her autopilot off. Once her autopilot is on, the rover
- * is called home, its driver unable to call it off, and her countdown waits for it to be back in its cradle with the
- * door shut (see {@link #holdsCountdown}), everyone aboard told so once and her cockpit hearing the rover's beep while
- * it waits. A rover standing still where the land round it is not ticking, so it cannot drive home, is put straight
- * back in its cradle after a while. A bay makes its rover on its first tick, and makes a new one only when its own has
- * not been heard of for a long while and her countdown or its panel wants it.
- */
 public class RoverBayBlockEntity extends BlockEntity {
-    /** The bays loaded, so a panel and her autopilot find theirs. */
     public static final Loaded<RoverBayBlockEntity> LOADED = new Loaded<>(RoverBayBlockEntity.class);
-    /** How long the door takes to open or shut, in ticks. */
     public static final int DOOR_TICKS = 40;
-    /**
-     * How long its rover goes unheard of, in ticks, before a new one may be made, or, found but standing still where
-     * the land round it is not ticking, before it is put straight back in its cradle: half a minute.
-     */
     private static final int ROVER_LOST = 30 * 20;
-    /** How often the cockpit hears the rover's beep while her countdown waits for it, in ticks. */
     private static final int WAITING_BEEP = 40;
-    /** How long the panel's lamp shows red after the door would not open, in ticks. */
     private static final int REFUSED_TICKS = 40;
-    /** How often the winch's ratchet is heard while it works, in ticks, and how loud; and the door's motor, latch. */
     private static final int RATCHET_TICKS = 5;
     private static final float RATCHET_VOLUME = 0.6F;
     private static final float MOTOR_VOLUME = 0.8F;
     private static final float LATCH_VOLUME = 0.9F;
-    /**
-     * The pitch of the low note the panel gives when the door will not open, or nothing answers; how loud and how high
-     * its buttons click; and how loud and how high a remote handed out is heard.
-     */
     private static final float REFUSED_PITCH = 0.5F;
     private static final float CLICK_VOLUME = 0.5F;
     private static final float CLICK_PITCH = 1.6F;
     private static final float HANDED_VOLUME = 0.5F;
     private static final float HANDED_PITCH = 1.2F;
-    /**
-     * How fast she may move, in blocks a second, and how nearly upright she must stand, as the cosine of her lean, to
-     * count as standing still on her fins.
-     */
     private static final double STILL = 0.3;
     private static final double UPRIGHT = 0.99;
-    /** How loud a spoken answer's note is, and its pitch: setting off, coming home, nothing to do and wait. */
     private static final float ANSWER_VOLUME = 0.6F;
     private static final float GOING_PITCH = 1.5F;
     private static final float HOME_PITCH = 0.9F;
     private static final float NOTHING_PITCH = 0.7F;
     private static final float WAIT_PITCH = 1.0F;
 
-    /** Where the boom's trolley waits while the rover is not on its hook, so the client draws it there. */
     public enum Trolley {
         OVER_PLATFORM, AT_TIP, WITH_ROVER;
 
@@ -105,53 +70,42 @@ public class RoverBayBlockEntity extends BlockEntity {
 
     @Nullable
     private UUID rover;
-    /** Where the door is going, open or shut, and how far through its swing it is, in ticks, and was a tick ago. */
     private boolean open;
     private int ticks;
     private int lastTicks;
-    /** Where the bay's panel is, as an offset from it; null without one. */
     @Nullable
     private BlockPos panel;
-    /** How long its rover has gone unheard of, or found but not ticking, in ticks. */
     private int missing;
     private Trolley trolley = Trolley.OVER_PLATFORM;
-    /** The game time the panel's lamp shows red until. */
     private long refusedUntil;
-    /** Whether her countdown waits for the rover, and everyone aboard has been told. */
     private boolean holding;
 
     public RoverBayBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.ROVER_BAY_ENTITY.get(), pos, state);
     }
 
-    /** Wired when the rocket is built: where its panel is, as an offset from the bay turned as she was placed. */
     public void wirePanel(BlockPos offset) {
         panel = offset;
         setChanged();
     }
 
-    /** Its rover's id, if it has made one. */
     @Nullable
     public UUID roverId() {
         return rover;
     }
 
-    /** The way the door faces out of her. */
     public Direction facing() {
         return getBlockState().getValue(RoverHatchBlock.FACING);
     }
 
-    /** How far through its swing the door is, 0 shut to 1 open, between the last tick and this one. */
     public float progress(float partialTick) {
         return Mth.lerp(partialTick, lastTicks, ticks) / DOOR_TICKS;
     }
 
-    /** Where the boom's trolley waits, for the client to draw it. */
     public Trolley trolley() {
         return trolley;
     }
 
-    /** The bay a panel at a place is wired to, on either side; null for none. */
     @Nullable
     public static RoverBayBlockEntity wiredTo(Level level, BlockPos panel) {
         for (RoverBayBlockEntity bay : LOADED.in(level)) {
@@ -162,10 +116,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         return null;
     }
 
-    /**
-     * Whether a rover bay in the frame of the rocket whose autopilot stands at a place holds her countdown: its rover
-     * not back in its cradle with the door shut. For her pilot, which waits before its countdown's first second.
-     */
     public static boolean holdsCountdown(ServerLevel level, BlockPos autopilotAt) {
         BoundingBox frame = level.getBlockEntity(autopilotAt) instanceof AutopilotBlockEntity autopilot ? autopilot.frame() : null;
         if (frame == null) {
@@ -179,7 +129,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         return false;
     }
 
-    /** Whether its rover is back in its cradle with the door shut. */
     private boolean ready(@Nullable Rover found) {
         return found != null && found.state() == Rover.State.STOWED && ticks == 0 && !open;
     }
@@ -205,11 +154,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         showStatus(level, found);
     }
 
-    /**
-     * Her autopilot on, the rover is called home, its driver unable to call it off; standing still where the land round
-     * it is not ticking, so it cannot drive home, it is put straight back in its cradle once it has stood so long. Her
-     * autopilot off, its driver may take it over again.
-     */
     private void recall(Rover found, boolean counting, boolean ticking) {
         if (!counting) {
             found.release();
@@ -225,13 +169,11 @@ public class RoverBayBlockEntity extends BlockEntity {
         ticks = Mth.clamp(ticks + (open ? 1 : -1), 0, DOOR_TICKS);
     }
 
-    /** Whether her autopilot is on: counting down, or flying. */
     private boolean countingDown(ServerLevel level) {
         AutopilotBlockEntity autopilot = AutopilotBlockEntity.framedBy(level, worldPosition, Craft.ROCKET);
         return autopilot != null && autopilot.phase() != AutopilotBlockEntity.Phase.OFF;
     }
 
-    /** A new rover, in its cradle. */
     private Rover make(ServerLevel level, Direction out) {
         Rover made = Rover.stowedIn(level, worldPosition, out);
         level.addFreshEntity(made);
@@ -241,10 +183,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         return made;
     }
 
-    /**
-     * Everyone aboard told once that her countdown waits for the rover to come home, as it begins to; and while it
-     * waits, the rover's beep heard in her cockpit every so often, for anyone who cannot read it.
-     */
     private void tellHolding(ServerLevel level, @Nullable AutopilotBlockEntity autopilot, boolean now) {
         if (now && !holding) {
             for (ServerPlayer player : Aboard.players(this)) {
@@ -257,12 +195,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         holding = now;
     }
 
-    /**
-     * The door one tick on toward open or shut: its motor heard as it starts, its latch as it gets there; its doorway
-     * clear from the moment it starts to open until it is shut again. Its platform is walked on while it lies flat,
-     * laid wherever a block of it is missing, and taken up as it starts to fold back up (see
-     * {@link RoverPlatformBlock}).
-     */
     private void moveDoor(ServerLevel level, boolean wanted) {
         lastTicks = ticks;
         if (wanted != open) {
@@ -293,12 +225,10 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether a block is part of its door's platform, laid out of her while the door is down or going down. */
     boolean holdsPlatform(BlockPos pos) {
         return open && RoverPlatformBlock.holds(worldPosition, facing(), pos);
     }
 
-    /** Every part of the door marked open, its doorway clear but for the light curtain, or shut. */
     private void clearDoorway(ServerLevel level, boolean clear) {
         BlockState own = getBlockState();
         for (int part = 0; part < RoverHatchBlock.COLUMNS * RoverHatchBlock.ROWS; part++) {
@@ -310,17 +240,12 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /** The winch's ratchet, heard every so often while the rover is on its hook. */
     private void windWinch(ServerLevel level, @Nullable Rover found) {
         if (found != null && found.onTheHook() && level.getGameTime() % RATCHET_TICKS == 0) {
             level.playSound(null, worldPosition, SkylinersRegistry.CRANE_RATCHET.get(), SoundSource.BLOCKS, RATCHET_VOLUME, 1.0F);
         }
     }
 
-    /**
-     * Where the trolley waits, told to the clients as it changes: with the rover while it is on the hook, at the tip
-     * while it is out, over the platform otherwise.
-     */
     private void showTrolley(@Nullable Rover found) {
         if (found == null) {
             return;
@@ -332,7 +257,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /** The panel's lamp set to how the bay stands. */
     private void showStatus(ServerLevel level, @Nullable Rover found) {
         if (panel == null) {
             return;
@@ -357,7 +281,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /** A button of its panel pressed, on the server. */
     void press(ServerPlayer player, RoverPanelBlock.Button button) {
         if (!(level instanceof ServerLevel server)) {
             return;
@@ -371,10 +294,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /**
-     * Sends the rover down, if it is in its cradle and she stands still on her fins with her autopilot off; says what
-     * happens, or why not.
-     */
     public void deploy(ServerLevel level, ServerPlayer player) {
         Rover found = answering(level, player);
         if (found == null) {
@@ -392,7 +311,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         tell(player, "deploying");
     }
 
-    /** Calls the rover home, if it is out; says what happens. */
     private void callHome(ServerLevel level, ServerPlayer player) {
         Rover found = answering(level, player);
         if (found == null) {
@@ -408,7 +326,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /** Hands whoever pressed it a remote paired with the rover, unless they carry one already. */
     private void handRemote(ServerLevel level, ServerPlayer player) {
         Rover found = answering(level, player);
         if (found == null) {
@@ -423,7 +340,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, HANDED_VOLUME, HANDED_PITCH);
     }
 
-    /** A remote used on its panel, paired with its rover. */
     void pair(ItemStack remote, ServerPlayer player) {
         if (level instanceof ServerLevel server) {
             Rover found = answering(server, player);
@@ -433,10 +349,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         }
     }
 
-    /**
-     * Its rover, as it answers its panel: made anew if its own has gone unheard of long; null, with a low note and a
-     * word to whoever pressed, if it does not answer.
-     */
     @Nullable
     private Rover answering(ServerLevel level, ServerPlayer player) {
         Rover found = Rover.find(level, rover);
@@ -449,7 +361,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         return found;
     }
 
-    /** Whether she stands still on her fins with her autopilot off: standing as built, or assembled and at rest. */
     private boolean standing(ServerLevel level) {
         if (countingDown(level)) {
             return false;
@@ -468,11 +379,6 @@ public class RoverBayBlockEntity extends BlockEntity {
         answer(player, what);
     }
 
-    /**
-     * An answer from a rover's bay or its remote, in words over the hotbar and in a note of its own, so that a player
-     * who cannot read hears it too: a bright chime as it sets off down or a remote is handed over, a lower one as it
-     * comes home, a soft low pling for nothing to do, and a deep note for wait; a refusal has its own bass.
-     */
     public static void answer(ServerPlayer player, String what) {
         player.displayClientMessage(Component.translatable("message.skyliners.rover." + what), true);
         switch (what) {

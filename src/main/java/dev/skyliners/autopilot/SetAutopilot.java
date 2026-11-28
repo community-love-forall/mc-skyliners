@@ -14,14 +14,7 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/**
- * Sent by the autopilot's settings screen: fly these settings, engaging the autopilot at that position if it is off,
- * land, or switch it off. Nothing in it is taken on trust: the server only acts for a player who can reach an
- * autopilot standing there already loaded, and the autopilot holds every setting to its own limits and lands only
- * from the air (see {@link AutopilotBlockEntity#set}).
- */
 public record SetAutopilot(BlockPos pos, Action action, AutopilotBlockEntity.Settings settings) implements CustomPacketPayload {
-    /** What the screen asks: fly the settings, land, or switch off. */
     public enum Action {
         FLY, LAND, OFF
     }
@@ -39,7 +32,6 @@ public record SetAutopilot(BlockPos pos, Action action, AutopilotBlockEntity.Set
         return TYPE;
     }
 
-    /** On the server: sets the autopilot and says what it does, for a player who can work it. */
     public static void handle(SetAutopilot payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) {
             return;
@@ -48,13 +40,10 @@ public record SetAutopilot(BlockPos pos, Action action, AutopilotBlockEntity.Set
         if (autopilot == null) {
             return;
         }
-        // Asked to fly an airliner not yet assembled, it assembles it first, if it can, and flies once aboard; where it
-        // cannot, the settings screen, which greyed its button out while waiting, is told so it can be pressed again.
         Component assembling = payload.action() == Action.FLY ? autopilot.assembleToFly(player, payload.settings()) : null;
         if (assembling != null && !autopilot.assembling()) {
             PacketDistributor.sendToPlayer(player, new AssemblyFailed(payload.pos()));
         }
-        // In chat, with the autopilot's other messages (engaged, landing, landed, off), to be read again.
         player.displayClientMessage(assembling != null ? assembling : autopilot.set(payload.action(), payload.settings()), false);
         player.level().playSound(null, payload.pos(), SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.6F, 1.4F);
     }

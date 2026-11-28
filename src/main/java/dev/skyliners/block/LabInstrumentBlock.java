@@ -32,32 +32,18 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * The instruments of the rocket's lab, in five kinds: a microscope, white with a lit stage and its eyepieces toward
- * whoever uses it, who looks into it and sees a slide magnified (see {@link LookIntoMicroscope}); a rack of sample
- * vials, their liquids glowing faintly in five colours; a scan screen on its stand showing a body scan of the specimen,
- * a line sweeping down it; the vitals screen set into the tardigrade's tank over its feeding hatch, a pulse tracing
- * across it under the creature's own picture, which goes slow and blue (DORMANT) while the creature is curled up in
- * its tun, lies down under a crescent moon, its pulse slow (ASLEEP), while it sleeps, and gives way to stars streaming
- * past (AWAY) while it is away through its spore drive (see {@link HabitatHatchBlockEntity}); and specimen jars, three on a tray, a pickled tentacle, an eye and a
- * sprouting potato each in its own faintly glowing liquid. FACING is the way its front looks. Broken, they give
- * themselves back, kind and all. A vitals screen set up by hand has no creature to watch, and only ever beats.
- */
 public class LabInstrumentBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<LabInstrumentBlock> CODEC = simpleCodec(LabInstrumentBlock::new);
     public static final EnumProperty<Kind> KIND = EnumProperty.create("kind", Kind.class);
     public static final BooleanProperty DORMANT = BooleanProperty.create("dormant");
     public static final BooleanProperty ASLEEP = BooleanProperty.create("asleep");
-    /** Whether the vitals screen shows the creature away through its spore drive, stars streaming past. */
     public static final BooleanProperty AWAY = BooleanProperty.create("away");
-    /** How brightly a kind glows, in light levels: its screen, its vials or its jars. */
     private static final int SCREEN_GLOW = 5;
     private static final int VIALS_GLOW = 3;
     private static final int DORMANT_GLOW = 2;
     private static final int JARS_GLOW = 2;
     private static final Map<Kind, Map<Direction, VoxelShape>> SHAPES = new EnumMap<>(Kind.class);
 
-    /** An instrument's kind, and its outline as drawn facing north, in pixels. */
     public enum Kind implements StringRepresentable {
         MICROSCOPE(4, 0, 4, 12, 13, 13),
         SAMPLES(2, 0, 5, 14, 9, 11),
@@ -103,12 +89,10 @@ public class LabInstrumentBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, KIND, DORMANT, ASLEEP, AWAY);
     }
 
-    /** An instrument of a kind, its front looking the way given. */
     public BlockState of(Kind kind, Direction facing) {
         return defaultBlockState().setValue(KIND, kind).setValue(FACING, facing);
     }
 
-    /** How brightly an instrument glows, in light levels. */
     public static int light(BlockState state) {
         return switch (state.getValue(KIND)) {
             case MICROSCOPE -> 0;
@@ -119,7 +103,6 @@ public class LabInstrumentBlock extends HorizontalDirectionalBlock {
         };
     }
 
-    /** A box given in pixels as drawn facing north, turned to face the given way about the block's middle. */
     private static VoxelShape box(Direction facing, double[] box) {
         double x0 = box[0];
         double y0 = box[1];
@@ -135,13 +118,11 @@ public class LabInstrumentBlock extends HorizontalDirectionalBlock {
         };
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
-    /** Itself, with its kind, the way one broken comes back; the microscope is left plain, so they stack. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         ItemStack stack = super.getCloneItemStack(level, pos, state);
@@ -156,10 +137,6 @@ public class LabInstrumentBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(KIND)).getOrDefault(state.getValue(FACING), Shapes.block());
     }
 
-    /**
-     * A microscope looked into: the server picks one of its slides and has the player's screen show it magnified, with
-     * the click of its focus.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (state.getValue(KIND) != Kind.MICROSCOPE) {

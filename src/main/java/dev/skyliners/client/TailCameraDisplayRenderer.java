@@ -27,79 +27,34 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 
-/**
- * Draws a camera display over the whole of its face, the flight deck's or a zeppelin's in her control car, from the
- * block that holds it, inside a thin dark bezel: upright, on the front of the slim screen; tilted, on the screen plate
- * across the blocks' diagonal, which makes the face taller. On it the live picture from the outside camera it is set to
- * (see {@link TailCameraFeed}), the camera's name in the top corner behind a blinking recording light and a little
- * camera in the camera's colour. With no picture it shows a test card, the way a screen with no signal does: colour
- * bars over a dark band, its airliner or zeppelin seen from behind in the middle, and a word under them on why: it is
- * not assembled, or no picture is coming. Either way, along the bottom left, the buttons that pick among its airframe's
- * cameras (see {@link CameraButtons}): each the airframe seen from its right side, nose to the right, with a dot where
- * its camera is. They light up as every touch panel's tiles do (see {@link TouchPanelArt}): the one shown picked and
- * lit, the others dimmed, and the one the crosshair rests on brightened. The camera panel of the airliner's curved row
- * of screens draws its face the same way (see {@link #drawFace}), and the keys on its slope that pick the camera with
- * the same button (see {@link #cameraButton}).
- */
 public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCameraDisplayBlockEntity> {
-    /** The bezel round the picture, in blocks. */
     private static final double BEZEL = 0.05;
-    /**
-     * The picture's width over its height as the fin camera draws it: the tilted face's, as the airliner's own display
-     * hangs; an upright face, wider, shows the middle of it, and a large display's, narrower, the middle across.
-     */
     static final double ASPECT = pictureAspect(TailCameraDisplayBlock.COLUMNS, WideScreenFace.TILTED_HEIGHT);
-    /**
-     * The camera's label in the picture's top left corner, in blocks: its margin from the corner, its height, the
-     * padding inside it and the gap between what is in it.
-     */
     private static final double LABEL_MARGIN = 0.03;
     private static final double LABEL_HEIGHT = 0.075;
     private static final double LABEL_PAD = 0.015;
     private static final double LABEL_GAP = 0.015;
-    /** The recording light's size, and ticks it is lit and dark. */
     private static final double RECORDING_LIGHT = 0.03;
     private static final int BLINK_TICKS = 10;
-    /**
-     * The camera drawn in the label, side on: its body, and its lens hood widening from half the narrow height to half
-     * the wide one, in blocks.
-     */
     private static final double CAMERA_BODY_WIDTH = 0.055;
     private static final double CAMERA_BODY_HEIGHT = 0.035;
     private static final double CAMERA_LENS_LENGTH = 0.02;
     private static final double CAMERA_LENS_NARROW = 0.008;
     private static final double CAMERA_LENS_WIDE = 0.016;
-    /** The camera buttons: the airframe's margin inside each, in blocks. */
     private static final double BUTTON_PAD = 0.008;
-    /**
-     * A camera's mark on its button: the radius of the big dot where it is, as a share of the button's height, and of
-     * the dark ring round it that sets it off the airframe, as a share of the dot's.
-     */
     private static final double CAMERA_DOT = 0.2;
     private static final double DOT_RING = 1.3;
     private static final int DOT_RING_COLOUR = 0xFF0A0C0F;
-    /** Pieces the dot and its ring are drawn round in. */
     private static final int DOT_PIECES = 20;
-    /** Each airframe's side view, as its cameras' buttons draw it. */
     private static final Map<Craft, Outline> OUTLINES = outlines();
-    /** How much of the test card's height the colour bars take, over the dark band. */
     private static final double BARS = 2 / 3.0;
-    /**
-     * How far out each way the autopilot's start picture in the band reaches while waiting to be assembled, as a share
-     * of the band's height, for whoever cannot read the words it follows, and the gap between them, in blocks: after
-     * the words, clear of the camera buttons along the bottom left.
-     */
     private static final double STANDBY_PICTURE = 0.4;
     private static final double STANDBY_GAP = 0.03;
-    /** The badge with the airframe on it: its height, as a share of the bars', and its width over its height. */
     private static final double BADGE = 0.75;
     private static final double BADGE_SHAPE = 1.3;
-    /** Lifts each layer off the one below it, and the text off them all. */
     private static final float LAYER = 0.001F;
     private static final float TEXT_LIFT = 0.004F;
-    /** How far over a camera button's tile its airframe is drawn: clear of the layers the tile itself is drawn in. */
     private static final float BUTTON_ART = 3 * LAYER;
-    /** Text size: blocks per font pixel. */
     private static final float TEXT = 1 / 220F;
     private static final String KEY = "screen.skyliners.tail_camera_display.";
 
@@ -109,19 +64,10 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
     private static final int LABEL_BACKING = 0x90000000;
     private static final int RECORDING = 0xFFE03030;
     private static final int WHITE = 0xFFF2F6FB;
-    /** A camera's button, in the flight deck's keys' blue-grey, and its airframe while neither shown nor looked at. */
     private static final int BUTTON = AutopilotScreenRenderer.BUTTON;
     private static final int AIRFRAME_DIM = 0xFF8A949E;
-    /** The test card's bars, left to right: grey, yellow, cyan, green, magenta, red and blue. */
     private static final int[] COLOUR_BARS = {0xFFC0C0C0, 0xFFC0C000, 0xFF00C0C0, 0xFF00C000, 0xFFC000C0, 0xFFC00000, 0xFF0000C0};
 
-    /**
-     * Each airframe seen from behind on the test card's badge, as boxes from its middle in shares of the badge's height
-     * (x0, y0, x1, y1). The airliner: the wings, the tailplane, the fuselage, the fin and the four engines under the
-     * wings. The zeppelin: her round hull, in steps, and her four fins in a cross through it. The rocket: her body, her
-     * nose narrowing in steps over it, and the fins standing out either side of her foot. The freighter: her flat disc,
-     * its lens over and under it, her top turret and her legs.
-     */
     private static final Map<Craft, double[][]> BADGES = Map.of(
         Craft.AIRLINER, new double[][]{
             {-0.55, -0.20, 0.55, -0.14},
@@ -167,11 +113,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         pose.popPose();
     }
 
-    /**
-     * Draws a camera screen's face, this wide and tall, from the pose's origin at its bottom left corner, facing out
-     * along its z: the picture or the test card inside the bezel, and, where they are on the screen, the camera
-     * buttons along the bottom left, the player looking at one of them (by its place in the row, -1 for none).
-     */
     static <T extends BlockEntity & CameraScreen> void drawFace(T screen, PoseStack pose, MultiBufferSource buffers, double width, double height,
                                                                 boolean buttons, int looked) {
         ResourceLocation picture = TailCameraFeed.show(screen);
@@ -180,7 +121,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         Font font = Minecraft.getInstance().font;
         if (picture != null) {
             picture(buffers.getBuffer(RenderType.text(picture)), matrix, width, height);
-            // The picture took its own buffer; the shapes over it take theirs back, and the text its own after them.
             Component label = Component.translatable(KEY + "camera", Component.translatable(screen.camera().label()));
             VertexConsumer shapes = ScreenDrawing.shapes(buffers);
             double labelX = cameraLabel(shapes, matrix, height, font.width(label) * TEXT, screen.camera().colour());
@@ -195,7 +135,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
             if (buttons) {
                 cameraButtons(shapes, matrix, screen.camera(), looked);
             }
-            // The picture and the text last: each takes its own buffer, which ends the one the shapes went into.
             boolean standby = SableClient.ride(screen) == null;
             double band = BEZEL + (height - 2 * BEZEL) * (1 - BARS);
             Component words = Component.translatable(KEY + (standby ? "standby" : "no_signal"));
@@ -209,16 +148,10 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         }
     }
 
-    /** The picture's width over its height on a face this wide and tall. */
     private static double pictureAspect(double width, double height) {
         return (width - 2 * BEZEL) / (height - 2 * BEZEL);
     }
 
-    /**
-     * The picture from the fin over the glass inside the bezel, full bright as a lit screen is: the middle of it, where
-     * the face is not the shape the picture is drawn in. The framebuffer it was drawn into starts at its bottom row, so
-     * the picture's bottom edge takes the texture's first row.
-     */
     private static void picture(VertexConsumer image, Matrix4f matrix, double width, double height) {
         float x0 = (float) BEZEL;
         float x1 = (float) (width - BEZEL);
@@ -233,10 +166,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         image.addVertex(matrix, x0, y1, LAYER).setColor(-1).setUv(u0, 1 - v0).setLight(LightTexture.FULL_BRIGHT);
     }
 
-    /**
-     * The camera's label in the picture's top corner, the way a security camera's picture has one: a blinking red
-     * recording light and a camera on a dark backing, wide enough for the name after them. Where the name starts.
-     */
     private static double cameraLabel(VertexConsumer shapes, Matrix4f matrix, double height, double nameWidth, int colour) {
         double top = height - BEZEL - LABEL_MARGIN;
         double bottom = top - LABEL_HEIGHT;
@@ -251,7 +180,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
             ScreenDrawing.rect(shapes, matrix, light, middle - RECORDING_LIGHT / 2, light + RECORDING_LIGHT, middle + RECORDING_LIGHT / 2, 3 * LAYER, RECORDING);
         }
         ScreenDrawing.rect(shapes, matrix, camera, middle - CAMERA_BODY_HEIGHT / 2, lens, middle + CAMERA_BODY_HEIGHT / 2, 3 * LAYER, colour);
-        // The lens hood, widening away from the body.
         ScreenDrawing.vertex(shapes, matrix, lens, middle - CAMERA_LENS_NARROW, 3 * LAYER, colour);
         ScreenDrawing.vertex(shapes, matrix, lens + CAMERA_LENS_LENGTH, middle - CAMERA_LENS_WIDE, 3 * LAYER, colour);
         ScreenDrawing.vertex(shapes, matrix, lens + CAMERA_LENS_LENGTH, middle + CAMERA_LENS_WIDE, 3 * LAYER, colour);
@@ -259,11 +187,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         return name;
     }
 
-    /**
-     * The camera buttons along the bottom left, one for each of the shown camera's airframe's cameras (see {@link
-     * CameraButtons}): the one shown picked and lit, the others dimmed, and the one looked at (by its place, -1 for
-     * none) brightened, over the picture.
-     */
     private static void cameraButtons(VertexConsumer shapes, Matrix4f matrix, CameraSpot shown, int looked) {
         List<CameraSpot> cameras = shown.alongside();
         TouchPanel.Layout buttons = CameraButtons.layout(cameras.size());
@@ -274,11 +197,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         }
     }
 
-    /**
-     * A camera's button on its tile, drawn as every touch panel's tiles are (see {@link TouchPanelArt}) at the layer
-     * given: on it its airliner or zeppelin seen from the right side, white while lit or looked at and grey otherwise,
-     * with a big dot in the camera's colour where it is (see {@link #markUp}), kept inside the tile.
-     */
     static void cameraButton(VertexConsumer shapes, Matrix4f matrix, CameraSpot camera, TouchPanel.Tile tile, TouchPanelArt.Look look, float z) {
         TouchPanelArt.tile(shapes, matrix, tile, BUTTON, look, z);
         float art = z + BUTTON_ART;
@@ -286,7 +204,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         SideView view = SideView.in(outline, tile.left(), tile.bottom(), tile.right(), tile.top());
         int colour = look.lit() || look.looked() ? WHITE : AIRFRAME_DIM;
         for (double[][] quad : outline.quads()) {
-            // Back to front: the nose to the right turns the quads over, and they keep facing the viewer this way.
             for (int corner = quad.length - 1; corner >= 0; corner--) {
                 ScreenDrawing.vertex(shapes, matrix, view.x(quad[corner][0]), view.y(quad[corner][1]), art, colour);
             }
@@ -299,18 +216,10 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         ScreenDrawing.disc(shapes, matrix, x, y, dot, DOT_PIECES, art + 2 * LAYER, camera.colour());
     }
 
-    /**
-     * How high above the ground a camera's dot stands on its button, in metres: where the camera is, or, for one that
-     * circles the ship, as high over the place it circles as it circles, so it shows up over her, out of her hull.
-     */
     private static double markUp(CameraSpot camera) {
         return camera.up() + camera.orbitRise();
     }
 
-    /**
-     * An airframe's side view (see {@link CameraSpot#sideView}), and how far it and the dots of its cameras reach, the
-     * furthest any of them goes each way, in metres: ahead of the nose, back from it, and up.
-     */
     private record Outline(List<double[][]> quads, double ahead, double back, double up) {
         static Outline of(Craft craft) {
             List<double[][]> quads = CameraSpot.sideView(craft);
@@ -328,10 +237,6 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
         return outlines;
     }
 
-    /**
-     * An airframe's side view fitted into a button, as large as it fits with every camera on it, in the middle: where
-     * the nose's tip and the ground under the wheels come, and blocks of the button per metre of the airframe.
-     */
     private record SideView(double noseX, double groundY, double scale) {
         static SideView in(Outline outline, double x0, double y0, double x1, double y1) {
             double length = outline.ahead() + outline.back();
@@ -339,28 +244,21 @@ public class TailCameraDisplayRenderer implements BlockEntityRenderer<TailCamera
             return new SideView((x0 + x1 + length * scale) / 2 - outline.ahead() * scale, (y0 + y1 - outline.up() * scale) / 2, scale);
         }
 
-        /** Where on the button a place this far back from the nose comes, the nose to the right. */
         double x(double back) {
             return noseX - back * scale;
         }
 
-        /** Where on the button a place this high above the ground comes. */
         double y(double up) {
             return groundY + up * scale;
         }
     }
 
-    /** How far a side view's corners and the dots of its cameras reach, the furthest any of them goes one way. */
     private static double reach(List<double[][]> quads, List<CameraSpot> cameras, ToDoubleFunction<double[]> corner,
                                 ToDoubleFunction<CameraSpot> camera) {
         double outline = quads.stream().flatMap(Arrays::stream).mapToDouble(corner).max().orElse(0);
         return Math.max(outline, cameras.stream().mapToDouble(camera).max().orElse(0));
     }
 
-    /**
-     * The test card over the picture: the colour bars over the dark band, and the airliner or zeppelin on its badge
-     * over the bars.
-     */
     private static void testCard(VertexConsumer shapes, Matrix4f matrix, double width, double height, Craft craft) {
         double x0 = BEZEL;
         double x1 = width - BEZEL;

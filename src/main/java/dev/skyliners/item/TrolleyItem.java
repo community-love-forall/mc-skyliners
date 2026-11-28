@@ -10,11 +10,6 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A folded trolley: use it on a floor to stand it there, stocked, facing the way you look. On an assembled airliner's
- * floor it stands among the airliner's blocks, where the floor is (see {@link Trolley}), turned into the airliner's
- * frame to face the way you look.
- */
 public class TrolleyItem extends Item {
     public TrolleyItem(Properties properties) {
         super(properties);

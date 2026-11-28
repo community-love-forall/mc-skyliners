@@ -39,80 +39,39 @@ import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * Driving the rocket's rover from its remote (see {@link RoverRemoteItem}), on the local client: the player's view
- * goes to a chase camera behind and over the rover, following it round as it turns, and the mouse swings the camera
- * round it; the movement keys steer it, sent to the server as they change and a few times a second besides (see
- * {@link DriveRover}), and jump sounds its horn. The player's body stays where it stood, kept from the keys, ticking as
- * it would looking itself (as {@link PassengerCameras} lends it the view each tick), and sneaking gives them their view
- * back. So does anything hurting them, the remote leaving their hand, the rover going, and the rover being home in its
- * cradle a moment; and the server never lets a driver take fall damage meanwhile.
- *
- * <p>Over the picture: the camera's name and a blinking green light, signal bars that drop as the rover gets further
- * from her, and near the edge of its range a blinking amber arrow pointing back to her and a soft warning tone; a red
- * warning triangle while a monster is near the driver's own body; and which keys do what along the bottom.
- */
 public final class RoverDriving {
-    /**
-     * How far behind the rover the camera stands, how high over its feet it looks at, and how far clear of a block in
-     * its way it keeps, in blocks.
-     */
     private static final double CAMERA_BACK = 5.5;
     private static final double LOOK_AT = 1.2;
     private static final double CLEAR_OF_BLOCKS = 0.3;
-    /** How far down the camera looks at the rover, in degrees, and how far down and up the mouse may swing it. */
     private static final float CAMERA_PITCH = 18;
     private static final float LOWEST_PITCH = -10;
     private static final float HIGHEST_PITCH = 75;
-    /** How much of the way round to the rover's heading the camera swings each tick. */
     private static final float FOLLOWING = 0.12F;
-    /** How often the keys are sent while they do not change, in ticks: four times a second. */
     private static final int KEEPALIVE = 5;
-    /**
-     * How long the rover is home in its cradle, in ticks, before the view goes back to the player; and how long a rover
-     * in its cradle is waited for to set off once its remote is used, in ticks, before the drive is given up.
-     */
     private static final int HOME_TICKS = 40;
     private static final int SETTING_OFF = 20;
-    /** How near the edge of its range the warnings begin, in blocks, and how often the warning sounds, in ticks. */
     private static final double WARNING = 12;
     private static final int TONE_TICKS = 20;
-    /**
-     * The warning tone: how loud, and how much higher it is at the very edge than where the warnings begin; and the
-     * low note as a monster comes near the driver's body, its pitch.
-     */
     private static final float TONE_VOLUME = 0.6F;
     private static final float TONE_RISE = 0.5F;
     private static final float DANGER_PITCH = 0.6F;
-    /** How near the driver's own body a monster warns them, in blocks, and how often that is looked at, in ticks. */
     private static final double DANGER_REACH = 10;
     private static final int DANGER_LOOK = 10;
-    /** How often the lights over the picture blink, in ticks. */
     private static final int BLINK_TICKS = 10;
-    /** The signal bars: how many, how wide and how far apart, and the tallest, in GUI pixels. */
     private static final int BARS = 4;
     private static final int BAR_WIDTH = 4;
     private static final int BAR_GAP = 2;
     private static final int BAR_TALLEST = 16;
-    /** The arrow back to her: its length, its head's half width and how far down the screen it is, in GUI pixels. */
     private static final int ARROW_LENGTH = 26;
     private static final int ARROW_HEAD = 12;
     private static final int ARROW_SHAFT = 3;
     private static final int ARROW_Y = 44;
-    /**
-     * The warning triangle's size, and where it is from the left and the top; and the mark in it, how far over its base
-     * its stroke ends, and its dot's top and bottom, in GUI pixels.
-     */
     private static final int TRIANGLE = 26;
     private static final int TRIANGLE_X = 12;
     private static final int TRIANGLE_Y = 40;
     private static final int STROKE_FOOT = 8;
     private static final int DOT_TOP = 5;
     private static final int DOT_BOTTOM = 3;
-    /**
-     * Where the label and the bars sit from the corners, the margin of their backing, the size of the label's light,
-     * and how far up from the bottom the hint is, in GUI pixels.
-     */
     private static final int MARGIN = 10;
     private static final int BACKING_MARGIN = 4;
     private static final int LIGHT = 5;
@@ -126,20 +85,16 @@ public final class RoverDriving {
     private static final int RED = 0xFFE03030;
     private static final int BAR_EMPTY = 0x60FFFFFF;
 
-    /** The drive, while there is one. */
     @Nullable
     private static Driving driving;
-    /** A rover in its cradle whose remote was just used, waited for to set off, and how long it has been waited for. */
     @Nullable
     private static Rover waiting;
     private static int waitingTicks;
-    /** Whether the sneak key is kept from the player until it is let go, so leaving does not also crouch them. */
     private static boolean holdingSneak;
 
     private RoverDriving() {
     }
 
-    /** What is driven, from where, and what to give back afterwards. */
     private static final class Driving {
         final Rover rover;
         final UUID id;
@@ -147,20 +102,16 @@ public final class RoverDriving {
         final CameraType cameraType;
         final float yRot;
         final float xRot;
-        /** The camera's heading, swinging round after the rover's, in degrees, this tick and the last. */
         float heading;
         float lastHeading;
-        /** What was last sent, and how many ticks ago. */
         float forward;
         float turn;
         boolean honk;
         int sinceSent;
         int homeTicks;
         int ticks;
-        /** Whether a monster is near the driver's body, and how far the rover is from her, in blocks. */
         boolean danger;
         double fromHer;
-        /** Which way she is from the rover, as a heading, in degrees. */
         float toHer;
 
         Driving(Rover rover, Lens lens, CameraType cameraType, float yRot, float xRot) {
@@ -175,10 +126,6 @@ public final class RoverDriving {
         }
     }
 
-    /**
-     * The local player has used a remote paired with a rover: the drive begins, if the rover is here to drive; with the
-     * rover still in its cradle, once the server has sent it on its way down, if it does so within a moment.
-     */
     public static void use(UUID id) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -194,7 +141,6 @@ public final class RoverDriving {
         begin(minecraft, rover);
     }
 
-    /** The drive begun: the view to the rover's camera. */
     private static void begin(Minecraft minecraft, Rover rover) {
         LocalPlayer player = minecraft.player;
         ClientLevel level = minecraft.level;
@@ -220,7 +166,6 @@ public final class RoverDriving {
         return null;
     }
 
-    /** Gives the player their own view back, as it was, the rover stopped; unless something else has taken it over. */
     private static void leave(Minecraft minecraft) {
         Driving drive = driving;
         if (drive == null) {
@@ -243,7 +188,6 @@ public final class RoverDriving {
         }
     }
 
-    /** Before each tick the view goes back to the player, so they tick as they would looking themselves. */
     public static void lend(ClientTickEvent.Pre event) {
         Driving drive = driving;
         Minecraft minecraft = Minecraft.getInstance();
@@ -257,10 +201,6 @@ public final class RoverDriving {
         minecraft.setCameraEntity(minecraft.player);
     }
 
-    /**
-     * At the end of each tick: leaves once anything the drive needs is gone; otherwise the keys are sent, the camera
-     * swings round after the rover, the warnings are worked out, and the lens takes the view back.
-     */
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (waiting != null) {
@@ -286,7 +226,6 @@ public final class RoverDriving {
         }
     }
 
-    /** A rover in its cradle waited for: the drive begins as it sets off, and is given up if it does not soon. */
     private static void waitFor(Minecraft minecraft, Rover rover) {
         if (rover.isRemoved() || ++waitingTicks > SETTING_OFF) {
             waiting = null;
@@ -295,7 +234,6 @@ public final class RoverDriving {
         }
     }
 
-    /** Whether the drive is over: the player hurt or gone, the remote out of hand, the rover gone or home a moment. */
     private static boolean lost(Minecraft minecraft, @Nullable LocalPlayer player, Driving drive) {
         Entity camera = minecraft.getCameraEntity();
         if (player == null || !player.isAlive() || player.hurtTime > 0 || drive.rover.isRemoved() || player.level() != drive.rover.level()
@@ -306,7 +244,6 @@ public final class RoverDriving {
         return drive.homeTicks > HOME_TICKS;
     }
 
-    /** The keys read and sent as they change, and every so often besides; the horn heard here as it is pressed. */
     private static void steer(Options options, Driving drive) {
         float forward = (options.keyUp.isDown() ? 1 : 0) - (options.keyDown.isDown() ? 1 : 0);
         float turn = (options.keyRight.isDown() ? 1 : 0) - (options.keyLeft.isDown() ? 1 : 0);
@@ -324,10 +261,6 @@ public final class RoverDriving {
         drive.honk = honk;
     }
 
-    /**
-     * How far the rover is from her and which way she is, the warning tone near the edge of its range; and whether a
-     * monster is near the driver's body, looked at every so often, with a low note as one comes.
-     */
     private static void watch(Minecraft minecraft, LocalPlayer player, Driving drive) {
         Rover rover = drive.rover;
         Vec3 at = RoverRenderer.drawn(rover.level(), rover.position(), 1);
@@ -348,13 +281,11 @@ public final class RoverDriving {
         }
     }
 
-    /** A sound of the rover's heard here, at the rover: the driver's ears are with the camera. */
     private static void heard(ClientLevel level, Driving drive, SoundEvent sound) {
         Vec3 at = RoverRenderer.drawn(level, drive.rover.position(), 1);
         level.playLocalSound(at.x, at.y, at.z, sound, SoundSource.NEUTRAL, 1.0F, 1.0F, false);
     }
 
-    /** Before each frame is drawn, the lens goes behind and over the rover as it is drawn now. */
     public static void frame(RenderFrameEvent.Pre event) {
         Driving drive = driving;
         if (drive != null) {
@@ -362,10 +293,6 @@ public final class RoverDriving {
         }
     }
 
-    /**
-     * Puts the lens behind and over the rover, looking at it, as far round it as the camera has swung after its heading
-     * and the mouse has swung it, and no further out than the blocks round it let it.
-     */
     private static void place(Driving drive, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
@@ -392,7 +319,6 @@ public final class RoverDriving {
         lens.xRotO = pitch;
     }
 
-    /** Clicks do nothing in the world while driving. */
     public static void input(InputEvent.InteractionKeyMappingTriggered event) {
         if (driving != null) {
             event.setCanceled(true);
@@ -400,10 +326,6 @@ public final class RoverDriving {
         }
     }
 
-    /**
-     * The player does not walk or jump while they drive: the keys steer the rover instead. Sneaking leaves, and never
-     * reaches the player while they drive or until they let go of it afterwards.
-     */
     public static void movement(MovementInputUpdateEvent event) {
         Input input = event.getInput();
         if (driving != null) {
@@ -440,7 +362,6 @@ public final class RoverDriving {
         }
     }
 
-    /** No crosshair over the rover camera's picture, nor the name of the remote in hand over the keys' hint. */
     public static void guiLayer(RenderGuiLayerEvent.Pre event) {
         boolean hidden = event.getName().equals(VanillaGuiLayers.CROSSHAIR) || event.getName().equals(VanillaGuiLayers.SELECTED_ITEM_NAME);
         if (driving != null && hidden) {
@@ -454,7 +375,6 @@ public final class RoverDriving {
         holdingSneak = false;
     }
 
-    /** Over the rover camera's picture, unless the GUI is hidden. */
     public static void overlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Driving drive = driving;
         Minecraft minecraft = Minecraft.getInstance();
@@ -477,7 +397,6 @@ public final class RoverDriving {
         graphics.drawCenteredString(minecraft.font, hint, graphics.guiWidth() / 2, graphics.guiHeight() - HINT_Y, HINT);
     }
 
-    /** The camera's name in the top left corner behind a blinking green light: a live picture. */
     private static void label(GuiGraphics graphics, Font font, boolean lit) {
         Component name = Component.translatable("screen.skyliners.rover.camera");
         int textX = MARGIN + LIGHT + BACKING_MARGIN;
@@ -490,7 +409,6 @@ public final class RoverDriving {
         graphics.drawString(font, name, textX, MARGIN, WHITE, false);
     }
 
-    /** The signal bars in the top right corner, fewer lit the further the rover is from her, red at the last. */
     private static void bars(GuiGraphics graphics, Driving drive) {
         int lit = (int) Math.ceil(BARS * Mth.clamp(1 - drive.fromHer / drive.rover.range(), 0, 1));
         int colour = lit <= 1 ? RED : lit == 2 ? AMBER : LIVE;
@@ -504,7 +422,6 @@ public final class RoverDriving {
         }
     }
 
-    /** A big amber arrow at the top of the picture pointing back to her, as the camera looks. */
     private static void arrow(GuiGraphics graphics, Driving drive, float playerYaw) {
         float cameraYaw = drive.heading + playerYaw - drive.yRot;
         float turn = Mth.wrapDegrees(drive.toHer - cameraYaw);
@@ -519,7 +436,6 @@ public final class RoverDriving {
         graphics.pose().popPose();
     }
 
-    /** A red warning triangle with a white mark in it, at the picture's left: something is near the driver's body. */
     private static void triangle(GuiGraphics graphics) {
         for (int row = 0; row < TRIANGLE; row++) {
             int half = row / 2 + 1;

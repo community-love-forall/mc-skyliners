@@ -13,30 +13,19 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.Direction;
 
-/**
- * Draws the breaker board's six switches on its face (see {@link BreakerBoardBlock}): for each of her rooms a dark
- * plate under a band of the room's LED colour, as its panel has it, a chunky lever thrown up while the room's strips
- * are lit and down while they are out, and a round lamp glowing the room's colour while lit, dark while out. A switch
- * whose room has no panel stays grey. Left out while out of sight.
- */
 public class BreakerBoardRenderer implements BlockEntityRenderer<BreakerBoardBlockEntity> {
-    /** How far out from the wall the board's face is, in blocks. */
     private static final float FACE = (float) BreakerBoardBlock.DEPTH / 16;
-    /** A switch's plate, its colour band across its top and its lamp, as shares of the switch's cell, and how proud. */
     private static final float PLATE_IN = 0.08F;
     private static final float BAND = 0.18F;
     private static final float LAMP = 0.16F;
     private static final float PROUD = 0.01F;
-    /** A switch's lever: how wide and long it is, as shares of the cell, how far it stands out, in blocks. */
     private static final float LEVER_WIDE = 0.3F;
     private static final float LEVER_LONG = 0.32F;
     private static final float LEVER_OUT = 0.06F;
-    /** The plate's, the unlit lamp's and the lever's colours, and a switch's colour with no room to set. */
     private static final int PLATE = 0xFF23262B;
     private static final int LAMP_OFF = 0xFF3A3D42;
     private static final int LEVER = 0xFFC9CED6;
     private static final int NO_ROOM = 0xFF6E737A;
-    /** How far round its middle it reaches, for leaving it out unseen, in blocks. */
     private static final float REACH = 0.8F;
 
     @Override
@@ -58,10 +47,6 @@ public class BreakerBoardRenderer implements BlockEntityRenderer<BreakerBoardBlo
         pose.popPose();
     }
 
-    /**
-     * A switch in its cell, from its left and its top as shares of the face (drawn as for a board facing north, so the
-     * viewer's left is its east side), its room's panel saying its colour and whether it is on.
-     */
     private static void switchAt(PoseStack pose, VertexConsumer consumer, int light, LedPanelBlockEntity panel, float left, float top, float width,
         float height) {
         LedSetting setting = panel == null ? null : panel.setting();

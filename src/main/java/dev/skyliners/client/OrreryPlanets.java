@@ -4,60 +4,34 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
 
-/**
- * The orrery's sun and planets (see {@link OrreryNow}), drawn in the sun's frame. The sun glows of itself, its granules
- * turning slowly under a boiling skin turning the other way, its rim a little darker so it looks round, in a warm
- * corona, a wide orange glow and eight rays turning once in two minutes and pulsing gently. Every planet and the Moon
- * is lit by it alone, each corner as it faces the sun: a day side and a night side, and crescents as they come round
- * between it and the camera. The Earth's air glows blue on her day side, and Saturn's ring lies tilted round him, lit
- * as it faces the sun. A globe small on the screen is drawn with fewer faces, and one behind the camera not at all.
- */
 final class OrreryPlanets {
-    /** How much the sun's rim darkens seen from the camera, a share: so it looks round rather than flat. */
     private static final float SUN_LIMB = 0.35F;
-    /** How long the sun takes to turn once, and its boiling skin the other way, in ticks. */
     private static final float SUN_DAY = 800;
     private static final float BOILING_DAY = -500;
-    /** How much bigger than the sun its boiling skin is, a share, and the colour it adds on, each a share. */
     private static final float BOILING_SIZE = 1.05F;
     private static final float[] BOILING = {0.38F, 0.2F, 0.06F};
-    /** How much bigger than the Earth her air is, a share, and the colour it adds on her day side, each a share. */
     private static final float AIR_SIZE = 1.08F;
     private static final float[] AIR = {0.15F, 0.28F, 0.5F};
-    /** Saturn's ring: how far out from his middle it reaches from and to, in blocks at the design reach. */
     private static final float RING_INNER = 0.55F;
     private static final float RING_OUTER = 0.85F;
-    /** How far out from his middle Saturn's ring begins at the least, as a share of his size, so it never cuts him. */
     private static final float RING_CLEAR = 1.15F;
-    /** How many faces go round Saturn's ring. */
     private static final int RING_FACES = 48;
-    /** How bright the ring is lit where the sun is edge on to it, a share. */
     private static final float RING_NIGHT = 0.45F;
-    /** The corona: how much wider than the sun, and the colour it adds on, warm white at seven tenths. */
     private static final float CORONA_SIZE = 2.4F;
     private static final float[] CORONA = {0.7F, 0.65F, 0.56F};
-    /** The glow round it: how much wider than the sun, and the colour it adds on, orange at a quarter. */
     private static final float HALO_SIZE = 5;
     private static final float[] HALO = {0.25F, 0.14F, 0.04F};
-    /**
-     * The rays: how much wider than the sun, the colour they add on, how long they take to turn once, in ticks (two
-     * minutes), and how far they pulse either way, a share, once in so many ticks.
-     */
     private static final float RAYS_SIZE = 4;
     private static final float[] RAYS = {0.45F, 0.38F, 0.25F};
     private static final float RAYS_TURN = 2400;
     private static final float RAYS_PULSE = 0.1F;
     private static final float RAYS_PULSE_TIME = 100;
-    /** How many pixels tall on the screen a globe is drawn at least with its finer faces. */
     private static final float FINE_FROM = 24;
     private static final Vector3f MIDDLE = new Vector3f();
 
     private OrreryPlanets() {
     }
 
-    /**
-     * The sun, the planets, the Moon and Saturn's ring, onto the orrery's sheet, the camera where it is in the frame.
-     */
     static void solid(OrreryNow now, OrreryBrush sheet, Vector3f eye, OrreryClock clock) {
         if (Sight.ahead(sheet.pose(), 0, 0, 0, now.sun)) {
             Globe.Light glowing = new Globe.Glowing(1, 1, 1, new Vector3f(eye).normalize(), SUN_LIMB);
@@ -72,7 +46,6 @@ final class OrreryPlanets {
         ring(sheet, now, now.planets.get(OrreryNow.PLANETS.indexOf(OrreryNow.SATURN)));
     }
 
-    /** A planet, lit by the sun, if any of it can be in front of the camera. */
     private static void globe(OrreryBrush sheet, OrreryNow.Placed placed, Vector3f eye) {
         Vector3f middle = placed.middle();
         if (!Sight.ahead(sheet.pose(), middle.x, middle.y, middle.z, placed.radius())) {
@@ -82,14 +55,12 @@ final class OrreryPlanets {
         globeFor(sheet, placed, eye).draw(sheet, middle, placed.radius(), placed.turn(), placed.planet().patch(), lit);
     }
 
-    /** The finer globe for one big enough on the screen to show its faces, the coarser for one too small to. */
     private static Globe globeFor(OrreryBrush sheet, OrreryNow.Placed placed, Vector3f eye) {
         float near = eye.distance(placed.middle());
         float pixels = Sight.pixels(sheet.pose(), 2 * placed.radius()) * eye.length() / Math.max(near, 0.01F);
         return pixels >= FINE_FROM ? Globe.PLANET : Globe.SMALL;
     }
 
-    /** Saturn's ring round his middle, tilted with him, lit as it faces the sun on either side. */
     private static void ring(OrreryBrush sheet, OrreryNow now, OrreryNow.Placed saturn) {
         float outer = RING_OUTER * now.scale;
         Vector3f middle = saturn.middle();
@@ -119,11 +90,6 @@ final class OrreryPlanets {
         return tilt.transform(new Vector3f((float) Math.cos(angle) * out, 0, (float) -Math.sin(angle) * out)).add(middle);
     }
 
-    /**
-     * The light added over them: the sun's boiling skin, the Earth's air, and round the sun its corona, its glow and
-     * its rays, square to the camera.
-     */
-    /** How far out from the sun's middle the light round it reaches at most, in blocks: its halo's corners. */
     static float glowReach(OrreryNow now) {
         return now.sun * HALO_SIZE * Mth.SQRT_OF_TWO;
     }

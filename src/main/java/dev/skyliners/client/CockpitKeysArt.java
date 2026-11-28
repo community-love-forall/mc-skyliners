@@ -28,31 +28,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.joml.Matrix4f;
 
-/**
- * Draws the touch keys of the flight deck's curved row (see {@link dev.skyliners.block.CockpitKeys}), each a picture,
- * so that whoever cannot read can still work them. Every key is a touch panel's tile (see {@link TouchPanelArt}): the
- * one under the pointer brightens, and one that is on, or the camera on the screen, is picked. The systems screen's
- * tiles show a picture of what each works, as it is now (a seated passenger buckled in, a light bulb or the moon, a
- * skydiver beside the jump light, a window with its shade up or down, the laser turret firing, the drop bay shut or
- * dropping), tinted in its colour with the light along its bottom lit while on. On the sloped panel under the screens:
- * the parking brake as a wheel gripped red while it is set; the landing gear as a wheel with an arrow the way its lever
- * is thrown and its three lamps; and the outside cameras' buttons, each the airliner from the side with a big dot where
- * its camera is, the one on the screen lit. The autopilot's desk and the nose wheel tiller have drawings of their own
- * (see {@link AutopilotDeskArt} and {@link TillerArt}). The switches' states are read from their blocks out of sight
- * under the floor.
- */
 final class CockpitKeysArt {
-    /** Each layer lifted off the one below, in blocks. */
     private static final float LAYER = 0.002F;
-    /**
-     * A lit systems tile: how much of its colour its face takes on, and how tall the light along its bottom is, as a
-     * share of the tile's height (lit, on an airliner's push button, dark while off), and how far up from the tile's
-     * bottom edge the room for it starts, in blocks.
-     */
     private static final float LIT_TINT = 0.3F;
     private static final double ON_LIGHT = 0.12;
     private static final double LIGHT_MARGIN = 0.03;
-    /** Segments a ring is drawn with. */
     private static final int RING_SEGMENTS = 20;
 
     private static final int KEY = AutopilotScreenRenderer.BUTTON;
@@ -62,15 +42,12 @@ final class CockpitKeysArt {
     private static final int GREEN = AutopilotScreenRenderer.GREEN;
     private static final int RED = PanelArt.RED;
     private static final int NIGHT_BLUE = 0xFF4A78E0;
-    /** The cabin lights' tile lit bright: a warm pale yellow, apart from the white a key under the pointer turns to. */
     private static final int BRIGHT = 0xFFF2E3A0;
     private static final int LAMP_OFF = 0xFF2A2F37;
     private static final int TYRE = 0xFF15171B;
-    /** Pictures as they are, or darkened. */
     private static final int PICTURE_ON = 0xFFFFFFFF;
     private static final int PICTURE_OFF = 0xFF8A8A8A;
 
-    /** The systems tiles' pictures (from tools/generate_textures.mjs), by the switch and its state. */
     private static final ResourceLocation SEATBELTS = picture("seatbelts");
     private static final ResourceLocation SHADES_OPEN = picture("shades_open");
     private static final ResourceLocation SHADES_CLOSED = picture("shades_closed");
@@ -80,17 +57,12 @@ final class CockpitKeysArt {
     private static final ResourceLocation[] CABIN_LIGHTS = {picture("cabin_lights_bright"), picture("cabin_lights_dim"), picture("cabin_lights_night")};
     private static final ResourceLocation[] JUMP_LIGHTS = {picture("jump_lights_off"), picture("jump_lights_red"), picture("jump_lights_green")};
 
-    /** What a systems tile shows: the picture of its switch as it is now, and the colour it is lit in, 0 while off. */
     private record Face(ResourceLocation picture, int lit) {
     }
 
     private CockpitKeysArt() {
     }
 
-    /**
-     * The systems screen's tiles, on the screen's face from its bottom left corner, the one the pointer rests on, if it
-     * rests on the screen, brightened.
-     */
     static void tiles(CockpitDisplayBlockEntity display, Level level, MultiBufferSource buffers, Matrix4f matrix,
                       @Nullable CockpitDisplayRenderer.Pointer pointer) {
         CockpitKeys.Keys keys = display.screenKeys();
@@ -99,17 +71,12 @@ final class CockpitKeysArt {
         for (Key key : keys.list()) {
             systemsTile(shapes, matrix, key, face(key.function(), state(display, level, key.function().link)).lit(), key.equals(looked));
         }
-        // Pictures last: each takes its own buffer, which ends the one the shapes went into.
         for (Key key : keys.list()) {
             Face face = face(key.function(), state(display, level, key.function().link));
             picture(buffers, matrix, face.picture(), overLight(key.box()), 0.8, face.lit() != 0 ? PICTURE_ON : PICTURE_OFF);
         }
     }
 
-    /**
-     * The keys on the sloped panel under the screen, on the slope from its front left corner as it would be uncut, the
-     * one the pointer rests on, if it rests on the slope, brightened.
-     */
     static void slope(CockpitDisplayBlockEntity display, Level level, MultiBufferSource buffers, Matrix4f matrix,
                       @Nullable CockpitDisplayRenderer.Pointer pointer) {
         CockpitKeys.Keys keys = display.slopeKeys();
@@ -120,10 +87,6 @@ final class CockpitKeysArt {
         }
     }
 
-    /**
-     * A key on the slope on its tile, and what it shows: a camera's button, the one on the screen picked and lit and
-     * the others dimmed, as the camera display's buttons are; or the brake, picked while it is set, or the gear.
-     */
     private static void slopeKey(VertexConsumer shapes, Matrix4f matrix, Key key, boolean looked, CockpitDisplayBlockEntity display, Level level) {
         OutsideCamera camera = key.function().camera;
         if (camera != null) {
@@ -136,7 +99,6 @@ final class CockpitKeysArt {
         drawn(shapes, matrix, key, display, level);
     }
 
-    /** What the block a link leads to is now; air where the panel has no such link. */
     private static BlockState state(CockpitDisplayBlockEntity display, Level level, Link link) {
         BlockPos at = display.linked(link);
         return at == null ? Blocks.AIR.defaultBlockState() : level.getBlockState(at);
@@ -146,7 +108,6 @@ final class CockpitKeysArt {
         return state.hasProperty(property) && state.getValue(property);
     }
 
-    /** What a systems tile shows, by the switch it works and that switch's state. */
     private static Face face(Function function, BlockState state) {
         return switch (function) {
             case CABIN_LIGHTS -> cabinLights(state);
@@ -159,7 +120,6 @@ final class CockpitKeysArt {
         };
     }
 
-    /** The dimmer: lit pale yellow while bright, amber while dimmed and blue at night. */
     private static Face cabinLights(BlockState state) {
         Brightness brightness = state.hasProperty(Brightness.PROPERTY) ? state.getValue(Brightness.PROPERTY) : Brightness.BRIGHT;
         int lit = switch (brightness) {
@@ -170,7 +130,6 @@ final class CockpitKeysArt {
         return new Face(CABIN_LIGHTS[brightness.ordinal()], lit);
     }
 
-    /** The jump light switch: lit red to stand by and green to go. */
     private static Face jumpLights(BlockState state) {
         JumpLightBlock.Signal signal = state.hasProperty(JumpSwitchBlock.SIGNAL) ? state.getValue(JumpSwitchBlock.SIGNAL) : JumpLightBlock.Signal.OFF;
         int lit = switch (signal) {
@@ -181,7 +140,6 @@ final class CockpitKeysArt {
         return new Face(JUMP_LIGHTS[signal.ordinal()], lit);
     }
 
-    /** What the brake's or the gear's key shows over its tile, in shapes. */
     private static void drawn(VertexConsumer shapes, Matrix4f matrix, Key key, CockpitDisplayBlockEntity display, Level level) {
         Box box = key.box();
         double cx = (box.x0() + box.x1()) / 2;
@@ -195,11 +153,6 @@ final class CockpitKeysArt {
         }
     }
 
-    /**
-     * A systems tile in a colour, 0 while off, on its tile as every touch panel's are, brightened while the pointer
-     * rests on it: on, its face tinted in the colour, the light along its bottom lit and the tile picked, so on and off
-     * differ at a glance.
-     */
     private static void systemsTile(VertexConsumer shapes, Matrix4f matrix, Key key, int lit, boolean looked) {
         boolean on = lit != 0;
         TouchPanelArt.tile(shapes, matrix, key.tile(), on ? PanelArt.blend(KEY, lit, LIT_TINT) : KEY, new TouchPanelArt.Look(looked, on, true), LAYER);
@@ -210,13 +163,11 @@ final class CockpitKeysArt {
         ScreenDrawing.rect(shapes, matrix, box.x0() + inset, bottom, box.x1() - inset, bottom + light, 3 * LAYER, on ? lit : LAMP_OFF);
     }
 
-    /** The part of a systems tile over the light along its bottom, for its picture. */
     private static Box overLight(Box box) {
         double light = (box.y1() - box.y0()) * ON_LIGHT;
         return new Box(box.x0(), box.y0() + LIGHT_MARGIN + light * 1.6, box.x1(), box.y1());
     }
 
-    /** A triangle pointing a way (degrees round from the right, anticlockwise), round a middle. */
     private static void arrow(VertexConsumer shapes, Matrix4f matrix, double x, double y, double size, double way, int colour) {
         double a = Math.toRadians(way);
         double tipX = x + Math.cos(a) * size;
@@ -232,7 +183,6 @@ final class CockpitKeysArt {
         ScreenDrawing.vertex(shapes, matrix, tipX, tipY, z, colour);
     }
 
-    /** A ring round a middle, this thick. */
     private static void ring(VertexConsumer shapes, Matrix4f matrix, double x, double y, double radius, float thickness, int colour) {
         for (int k = 0; k < RING_SEGMENTS; k++) {
             double a0 = 2 * Math.PI * k / RING_SEGMENTS;
@@ -242,7 +192,6 @@ final class CockpitKeysArt {
         }
     }
 
-    /** The parking brake: a wheel with its two pads, gripping it red while set, standing off it grey while released. */
     private static void brake(VertexConsumer shapes, Matrix4f matrix, double x, double y, double radius, boolean set) {
         ring(shapes, matrix, x, y, radius, (float) (radius * 0.3), GREY);
         double padAt = set ? radius * 1.1 : radius * 1.45;
@@ -251,7 +200,6 @@ final class CockpitKeysArt {
         ScreenDrawing.rect(shapes, matrix, x + padAt - radius * 0.1, y - radius * 0.5, x + padAt + radius * 0.2, y + radius * 0.5, 4 * LAYER, pad);
     }
 
-    /** The landing gear: a wheel, an arrow the way the lever is thrown (down for the gear down), and its three lamps. */
     private static void gear(VertexConsumer shapes, Matrix4f matrix, Box box, BlockState lever) {
         double width = box.x1() - box.x0();
         double height = box.y1() - box.y0();
@@ -270,7 +218,6 @@ final class CockpitKeysArt {
         }
     }
 
-    /** The gear lever's lamps' colour: green down and locked, red while moving, dark up and stowed. */
     private static int lampColour(BlockState lever) {
         GearLeverBlock.Lamps lamps = lever.hasProperty(GearLeverBlock.LAMPS) ? lever.getValue(GearLeverBlock.LAMPS) : GearLeverBlock.Lamps.OFF;
         return switch (lamps) {
@@ -280,7 +227,6 @@ final class CockpitKeysArt {
         };
     }
 
-    /** A picture, square in the middle of a box, so big a share of its smaller side, tinted. */
     private static void picture(MultiBufferSource buffers, Matrix4f matrix, ResourceLocation texture, Box box, double share, int tint) {
         double half = Math.min(box.x1() - box.x0(), box.y1() - box.y0()) * share / 2;
         ScreenDrawing.picture(buffers, matrix, texture, (box.x0() + box.x1()) / 2, (box.y0() + box.y1()) / 2, half, 3 * LAYER, tint);

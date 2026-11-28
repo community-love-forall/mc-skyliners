@@ -15,33 +15,13 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/**
- * A rocket's exhaust plume, drawn on this client from how hard her autopilot shows her engines firing (see the
- * autopilot's RocketSounds): while they fire, puffs of fire stream from her base across its middle, white-hot where
- * they leave her and cooling into smoke as they swell (see {@link BlastPuffParticle}), more of them the harder her
- * engines push, straight back from her whichever way she points and faster on a bigger rocket, some twenty blocks long
- * at the scale she is first built at. Boosting (see the autopilot's RocketControls), half as many puffs again stream
- * from her, round a blue-white core of soul fire down her middle. Drawn here rather than sent from the server, so a
- * long flight costs the network nothing; the server config's {@code rocket.plumes} leaves it out with the rest of her
- * flight's show (see the autopilot's RocketPlumes).
- */
 public final class RocketExhaust {
-    /**
-     * How many puffs stream from under her a tick at full thrust, and at the least while her engines fire at all; how
-     * far across her base they leave, as a share of her body's widest radius; how fast they stream away from her, in
-     * blocks a tick on a rocket built at scale 1, and how much faster or slower each is, as a share either way; and
-     * how far to either side of straight back they spread, as a share of that speed.
-     */
     private static final int PUFFS = 48;
     private static final int LEAST_PUFFS = 12;
     private static final double ACROSS = 0.55;
     private static final double SPEED = 0.85;
     private static final double SPEED_SPREAD = 0.2;
     private static final double SIDEWAYS = 0.12;
-    /**
-     * Boosting: how many more puffs stream from her, as a multiple; and her plume's blue-white core, how many flames a
-     * tick, how far across her base they leave, as a share of the puffs' spread, and how fast, as a share of theirs.
-     */
     private static final double BOOST_PUFFS = 1.5;
     private static final int CORE_FLAMES = 8;
     private static final double CORE_ACROSS = 0.25;
@@ -50,7 +30,6 @@ public final class RocketExhaust {
     private RocketExhaust() {
     }
 
-    /** Once a tick: the plume of every rocket loaded on this client whose engines fire. */
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -64,10 +43,6 @@ public final class RocketExhaust {
         }
     }
 
-    /**
-     * A tick of one rocket's plume: puffs leaving her base, her foot and its ways in the world worked out from where
-     * they lie among her blocks.
-     */
     private static void plume(ClientLevel level, AutopilotBlockEntity rocket) {
         BoundingBox frame = rocket.frame();
         if (frame == null) {
@@ -96,7 +71,6 @@ public final class RocketExhaust {
         }
     }
 
-    /** A tick of her boost's core: blue-white soul flames streaming straight back from the middle of her base. */
     private static void core(ClientLevel level, Vec3 foot, Vec3 going, Vec3 right, Vec3 ahead, double across) {
         RandomSource random = level.getRandom();
         for (int flame = 0; flame < CORE_FLAMES; flame++) {

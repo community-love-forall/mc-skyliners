@@ -12,55 +12,21 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Rotation;
 
-/**
- * "Up ship!": the water ballast valve hung under the gangway at its forward end, its pipe's outlet in the belly under
- * it, and the stations of the ground handlers who hold the zeppelin on her lines as she takes off from the ground (see
- * {@link BallastValveBlockEntity}): the ground officer on her centre line ahead of the control car, facing it, and on
- * each side two handlers in a file on a line from under her bow, two at the car's side, one under her flank amidships
- * and one under her stern. The valve hangs from the gangway face to face, so it is assembled with the zeppelin; the
- * handlers are no blocks and are not drawn, the officer's station only saying where his whistle and call are heard
- * from.
- */
 final class ZeppelinUpShip implements ZeppelinPiece {
-    /** How far aft of the gangway's forward end the valve hangs, in rows: clear of the post at its first ring. */
     private static final int VALVE_AFT = 2;
-    /** The row the handlers stand in, on the ground the zeppelin's wheels stand on. */
     private static final int GROUND = 0;
-    /**
-     * Where the bow lines hang from: how far aft of the nose's tip, in metres along the hull, and how far either side,
-     * in blocks.
-     */
     private static final double BOW_LINE_ALONG = 12;
     private static final int BOW_LINE_X = 3;
-    /**
-     * The bow lines' files: how many handlers each, how far out and forward of the line's foot the first stands, and
-     * how much further each next one does, in blocks.
-     */
     private static final int BOW_FILE = 2;
     private static final int BOW_OUT = 6;
     private static final int FILE_STEP = 3;
-    /**
-     * The handlers at the control car: how far in from its ends they stand and how far out from its sides, in blocks.
-     */
     private static final int CAR_IN = 4;
     private static final int CAR_OUT = 3;
-    /**
-     * The flank lines: how far either side of the middle they hang from, in metres across the hull, and how far out the
-     * handlers stand, in blocks.
-     */
     private static final double FLANK_ACROSS = 12;
     private static final int FLANK_OUT = 8;
-    /**
-     * The stern lines: how far aft of the nose's tip, in metres along the hull; how far either side, and how far out
-     * and aft the handlers stand, in blocks.
-     */
     private static final double TAIL_ALONG = 200;
     private static final int TAIL_X = 3;
     private static final int TAIL_OUT = 6;
-    /**
-     * How far ahead of the control car's front the ground officer stands, in blocks: well clear of the water ballast
-     * pouring from the outlet ahead of the car.
-     */
     private static final int OFFICER_AHEAD = 14;
     private static final int[] SIDES = {-1, 1};
 
@@ -75,7 +41,6 @@ final class ZeppelinUpShip implements ZeppelinPiece {
         return SkylinersConfig.UP_SHIP.get();
     }
 
-    /** Its valve at the gangway's forward end and its stations along the hull, wherever they are at the size. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
@@ -99,7 +64,6 @@ final class ZeppelinUpShip implements ZeppelinPiece {
         });
     }
 
-    /** Every handler's station, the officer's first, in the layout. */
     private List<Station> stations() {
         List<Station> stations = new ArrayList<>();
         ZeppelinLayout.Car car = layout.car();
@@ -123,10 +87,6 @@ final class ZeppelinUpShip implements ZeppelinPiece {
         return stations;
     }
 
-    /**
-     * A handler on a line from the hull's underside at a point across and along it, standing so far out and aft of
-     * the line's foot; none where the hull does not reach that far across.
-     */
     private void hullLine(List<Station> stations, int x, int z, int out, int aft) {
         Integer y = underside(x, z);
         if (y != null) {
@@ -135,7 +95,6 @@ final class ZeppelinUpShip implements ZeppelinPiece {
         }
     }
 
-    /** The row just under the hull's cover at a point across and along it; null where the hull does not reach. */
     @Nullable
     private Integer underside(int x, int z) {
         double radius = layout.radiusAt(z);
@@ -145,7 +104,6 @@ final class ZeppelinUpShip implements ZeppelinPiece {
         return layout.axis() - (int) Math.ceil(Math.sqrt(radius * radius - x * x)) - 1;
     }
 
-    /** The stations as offsets from the valve, turned as the zeppelin was placed. */
     private static List<Station> turned(List<Station> stations, BlockPos valve, Rotation rotation) {
         List<Station> turned = new ArrayList<>();
         for (Station station : stations) {

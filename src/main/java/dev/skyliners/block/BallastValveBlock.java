@@ -16,11 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The water ballast valve under a zeppelin's gangway at her bow: a brass wheel on the pipe from her bow's ballast bags
- * down through her belly. As she takes off from the ground her handlers hold her on their lines while it lets her
- * bow's water go, and let go together on the call "Up ship!" (see {@link BallastValveBlockEntity}).
- */
 public class BallastValveBlock extends Block implements EntityBlock {
     private static final MapCodec<BallastValveBlock> CODEC = simpleCodec(BallastValveBlock::new);
     private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 16, 13);

@@ -8,19 +8,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Steel girders under her rooms' ceilings (see {@code SkylinersRegistry.STEEL_GIRDER}), so her rooms show the steel
- * they are built round, as the girders up the corners of her lift shaft do: in every furnished story but the
- * observation deck, under whose starry dome nothing hangs, one out from the shaft along each of the four ways right up
- * to her skin, in the story's highest row, the LED strip along the ceiling running on either side of its end. A girder
- * is laid only where that row is open all the way, so it never ends in the middle of a room at a lamp's cable. Laid
- * once the rooms have their furniture, and before what hangs from them (see {@link RocketGirderDecor}), the wall
- * washers, the posters and the LED strips.
- */
 final class RocketGirders implements RocketPiece {
-    /** The stories with nothing hanging from their ceilings: the observation deck. */
     private static final List<Integer> BARE = List.of(RocketObservationDeck.STORY);
-    /** How few blocks a girder runs at the least, from the shaft out, in blocks: shorter, it is left out. */
     private static final int SHORTEST = 2;
 
     private final RocketLayout layout;
@@ -43,7 +32,6 @@ final class RocketGirders implements RocketPiece {
         }
     }
 
-    /** A story's girders, under its ceiling, out along each of the four ways. */
     private void ceiling(int y) {
         for (Direction way : Direction.Plane.HORIZONTAL) {
             List<BlockPos> run = run(way, y);
@@ -54,10 +42,6 @@ final class RocketGirders implements RocketPiece {
         }
     }
 
-    /**
-     * The blocks a girder takes along a way out from the shaft, in a row: from the shaft's wall out to her skin; none
-     * where something stands in the way before then.
-     */
     private List<BlockPos> run(Direction way, int y) {
         List<BlockPos> run = new ArrayList<>();
         for (int out = RocketLayout.SHAFT + 1; out <= layout.reach(); out++) {
@@ -70,7 +54,6 @@ final class RocketGirders implements RocketPiece {
         return List.of();
     }
 
-    /** Whether a block is her skin, where a girder's run ends. */
     private boolean skin(BlockPos at) {
         return RocketLayout.skin(layout.stateAt(at.getX(), at.getY(), at.getZ()));
     }

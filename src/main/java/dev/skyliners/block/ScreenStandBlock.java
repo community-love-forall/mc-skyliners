@@ -14,12 +14,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The stand a passenger screen stands on before each armchair on a zeppelin's promenades: a brass foot and a teak post
- * along the back of its block, rising into the casing of the screen over it, so the screen is at the eyes of whoever
- * sits in the chair rather than on the floor at their feet. FACING is the way the screen on it faces, as the screen's
- * own does, the post at its back.
- */
 public class ScreenStandBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<ScreenStandBlock> CODEC = simpleCodec(ScreenStandBlock::new);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
@@ -44,7 +38,6 @@ public class ScreenStandBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Put down by hand, it faces whoever puts it down, as a screen put on it then does. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

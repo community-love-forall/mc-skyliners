@@ -16,26 +16,14 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 
-/**
- * A staircase up to the upper deck, laid as the walk up it from the main deck's floor to the deck's: carpeted stairs of
- * two half steps to a block (see {@link CabinStairsBlock}), and wherever the walk turns, a landing level with the stair
- * before it, the next stair climbing on from it, so the whole of it is walked up and down without a jump. Over every
- * tread a head's height and a little more stays clear, stepping on to the next tread included; where the upper deck's
- * floor would come lower than that, it is opened. Glass rails stand along its open sides, wherever stepping off it
- * would drop more than a half step (see {@link CabinRailBlock}).
- */
 final class DeckStairs {
-    /** The clear height kept over every tread, in blocks. */
     private static final int HEADROOM = 2;
 
-    /** A block of the walk: a stair climbing the given way, or a landing (climb null), in a row. */
     private record Tread(int x, int z, int row, @Nullable Direction climb) {
-        /** How high its top is. */
         double top() {
             return row + 1;
         }
 
-        /** How high the half of it stepped on first is: a stair's lower step. */
         double first() {
             return climb == null ? row + 1 : row + 0.5;
         }
@@ -44,13 +32,10 @@ final class DeckStairs {
     private final AirframeLayout layout;
     private final int floor;
     private final int deck;
-    /** Where the walk starts on the main deck's floor and where it comes out on the upper deck's, as (x, z). */
     private final int[] entry;
     private final int[] exit;
     private final List<Tread> treads;
-    /** The columns the walk winds round, solid from the main deck's floor to the upper deck's. */
     private final List<int[]> newel;
-    /** Whether each stair has its underside under it, the same stair turned over, so the flight's soffit slopes. */
     private final boolean soffits;
 
     private DeckStairs(AirframeLayout layout, int[] entry, List<Tread> treads, int[] exit, List<int[]> newel, boolean soffits) {
@@ -64,12 +49,6 @@ final class DeckStairs {
         this.soffits = soffits;
     }
 
-    /**
-     * A staircase winding up round a newel inside a rectangle so many blocks across and along, its east side at one
-     * column and its north end at one station: in at the south-east corner, it climbs north up the east side, west along
-     * the north end, south down the west side and east along the south end, round and round, a stair on every block
-     * along a side and a landing in every corner, until it comes out level with the upper deck's floor.
-     */
     static DeckStairs round(AirframeLayout layout, int east, int north, int across, int along) {
         int west = east - across + 1;
         int south = north + along - 1;
@@ -86,7 +65,6 @@ final class DeckStairs {
         for (int x = west; x < east; x++) {
             ring.add(new int[]{x, south});
         }
-        // Round the ring from the corner after the way in, the row the walk has climbed to so far.
         List<Tread> treads = new ArrayList<>();
         int row = layout.floorY();
         int k = 0;
@@ -110,7 +88,6 @@ final class DeckStairs {
         return new DeckStairs(layout, ring.getFirst(), treads, ring.get((k + 1) % ring.size()), newel, false);
     }
 
-    /** A straight flight climbing the given way from its first stair, at this column and station. */
     static DeckStairs straight(AirframeLayout layout, int x, int z, Direction climb) {
         int rise = layout.upperDeckY() - layout.floorY();
         List<Tread> treads = new ArrayList<>();
@@ -122,21 +99,14 @@ final class DeckStairs {
         return new DeckStairs(layout, entry, treads, exit, List.of(), true);
     }
 
-    /** The station where it comes out on the upper deck. */
     int exitStation() {
         return exit[1];
     }
 
-    /** How high anyone's feet come over a tread: its top, or the first half of the next one, stepping on to it. */
     private double reach(int i) {
         return Math.max(treads.get(i).top(), i + 1 < treads.size() ? treads.get(i + 1).first() : deck + 1);
     }
 
-    /**
-     * Whether it can be laid: its treads and its newel only in open cabin, the deck's floor bar, which it opens where
-     * it passes through it; nothing low down in a door's aisle; and a head's room over every tread, the floor at its
-     * foot and at its top included, but for the deck's floor, which opens over it.
-     */
     boolean fits() {
         Set<BlockPos> laid = new HashSet<>();
         for (Tread tread : treads) {
@@ -163,12 +133,10 @@ final class DeckStairs {
         return clear(entry, floor + 1, floor + HEADROOM) && openable(exit[0], deck, exit[1]) && clear(exit, deck + 1, deck + HEADROOM);
     }
 
-    /** Whether a block is open cabin, or the upper deck's floor, which the staircase can open. */
     private boolean openable(int x, int y, int z) {
         return layout.isOpen(x, y, z) || y == deck && layout.isCabinFloor(x, y, z);
     }
 
-    /** Whether the cabin is open at a column from one row up to another. */
     private boolean clear(int[] at, int from, int to) {
         for (int y = from; y <= to; y++) {
             if (!layout.isOpen(at[0], y, at[1])) {
@@ -178,10 +146,6 @@ final class DeckStairs {
         return true;
     }
 
-    /**
-     * Lays it: the newel, the treads (and under each stair of a straight flight its underside), a landing where it comes
-     * out if the deck has no floor there, the deck's floor opened where it comes too low over a tread, and the rails.
-     */
     void lay() {
         BlockState landing = SkylinersRegistry.CABIN_LANDING.get().defaultBlockState();
         BlockState stair = SkylinersRegistry.CABIN_STAIRS.get().defaultBlockState();
@@ -216,12 +180,10 @@ final class DeckStairs {
         railOpenSides(exit, deck, at(treads.size() - 1), exit);
     }
 
-    /** Where a tread is, as (x, z). */
     private int[] at(int i) {
         return new int[]{treads.get(i).x(), treads.get(i).z()};
     }
 
-    /** Rails along the sides of a block of the walk that drop away, but for those it is walked on from and to. */
     private void railOpenSides(int[] at, int row, int[] from, int[] to) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             int x = at[0] + side.getStepX();
@@ -232,10 +194,6 @@ final class DeckStairs {
         }
     }
 
-    /**
-     * Whether stepping across onto this block from a tread or floor in its row would drop more than a half step: it is
-     * no floor, landing or stair to step onto, and no wall stands over it to keep anyone from stepping across.
-     */
     static boolean dropsAway(AirframeLayout layout, int x, int row, int z) {
         BlockState there = layout.stateAt(x, row, z);
         return layout.inFuselage(x, row, z) && !full(there) && !(there.getBlock() instanceof StairBlock)
@@ -246,7 +204,6 @@ final class DeckStairs {
         return state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
-    /** Puts a glass rail along an edge of an open block, or adds the edge to a rail already standing there. */
     static void rail(AirframeLayout layout, int x, int y, int z, Direction side) {
         BlockState rail = SkylinersRegistry.CABIN_RAIL.get().defaultBlockState();
         BlockState there = layout.stateAt(x, y, z);

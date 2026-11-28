@@ -20,18 +20,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A secret hatch in a zeppelin's gangway: a length of grating just like the rest of it, but used it swings open, and
- * a rope leads down through it to the secret techno room under the gangway (see {@code ZeppelinTechnoRoom}); used
- * again it shuts. Now and then a musical note drifts up out of it, for whoever looks closely. OPEN is whether it
- * stands open, the way through.
- */
 public class SecretHatchBlock extends Block {
     private static final MapCodec<SecretHatchBlock> CODEC = simpleCodec(SecretHatchBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    /** About one in how many of its display ticks a note drifts up out of it. */
     private static final int NOTE_ONE_IN = 6;
-    /** Open, only its frame is left round the edge, nothing to stand on. */
     private static final VoxelShape FRAME = Shapes.or(Block.box(0, 14, 0, 16, 16, 1), Block.box(0, 14, 15, 16, 16, 16),
         Block.box(0, 14, 0, 1, 16, 16), Block.box(15, 14, 0, 16, 16, 16));
 
@@ -65,7 +57,6 @@ public class SecretHatchBlock extends Block {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A note drifting up out of it now and then, a hint of what is below. */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (random.nextInt(NOTE_ONE_IN) == 0) {

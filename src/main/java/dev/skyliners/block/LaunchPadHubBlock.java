@@ -13,11 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The steel hub at the very middle of a launch pad's grate, a yellow cross on it, under a rocket's axis as she stands
- * on the pad (see {@link LaunchPadBlockEntity}). Its item puts one up by hand, which marks a spot for her on its own: a
- * pad no wider than the hub itself, its front toward whoever put it down.
- */
 public class LaunchPadHubBlock extends Block implements EntityBlock {
     public LaunchPadHubBlock(Properties properties) {
         super(properties);
@@ -28,11 +23,6 @@ public class LaunchPadHubBlock extends Block implements EntityBlock {
         return new LaunchPadBlockEntity(pos, state);
     }
 
-    /**
-     * Put up by hand, on the server, its front is toward the player who put it down, so a rocket set down over it has
-     * her door to them as the blueprint's pad has hers to whoever built it; it covers only itself, there being no deck
-     * round it. The way they face is turned into the frame of a ship it is put up aboard; clients are sent the hub.
-     */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);

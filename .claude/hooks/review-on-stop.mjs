@@ -1,14 +1,9 @@
-// Claude Code Stop hook: before a session stops with uncommitted changes nobody has reviewed yet, it asks Claude to run
-// the review-changes skill on them. Each change set is asked about once: its fingerprint (the diff against HEAD and the
-// untracked files' contents) is kept in the git directory, so stopping again with the same changes, or straight after
-// the review the hook asked for, goes ahead. Anything that goes wrong here lets the stop go ahead.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const MARKER = 'review-changes.last';
-/** The most git may print for one call, in bytes: a whole diff, binary files included. */
 const MAX_OUTPUT = 256 * 1024 * 1024;
 
 function readInput() {
@@ -24,7 +19,6 @@ function git(cwd, ...args) {
   return execFileSync('git', args, options);
 }
 
-/** The change set's fingerprint: the diff against HEAD, and every untracked file's name and contents. */
 function fingerprint(top) {
   const hash = createHash('sha256').update(git(top, 'diff', 'HEAD', '--binary'));
   const listed = git(top, 'ls-files', '--others', '--exclude-standard', '-z').toString('utf8');
@@ -37,7 +31,6 @@ function fingerprint(top) {
 
 function main() {
   const input = readInput();
-  // Already continuing because of a Stop hook: the review it asked for has run.
   if (input.stop_hook_active) {
     return;
   }
@@ -63,5 +56,4 @@ function main() {
 try {
   main();
 } catch {
-  // Not a git repository, no commits yet, or git missing: nothing to review.
 }

@@ -13,26 +13,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws the club's band on its bandstand (see {@link BandstandBlock}) out of plain coloured boxes: a jazz trio of
- * robots of the deck robots' own family (see {@code DeckRobotRenderer}), boxy and white on dark chassis, each with a
- * band of its own colour round its body and head and a cyan visor across its face. On the left a teal one plucks an
- * upright bass, in the middle an orange one plays a keyboard on its stand, its hands falling in turn, and on the right
- * a violet one beats a snare drum under a cymbal, its sticks falling in turn. While its song plays for this player (see
- * {@link ClubBand}) they sway and nod to its beat; silent, they stand still. The stage is drawn three blocks wide, its
- * block's own model in the middle, with footlights along its front edge. Drawn facing north, turned the way the stage
- * faces.
- */
 public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEntity> {
-    /** How far apart the three players stand across the stage, in blocks, and how high its top is. */
     private static final float APART = 0.95F;
     private static final float STAGE = 3 / 16F;
-    /**
-     * A player, in blocks: its chassis's half width, half depth and height; its body's half width, half depth and
-     * height; its band's height round its body's middle; its head's half width and height, and its neck's height and
-     * half width; its visor's height on the head's front, from and to, and how far in from its sides; its arms' and
-     * hands' thickness; and how far a band or visor stands proud.
-     */
     private static final float CHASSIS_HALF = 0.15F;
     private static final float CHASSIS_DEPTH = 0.12F;
     private static final float CHASSIS = 0.12F;
@@ -49,7 +32,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final float VISOR_IN = 0.02F;
     private static final float ARM = 0.04F;
     private static final float LAYER = 0.01F;
-    /** How far the players sway, in degrees, and nod, in blocks, on each beat. */
     private static final float SWAY = 4;
     private static final float NOD = 0.025F;
     private static final int WHITE = 0xFFE8ECEF;
@@ -58,11 +40,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final int ORANGE = 0xFFE08A2A;
     private static final int VIOLET = 0xFF8A5AC8;
     private static final int VISOR = 0xFF40E0F0;
-    /**
-     * The upright bass, in blocks: how far to the left player's right and in front of it it stands, its body's half
-     * width, half depth and height over the stage, its neck's half width and how far over the body it reaches; how far
-     * the plucking hand swings across its strings on the beat, and how far up the body it plucks, as a share.
-     */
     private static final float BASS_ACROSS = 0.2F;
     private static final float BASS_OUT = 0.18F;
     private static final float BASS_HALF = 0.13F;
@@ -74,11 +51,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final float PLUCKED_AT = 0.75F;
     private static final int BASS_WOOD = 0xFF7A3E1C;
     private static final int BASS_NECK_DARK = 0xFF2A1A10;
-    /**
-     * The keyboard, in blocks: how far in front of the middle player its middle is, its half width, depth and case's
-     * height and how high its top stands over the stage; how high its keys stand on it and how far each hand falls on
-     * its beat.
-     */
     private static final float KEYS_OUT = 0.24F;
     private static final float KEYS_HALF = 0.32F;
     private static final float KEYS_DEPTH = 0.18F;
@@ -88,11 +60,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final float KEY_PRESS = 0.03F;
     private static final int KEYS_BLACK = 0xFF1C1D20;
     private static final int KEYS_WHITE = 0xFFF4F4F0;
-    /**
-     * The snare and cymbal, in blocks: how high the snare's top stands over the stage and how far in front of the right
-     * player, half how wide and how deep it is; the cymbal, how far to the player's left and how high, and half how
-     * wide; the sticks, how far apart, how far over the snare at rest and how much higher on the beat.
-     */
     private static final float SNARE_UP = 0.36F;
     private static final float SNARE_OUT = 0.24F;
     private static final float SNARE_HALF = 0.14F;
@@ -108,12 +75,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final int CYMBAL = 0xFFD6A93A;
     private static final int STAND = 0xFF3A3D42;
     private static final int STICK = 0xFFD8C8A8;
-    /**
-     * The stage's wings: how far out from its middle they reach, in blocks, matching its block's dark oak, and its
-     * brass edge along their front, how far under and over the stage's top and how deep, as its block's model has it;
-     * its footlights along that edge, how many, half their size, how far in from its ends, and their colours, lit and
-     * dark.
-     */
     private static final float WING = 1.5F;
     private static final float HALF_BLOCK = 0.5F;
     private static final int STAGE_WOOD = 0xFF4A3220;
@@ -126,9 +87,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
     private static final float FOOTLIGHT_IN = 0.12F;
     private static final int FOOTLIGHT_ON = 0xFFFFD27A;
     private static final int FOOTLIGHT_OFF = 0xFF6A5A3A;
-    /**
-     * How high its middle is over its block's foot, and how far round it the band reaches, for leaving it out unseen.
-     */
     private static final float MIDDLE = 0.7F;
     private static final float REACH = 1.8F;
 
@@ -155,10 +113,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
         pose.popPose();
     }
 
-    /**
-     * The stage's wings either side of its block, as its block's own model is, so all three players stand on it, and
-     * its footlights along its front edge, glowing warm while the band plays and dim while it is silent.
-     */
     private static void wings(PoseStack.Pose at, VertexConsumer consumer, int light, boolean playing) {
         for (int side = -1; side <= 1; side += 2) {
             float near = Math.min(side * HALF_BLOCK, side * WING);
@@ -176,10 +130,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
         }
     }
 
-    /**
-     * A player standing at so far across the stage, its bands in its own colour, swaying and nodding so far: a dark
-     * chassis, a white body and head, each banded, and a cyan visor across the head's front.
-     */
     private static void player(PoseStack pose, VertexConsumer consumer, int light, float across, int band, float swing, float nod) {
         pose.pushPose();
         pose.translate(across, 0, 0);
@@ -201,7 +151,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
         pose.popPose();
     }
 
-    /** The upright bass standing at the left player's right, its neck rising over its head, plucked on each beat. */
     private static void bass(PoseStack.Pose at, VertexConsumer consumer, int light, float across, float swing) {
         float x = across + BASS_ACROSS;
         float z = -BASS_OUT;
@@ -213,7 +162,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
         FlatQuads.box(consumer, at, light, WHITE, hand - ARM / 2, y - ARM / 2, z - BASS_DEPTH - ARM, hand + ARM / 2, y + ARM / 2, -BODY_DEPTH);
     }
 
-    /** The keyboard on its stand before the middle player, its hands falling on its keys in turn with the beat. */
     private static void keyboard(PoseStack.Pose at, VertexConsumer consumer, int light, float swing) {
         float middle = -KEYS_OUT;
         FlatQuads.box(consumer, at, light, STAND, -ARM / 2, 0, middle - ARM / 2, ARM / 2, KEYS_UP - KEYS_CASE, middle + ARM / 2);
@@ -229,7 +177,6 @@ public class BandstandRenderer implements BlockEntityRenderer<BandstandBlockEnti
         }
     }
 
-    /** The snare drum and cymbal before the right player, and its two sticks falling in turn with the beat. */
     private static void drums(PoseStack.Pose at, VertexConsumer consumer, int light, float across, float swing) {
         float middle = -SNARE_OUT;
         FlatQuads.box(consumer, at, light, STAND, across - ARM / 2, 0, middle - ARM / 2, across + ARM / 2, SNARE_UP - SNARE_DEPTH, middle + ARM / 2);

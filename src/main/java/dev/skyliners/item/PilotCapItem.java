@@ -12,10 +12,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/**
- * A pilot's cap, to wear: use it to put it on, or put it in the helmet slot. It is no armour, so it is drawn on the
- * head as its own model, a cap with a peak and a badge, the way a carved pumpkin is, and it protects nothing.
- */
 public class PilotCapItem extends Item implements Equipable {
     public PilotCapItem(Properties properties) {
         super(properties);

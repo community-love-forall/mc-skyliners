@@ -18,21 +18,12 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A basketball backboard of toughened glass, a pane along the front of its block in a brushed aluminium frame. Pieces
- * side by side and one over another, facing the same way, make one board, framed only round its outside (LEFT, RIGHT,
- * UP and DOWN say which ways it runs on, LEFT and RIGHT as seen from in front of it); a piece with the board running on
- * either side of it and either over it or under it shows its half of the red shooter's square, so a board three wide
- * and two high has the square over the hoop, as a real one has. A hoop put up against its front is mounted on it.
- * FACING is the way its front faces, out over the court.
- */
 public class GlassBackboardBlock extends HorizontalDirectionalBlock implements Joining {
     private static final MapCodec<GlassBackboardBlock> CODEC = simpleCodec(GlassBackboardBlock::new);
     public static final BooleanProperty LEFT = BooleanProperty.create("left");
     public static final BooleanProperty RIGHT = BooleanProperty.create("right");
     public static final BooleanProperty UP = BlockStateProperties.UP;
     public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
-    /** The pane facing north, along the north side of its block, two pixels thick with its frame. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Block.box(0, 0, 0, 16, 16, 2));
 
     public GlassBackboardBlock(Properties properties) {
@@ -56,7 +47,6 @@ public class GlassBackboardBlock extends HorizontalDirectionalBlock implements J
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Its front toward whoever puts it up. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockPos pos = context.getClickedPos();
@@ -69,7 +59,6 @@ public class GlassBackboardBlock extends HorizontalDirectionalBlock implements J
         return joined(state, way -> level.getBlockState(pos.relative(way)));
     }
 
-    /** Running on into the board beside it, over it and under it: pieces facing the same way. */
     @Override
     public BlockState joined(BlockState state, Function<Direction, BlockState> beside) {
         Direction front = state.getValue(FACING);
@@ -83,7 +72,6 @@ public class GlassBackboardBlock extends HorizontalDirectionalBlock implements J
         return other.is(this) && other.getValue(FACING) == piece.getValue(FACING);
     }
 
-    /** Mirrored, its left is its right. */
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         BlockState mirrored = super.mirror(state, mirror);

@@ -24,7 +24,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The release notes are the commits since the previous tag.
           fetch-depth: 0
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
@@ -54,10 +53,6 @@ jobs:
             echo "java=$(property java_version)"
           } >> "$GITHUB_OUTPUT"
       - run: ./gradlew build
-      # Notes written by hand in .github/release-notes/<version>.md, for a release a list of commits would not explain
-      # (the first on CurseForge). Otherwise lists the feat and fix commits since the previous tag, or since the
-      # previous release's for a release, so that its notes cover its alphas too. Before the first tag, since the
-      # version bump before this one.
       - name: Collect the jar and release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -108,9 +103,6 @@ jobs:
         with:
           name: release
           path: dist
-      # Create and Create Propulsion: Simulated are required, as in neoforge.mods.toml. Create Aeronautics is optional
-      # there, as the aircraft can be built without it, but required here so that the CurseForge app installs it too:
-      # without it none of them can be assembled and flown.
       - uses: sparten11740/mod-publish-actions/curseforge/upload@v1
         with:
           token: ${{ secrets.CURSEFORGE_TOKEN }}

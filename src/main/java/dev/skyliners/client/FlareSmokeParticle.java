@@ -9,17 +9,10 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.util.Mth;
 
-/**
- * A puff of a signal flare's smoke: it rises steadily, swelling and drifting a little, for half a minute, so the
- * flare's column stands a hundred blocks tall in its colour; thinning away at the end.
- */
 public class FlareSmokeParticle extends TextureSheetParticle {
-    /** How fast it rises, in blocks a tick, and the most it drifts sideways. */
     private static final double RISE = 0.2;
     private static final double DRIFT = 0.01;
-    /** How long it lasts, in ticks, give or take a tenth. */
     private static final int LIFETIME = 500;
-    /** Its size at the flare, and at the top of the column. */
     private static final float START_SIZE = 0.6F;
     private static final float END_SIZE = 4.0F;
 

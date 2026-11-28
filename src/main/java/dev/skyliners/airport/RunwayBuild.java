@@ -24,31 +24,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A runway going down, sized for the airliner at the scale it is built at: as wide as its wingspan and a shoulder
- * either side, clear above as high as its fin and a few blocks more, and twice as long as it needs to take off (the
- * roll on the autopilot up to its rotation speed, the few seconds from there to lifting off, and its own length). Its
- * surface takes the place of the layer it is laid in, painted as an airport's runway is (see {@link RunwayMarkings}),
- * with lights in its centre line; everything above it is cleared away, and holes under it are filled in. White edge
- * lights run down both sides, green ones across its start and red ones across its far end.
- *
- * <p>Laid out a chunk at a time, a few chunks a tick, so the hundreds of chunks a runway crosses are loaded (generated,
- * where nobody has been) without stalling the server. Once done it is kept on the record of runways (see
- * {@link Runways}), for an autopilot flying to a pin near it to land on.
- */
 public final class RunwayBuild {
-    /** How wide each shoulder is beyond the wingtips, and how high it is cleared above the fin, in blocks. */
     private static final int SPAN_MARGIN = 4;
     private static final int HEADROOM = 6;
-    /** How long the airliner takes from rotation to lifting off, in seconds, and how many times its take-off run the runway is. */
     private static final double LIFT_OFF_SECONDS = 3;
     private static final int TAKE_OFFS = 2;
-    /** How far apart the edge lights are, and how far apart across the threshold and end lights, in blocks. */
     private static final int EDGE_LIGHTS = 16;
     private static final int END_LIGHTS = 4;
-    /** How deep holes under the surface are filled in, at most. */
     private static final int FILL_DEPTH = 8;
-    /** How many chunks are laid each tick. */
     private static final int CHUNKS_PER_TICK = 2;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -60,9 +43,7 @@ public final class RunwayBuild {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final Map<ServerLevel, List<RunwayBuild>> ACTIVE = new IdentityHashMap<>();
 
-    /** How big a runway is: how long, how far out either side of its centre line, and how high it is cleared. */
     public record Size(int length, int halfWidth, int clearance) {
-        /** The runway for the airliner at the scale it is built at now. */
         public static Size forAirliner() {
             Size airliner = measure(AirframeLayout.create(SkylinersConfig.SCALE.get(), false));
             double rotate = SkylinersConfig.AUTOPILOT_ROTATE_SPEED.get();
@@ -71,7 +52,6 @@ public final class RunwayBuild {
             return new Size(TAKE_OFFS * takeOff, airliner.halfWidth() + SPAN_MARGIN + RunwayMarkings.SHOULDER, airliner.clearance() + HEADROOM);
         }
 
-        /** The airliner's own length, half its span and its height, from its layout. */
         private static Size measure(AirframeLayout layout) {
             int minX = Integer.MAX_VALUE;
             int maxX = Integer.MIN_VALUE;
@@ -96,7 +76,6 @@ public final class RunwayBuild {
     private final Direction right;
     private final Size size;
     private final RunwayMarkings markings;
-    /** The chunks the runway crosses, from its start on, and how many have been laid. */
     private final List<ChunkPos> chunks;
     private int next;
     @Nullable
@@ -112,10 +91,6 @@ public final class RunwayBuild {
         this.chunks = crossed();
     }
 
-    /**
-     * Starts laying a runway: its start's middle at {@code start}, in the layer it is laid in, running {@code along}
-     * from there. Progress goes to the builder, if a player started it.
-     */
     public static void start(ServerLevel level, BlockPos start, Direction along, @Nullable ServerPlayer builder) {
         ACTIVE.computeIfAbsent(level, ignored -> new ArrayList<>())
             .add(new RunwayBuild(start, along, Size.forAirliner(), builder != null ? builder.getUUID() : null));
@@ -137,14 +112,12 @@ public final class RunwayBuild {
         ACTIVE.remove(level);
     }
 
-    /** Where a spot of the runway is in the world: so far along it and so far right of its centre line, at a height. */
     private BlockPos at(int alongRunway, int across, int y) {
         return new BlockPos(
             start.getX() + along.getStepX() * alongRunway + right.getStepX() * across, y,
             start.getZ() + along.getStepZ() * alongRunway + right.getStepZ() * across);
     }
 
-    /** The chunks the runway and its lights cross, from its start on. */
     private List<ChunkPos> crossed() {
         Set<ChunkPos> found = new LinkedHashSet<>();
         for (int a = -1; a <= size.length(); a++) {
@@ -156,7 +129,6 @@ public final class RunwayBuild {
         return new ArrayList<>(found);
     }
 
-    /** Lays the next few chunks; true once the whole runway is down. */
     private boolean step(ServerLevel level) {
         int end = Math.min(chunks.size(), next + CHUNKS_PER_TICK);
         for (; next < end; next++) {
@@ -179,7 +151,6 @@ public final class RunwayBuild {
         }
     }
 
-    /** Lays every column of the runway (and its lights) that lies in one chunk. */
     private void layChunk(ServerLevel level, ChunkPos chunk) {
         level.getChunk(chunk.x, chunk.z);
         for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
@@ -189,7 +160,6 @@ public final class RunwayBuild {
         }
     }
 
-    /** One column, if it is part of the runway: where it is along and across the runway decides what goes there. */
     private void layColumn(ServerLevel level, int x, int z) {
         int dx = x - start.getX();
         int dz = z - start.getZ();
@@ -220,7 +190,6 @@ public final class RunwayBuild {
         };
     }
 
-    /** A row of lights just off either end of the runway, across its paved width: green at its start, red at its end. */
     private void endLight(ServerLevel level, BlockPos surface, boolean atStart, int across) {
         int paved = size.halfWidth() - RunwayMarkings.SHOULDER;
         if (Math.abs(across) > paved || Math.floorMod(across, END_LIGHTS) != 0) {
@@ -235,7 +204,6 @@ public final class RunwayBuild {
         return SkylinersRegistry.NAV_LIGHT.get().defaultBlockState().setValue(NavLightBlock.FACING, Direction.UP).setValue(NavLightBlock.KIND, kind);
     }
 
-    /** Clears everything above a spot of the surface, up to the runway's clearance. */
     private void clearAbove(ServerLevel level, BlockPos surface) {
         BlockPos.MutableBlockPos pos = surface.mutable();
         for (int up = 1; up <= size.clearance() && level.isInWorldBounds(pos.move(Direction.UP)); up++) {
@@ -245,7 +213,6 @@ public final class RunwayBuild {
         }
     }
 
-    /** Fills a hole under the surface, down to whatever holds it up, so the runway does not hang over a ravine or a lake. */
     private static void fillUnder(ServerLevel level, BlockPos below) {
         BlockPos.MutableBlockPos pos = below.mutable();
         for (int depth = 0; depth < FILL_DEPTH && level.isInWorldBounds(pos); depth++, pos.move(Direction.DOWN)) {

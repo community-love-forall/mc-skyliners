@@ -18,28 +18,13 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
-/**
- * The entry story, where the front door lets the crew in, in two halves. At her front, either side of the way in, a
- * kit-up room: a parachute rack by the door, for anyone who would rather leave her in flight; crew lockers round the
- * corner, a space helmet in each and one left ajar; a mudroom bench across the room facing a low wall of boot shelves,
- * which parts the kit-up rooms from the back of the story, a model rocket left on top; and somebody's suitcase dropped
- * nearby. By the door on her left stands the airlock panel, to cycle the airlock with. At her back, either side, a
- * waiting lounge for the lift: armchairs round a low table on a rug, one of them turned away, and bamboo in a planter.
- * Halo lights hang round the shaft.
- */
 final class RocketEntry extends RocketRoom {
-    /** Her entry story, from the bottom up. */
     static final int STORY = 0;
-    /** How far in from the skin's inside the racks and the lockers stand, in blocks. */
     private static final double ALONG_SKIN = 2.5;
-    /** How far round from her front the parachute racks are, in degrees, either side of the way in. */
     private static final double RACKS = 24;
-    /** How far round from her front her right's lockers run from and to, in degrees; her left's are mirrored. */
     private static final double LOCKERS_FROM = 36;
     private static final double LOCKERS_TO = 80;
-    /** How far along toward her front the mudroom bench stands, in blocks, facing the boot shelves along her side. */
     private static final int BENCH_ALONG = 2;
-    /** The suitcases' colours. */
     private static final DyeColor[] CASES = {DyeColor.RED, DyeColor.BLUE, DyeColor.GREEN, DyeColor.PURPLE};
 
     RocketEntry(RocketLayout layout) {
@@ -68,10 +53,6 @@ final class RocketEntry extends RocketRoom {
         lightsRoundShaft();
     }
 
-    /**
-     * The airlock panel beside the way in from the door, as near the door as the room has space for, its screen facing
-     * the way in (see {@link AirlockPanelBlock}).
-     */
     private void airlockPanel(RocketQuarter quarter, int y) {
         int across = RocketQuarter.INNER - 2;
         int along = RocketQuarter.INNER;
@@ -82,7 +63,6 @@ final class RocketEntry extends RocketRoom {
             .setValue(AirlockPanelBlock.FACING, quarter.side().getOpposite()));
     }
 
-    /** A quarter's lockers round its corner, facing in, one of them left ajar. */
     private void lockers(RocketQuarter quarter, int y, double out, RandomSource random) {
         boolean right = quarter == RocketQuarter.FRONT_RIGHT;
         List<BlockPos> run = run(y, out, right ? LOCKERS_FROM : 360 - LOCKERS_TO, right ? LOCKERS_TO : 360 - LOCKERS_FROM);
@@ -96,10 +76,6 @@ final class RocketEntry extends RocketRoom {
         }
     }
 
-    /**
-     * The low wall of boot shelves out toward her side from the walkway, between the kit-up room and the lounge behind
-     * it, facing the kit-up room; a gap left in it where it is long, and a model rocket on top.
-     */
     private void bootShelves(RocketQuarter quarter, int y, int arm, RandomSource random) {
         int gap = RocketQuarter.gap(arm, random);
         BlockState shelf = ShelfUnitBlock.stocked(SkylinersRegistry.SHELF_UNIT.get(), ShelfUnitBlock.Kind.BOOTS, quarter.end());
@@ -113,11 +89,6 @@ final class RocketEntry extends RocketRoom {
             .setValue(BlockStateProperties.HORIZONTAL_FACING, quarter.side()));
     }
 
-    /**
-     * The mudroom bench across the kit-up room, its sitter facing the boot shelves, centred on the room's reach; and a
-     * suitcase dropped by it or by the lockers, wherever the first of a few spots is free and not in front of a locker's
-     * door, which it would keep shut.
-     */
     private void bench(RocketQuarter quarter, int y, int arm, RandomSource random) {
         int length = RocketQuarter.roomy(arm) ? 3 : 2;
         int first = RocketQuarter.INNER + (arm - RocketQuarter.INNER + 1 - length) / 2;
@@ -147,7 +118,6 @@ final class RocketEntry extends RocketRoom {
         }
     }
 
-    /** Whether a spot of the floor plan is just in front of a crew locker's door, beside it and faced by it. */
     private boolean beforeLocker(int x, int y, int z) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockState beside = layout.stateAt(x + side.getStepX(), y, z + side.getStepZ());
@@ -158,11 +128,6 @@ final class RocketEntry extends RocketRoom {
         return false;
     }
 
-    /**
-     * A waiting lounge in a quarter: a low table in the middle of its corner, an armchair on each side of it that has
-     * room facing it, one turned a quarter away, as left by whoever last got up; bamboo in a planter at the first spot
-     * free beside them; and a rug under it all.
-     */
     private void lounge(RocketQuarter quarter, int y, int corner, DyeColor colour, BlockState carpet, RandomSource random) {
         int middle = RocketQuarter.middle(corner);
         put(quarter.x(middle), y, quarter.z(middle), SkylinersRegistry.LOUNGE_TABLE.get().defaultBlockState());

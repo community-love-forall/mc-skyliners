@@ -24,38 +24,26 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A control module on the flight deck's centre console that sets something all through the cabin: each use moves it
- * to its next setting, which then sweeps from the front of the cabin to the back (see {@link CabinControlBlockEntity}).
- * FACING is the way its face looks, toward the pilots.
- */
 public abstract class CabinControlBlock extends HorizontalDirectionalBlock implements EntityBlock {
-    /** A module of the console with a knob or a switch on it. */
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = MountedModule.shapes(ConsoleModule.with(2, 3));
 
     protected CabinControlBlock(Properties properties) {
         super(properties);
     }
 
-    /** The control at its next setting. */
     protected abstract BlockState next(BlockState control);
 
-    /** What the control says when set, for the one who set it. */
     protected abstract Component describe(BlockState control);
 
-    /** Whether the control works the target: whether its setting sets anything of it. */
     public abstract boolean works(BlockState target);
 
-    /** The target as the control's setting has it; the target itself if the control does not work it. */
     public abstract BlockState applyTo(BlockState control, BlockState target);
 
-    /** Heard now and then along the cabin as a setting sweeps through it; null for none. */
     @Nullable
     public SoundEvent sweepSound() {
         return null;
     }
 
-    /** Against the block clicked, as a button goes: on a floor, on a wall or under a ceiling (see {@link MountedModule}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());

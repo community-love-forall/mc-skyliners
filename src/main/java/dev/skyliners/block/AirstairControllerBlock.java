@@ -23,13 +23,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * The airstairs' control panel, set into the hull beside the forward door. Using it, pressing a button on either
- * face of it, or any redstone signal switching on folds the stairs away or brings them out again; see
- * {@link AirstairBlockEntity}. Broken, it takes the stairs away with it. FACING only gives it a way round, the way the
- * airliner's nose pointed as it was built: nothing of it shows, but it turns with the block, and so the stairs, kept
- * relative to the controller, turn with it (see {@link Turning}).
- */
 public class AirstairControllerBlock extends BaseEntityBlock {
     private static final MapCodec<AirstairControllerBlock> CODEC = simpleCodec(AirstairControllerBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -73,7 +66,6 @@ public class AirstairControllerBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Toggles on the rising edge only, so a button's one press is one fold or unfold. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos neighborPos, boolean movedByPiston) {
         boolean powered = level.hasNeighborSignal(pos);
@@ -85,7 +77,6 @@ public class AirstairControllerBlock extends BaseEntityBlock {
         }
     }
 
-    /** Works the controller for the player using it, or for a redstone signal (no player). */
     protected void operate(Level level, BlockPos pos, @Nullable Player player) {
         toggle(level, pos);
     }
@@ -96,10 +87,6 @@ public class AirstairControllerBlock extends BaseEntityBlock {
         }
     }
 
-    /**
-     * Taken apart on purpose, it takes its stairs away at once, steps, hatch and all; not when it is only moved, as
-     * Sable moves it into an assembled airliner's plot and back, or it would shut its hatch where it stood.
-     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!level.isClientSide && !movedByPiston && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof AirstairBlockEntity airstairs) {
@@ -114,7 +101,6 @@ public class AirstairControllerBlock extends BaseEntityBlock {
         return new AirstairBlockEntity(pos, state);
     }
 
-    /** The server runs the stairs; every client runs the same clock, to draw them moving in between. */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

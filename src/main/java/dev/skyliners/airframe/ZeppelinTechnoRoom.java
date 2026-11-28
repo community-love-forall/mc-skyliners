@@ -12,28 +12,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The secret techno room: a black box hung under the gangway towards the stern, between two rings, with no door at
- * all; the way in is a secret hatch in the gangway's grating, just like the rest of it, a rope down through it to the
- * room's floor (see {@link dev.skyliners.block.SecretHatchBlock}). Inside, a dance floor of black glass tiles, big
- * speakers along both walls, a disco ball over the middle and, at the forward end, the DJ deck that plays the room
- * (see {@link TechnoDeckBlock}). It hangs from the gangway face to face, every block on the next, so it is assembled
- * with the zeppelin; it is well clear of the gas cells over the gangway. It is as big at every size, but where the
- * bay between the gangway's posts is too short for it, on a smaller hull, it is cut short to fill the bay, as a ring
- * passing through it would break it; and it is left out where it would not lie wholly inside the hull.
- */
 final class ZeppelinTechnoRoom implements ZeppelinPiece {
-    /**
-     * The room inside its walls: how far either side of the middle and how deep under the gangway, in blocks; where its
-     * middle is, how far aft of the nose's tip, in metres along the hull; and how long it is at most, in blocks.
-     */
     private static final int HALF_WIDTH = 5;
     private static final int DEPTH = 7;
     private static final double MIDDLE = 169;
     private static final int LONGEST = 15;
-    /**
-     * How far forward of the room's back the hatch is, and how far apart the speakers stand along the walls, in blocks.
-     */
     private static final int HATCH_FORWARD = 2;
     private static final int SPEAKER_SPACING = 3;
 
@@ -48,7 +31,6 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         return SkylinersConfig.TECHNO_ROOM.get();
     }
 
-    /** At every size, in the bay its middle falls in. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
@@ -81,14 +63,9 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         hatch(span, floor, ceiling);
     }
 
-    /** The rows the room's inside runs from and to along the hull. */
     private record Span(int front, int back) {
     }
 
-    /**
-     * Where along the hull the room's inside runs: round its middle, as long as it is, but inside the bay between the
-     * gangway's posts it falls in, with a wall at either end clear of them.
-     */
     private Span span() {
         int middle = (int) Math.round(MIDDLE * layout.scale());
         int fore = Integer.MIN_VALUE;
@@ -103,7 +80,6 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         return new Span(front, front + length - 1);
     }
 
-    /** Whether nothing stands where the room would, walls and all, under the gangway, and all of it is in the hull. */
     private boolean clear(Span span, int floor, int ceiling) {
         for (BlockPos at : BlockPos.betweenClosed(-HALF_WIDTH - 1, floor, span.front() - 1, HALF_WIDTH + 1, ceiling, span.back() + 1)) {
             if (!layout.isOpen(at.getX(), at.getY(), at.getZ()) || !layout.inHull(at.getX(), at.getY(), at.getZ())) {
@@ -113,7 +89,6 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         return true;
     }
 
-    /** The room's black walls and ceiling round it, its inside laid as air, so nothing else is laid there. */
     private void shell(Span span, int floor, int ceiling) {
         BlockState wall = SkylinersRegistry.CLUB_WALL.get().defaultBlockState();
         for (BlockPos at : BlockPos.betweenClosed(-HALF_WIDTH - 1, floor, span.front() - 1, HALF_WIDTH + 1, ceiling, span.back() + 1)) {
@@ -122,7 +97,6 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         }
     }
 
-    /** Speaker cabinets two high along both walls, facing in, every few blocks. */
     private void speakers(Span span, int floor) {
         BlockState speaker = SkylinersRegistry.SPEAKER.get().defaultBlockState();
         for (int z = span.front() + 2; z <= span.back() - 1; z += SPEAKER_SPACING) {
@@ -133,7 +107,6 @@ final class ZeppelinTechnoRoom implements ZeppelinPiece {
         }
     }
 
-    /** The secret hatch in the gangway over the room, and the rope from it down through the ceiling to the floor. */
     private void hatch(Span span, int floor, int ceiling) {
         int z = span.back() - HATCH_FORWARD;
         layout.set(0, layout.gangwayRow(), z, SkylinersRegistry.SECRET_HATCH.get().defaultBlockState());

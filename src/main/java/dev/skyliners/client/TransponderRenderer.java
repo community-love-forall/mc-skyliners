@@ -14,15 +14,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 
-/**
- * Draws a transponder's picture in its colour on the little screen on top of its module, lit as a screen is whatever
- * the light around it, upright to whoever its face looks at: what it shows on the maps, seen at a glance. On a wall or
- * under a ceiling the screen is tipped over with the module, as its blockstate turns its model.
- */
 public class TransponderRenderer implements BlockEntityRenderer<TransponderBlockEntity> {
-    /** The top of the module, in blocks, and the picture just over it. */
     private static final float TOP = 6 / 16F + 0.002F;
-    /** The screen's middle, how far back from the module's middle (away from its face), and the picture's half size. */
     private static final float SCREEN_BACK = 2.5F / 16;
     private static final float HALF = 3.5F / 16;
 
@@ -34,9 +27,6 @@ public class TransponderRenderer implements BlockEntityRenderer<TransponderBlock
         BlockState state = transponder.getBlockState();
         Direction face = state.getValue(TransponderBlock.FACING);
         pose.pushPose();
-        // Turned about the middle of the block as its model is, tipped onto its wall or under its ceiling and turned to
-        // face its way, then onto the module's top as drawn facing north: x to the right of whoever its face looks at
-        // and y away from them.
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-face.toYRot() - 180));
         pose.mulPose(Axis.XP.rotationDegrees(-MountedModule.tilt(state.getValue(TransponderBlock.MOUNT))));

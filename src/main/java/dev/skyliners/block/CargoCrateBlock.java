@@ -21,16 +21,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A care package: a crate to pack with supplies and drop from the airliner. Use it to pack it; sneak and use it with
- * an empty hand to shove it the way you face, or give it a redstone pulse to send it off the way it faces, out of the
- * cargo door. Out in the air it falls free a moment, then floats down under a parachute and lands as the same crate
- * (see {@link dev.skyliners.entity.FallingCrate}). Broken, it keeps what is packed in it, like a shulker box.
- */
 public class CargoCrateBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CargoCrateBlock> CODEC = simpleCodec(CargoCrateBlock::new);
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** How hard a shove sends it off, in blocks a tick. */
     private static final double SHOVE = 0.45;
 
     public CargoCrateBlock(Properties properties) {
@@ -82,7 +75,6 @@ public class CargoCrateBlock extends HorizontalDirectionalBlock implements Entit
         }
     }
 
-    /** Broken in creative mode, where nothing drops, a packed crate still drops itself with what is in it. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative() && level.getBlockEntity(pos) instanceof CargoCrateBlockEntity crate && !crate.isEmpty()) {

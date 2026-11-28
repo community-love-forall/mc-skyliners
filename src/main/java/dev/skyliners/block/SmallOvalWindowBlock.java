@@ -19,33 +19,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
-/**
- * The oval window set into a wall by hand at one of its smaller sizes, where the opening has no room for the rocket's
- * (see {@link OvalWindowBlock.Span}): anything from three blocks wide and three tall down to one wide and two tall,
- * looking out away from whoever set it and looking like the wall round it, as the Oval Window does at her size (see
- * {@link StandingWindowBlock}). It is only ever set by hand, so it has no wall of hers to keep, and each of its states
- * is a piece one of its windows really has: PIECE says which, of every piece of every smaller size (see {@link
- * #PIECES}), so its sizes cost no more block states than they have pieces. The Oval Window's item sets it, and it
- * gives that back.
- */
 public class SmallOvalWindowBlock extends StandingWindowBlock {
     private static final MapCodec<SmallOvalWindowBlock> CODEC = simpleCodec(SmallOvalWindowBlock::new);
-    /**
-     * Every piece of every smaller size, in the order its state numbers them: the sizes as they are tried, and in each
-     * its pieces column by column from the left as seen from outside, and down each column from the top. The lying-flat
-     * window numbers them alike (see {@link FlatSmallOvalWindowBlock}), and so do the models and loot written for both.
-     */
     static final List<Piece> PIECES = pieces();
-    /** Where each piece stands in {@link #PIECES}. */
     private static final Map<Piece, Integer> NUMBERS = numbers();
-    /** Which piece of which smaller size a block is, by its place in {@link #PIECES}. */
     public static final IntegerProperty PIECE = IntegerProperty.create("piece", 0, PIECES.size() - 1);
 
-    /** A piece of a smaller oval window: its size, its column from the left as seen from outside and its row from the top. */
     record Piece(OvalWindowBlock.Span span, int column, int row) {
     }
 
-    /** Its size is its piece's (see {@link #size}): the size it is made with only stands in for that. */
     public SmallOvalWindowBlock(Properties properties) {
         super(properties, PIECES.getFirst().span().size());
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(DIM, 0).setValue(PIECE, 0));
@@ -73,22 +55,18 @@ public class SmallOvalWindowBlock extends StandingWindowBlock {
         return Map.copyOf(numbers);
     }
 
-    /** The piece a state of a smaller oval window is, standing or lying flat. */
     static Piece piece(BlockState state) {
         return PIECES.get(state.getValue(PIECE));
     }
 
-    /** The same window's piece at a column and a row, standing or lying flat. */
     static BlockState pieceAt(BlockState state, int column, int row) {
         return state.setValue(PIECE, NUMBERS.get(new Piece(piece(state).span(), column, row)));
     }
 
-    /** A first piece of a window at each smaller size, the largest first, from a piece looking the way wanted. */
     static Stream<BlockState> atEachSpan(BlockState looking) {
         return Arrays.stream(OvalWindowBlock.Span.values()).skip(1).map(span -> looking.setValue(PIECE, NUMBERS.get(new Piece(span, 0, 0))));
     }
 
-    /** This window at each of its sizes, the largest first, looking out a way: as the Oval Window tries them in turn. */
     Stream<BlockState> spans(Direction facing) {
         return atEachSpan(defaultBlockState().setValue(FACING, facing));
     }
@@ -123,7 +101,6 @@ public class SmallOvalWindowBlock extends StandingWindowBlock {
         return pieceAt(piece, column, row);
     }
 
-    /** Its column and row are its piece's, so it keeps no property for either. */
     @Nullable
     @Override
     protected IntegerProperty columnProperty() {
@@ -151,7 +128,6 @@ public class SmallOvalWindowBlock extends StandingWindowBlock {
         return true;
     }
 
-    /** Picked in creative mode, it gives the Oval Window, which sets it. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         return new ItemStack(SkylinersRegistry.OVAL_WINDOW_ITEM.get());

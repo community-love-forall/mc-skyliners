@@ -25,22 +25,12 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-/**
- * Speaking over the airliner's PA and the radio. Using the flight deck's handset makes the player's next chat line an
- * announcement: everyone aboard hears the chime and sees it as a title, under the captain's name. Sneaking with the
- * handset, or using a tower radio, makes it a radio call instead: heard, with a crackle, by everyone near any radio in
- * range, the handsets of airliners in flight included. Either way the line leaves ordinary chat.
- */
 public final class Broadcasts {
-    /** How long the handset or radio stays keyed for the next line, in ticks. */
     private static final int KEYED_TICKS = 30 * 20;
-    /** How far a radio call carries, and how close to a radio a player has to be to hear it, in blocks. */
     private static final double RANGE = 4096;
     private static final double HEARING = 16;
-    /** The most of an announcement shown on screen, in characters; the rest is cut, and read in full in chat. */
     private static final int SUBTITLE_LENGTH = 48;
 
-    /** What a keyed handset or radio sends the next line as. */
     public enum Kind {
         ANNOUNCEMENT, RADIO
     }
@@ -53,7 +43,6 @@ public final class Broadcasts {
     private Broadcasts() {
     }
 
-    /** The player used a handset or radio: their next chat line goes out as the given kind; used again, it does not. */
     public static void key(ServerPlayer player, RadioBlockEntity source, Kind kind) {
         Keyed was = KEYED.remove(player.getUUID());
         if (was != null && was.kind() == kind && was.source().equals(source.getBlockPos())) {
@@ -85,7 +74,6 @@ public final class Broadcasts {
         KEYED.remove(event.getEntity().getUUID());
     }
 
-    /** The PA: chime, title and a line in chat for everyone aboard, the speaker too. */
     private static void announce(ServerPlayer speaker, RadioBlockEntity handset, String text) {
         Component title = Component.translatable("title.skyliners.captain", speaker.getDisplayName()).withStyle(ChatFormatting.GOLD);
         Component subtitle = Component.literal(text.length() > SUBTITLE_LENGTH ? text.substring(0, SUBTITLE_LENGTH - 3) + "..." : text);
@@ -101,7 +89,6 @@ public final class Broadcasts {
         }
     }
 
-    /** A radio call: heard near every radio in range of the one it was made on, with the speaker always hearing it. */
     private static void call(ServerPlayer speaker, RadioBlockEntity radio, String text) {
         ServerLevel level = (ServerLevel) radio.getLevel();
         Vec3 from = radio.whereInWorld();
@@ -125,7 +112,6 @@ public final class Broadcasts {
         }
     }
 
-    /** Plays the sound to the one player, following them about. */
     private static void hear(ServerPlayer player, Holder<SoundEvent> sound) {
         player.connection.send(new ClientboundSoundEntityPacket(sound, SoundSource.VOICE, player, 1.0F, 1.0F, player.getRandom().nextLong()));
     }

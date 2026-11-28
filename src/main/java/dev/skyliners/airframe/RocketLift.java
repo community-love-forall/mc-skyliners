@@ -15,23 +15,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
-/**
- * The rocket's lift (see {@link LiftMachineBlockEntity}): its car rides her glass shaft from the entry story to the
- * cockpit, where the shaft runs on up into the cockpit as a glass booth roofed over, its machine in the middle of the
- * roof. Each landing has sliding doors in the shaft's doorway, a call button beside them outside (right of the door)
- * and a picture board on the shaft's back wall inside, listing her floors by their rooms' icons and colours, to pick
- * one on. Everything it lays touches the shaft or the cockpit's floor face to face, so it is assembled with her.
- */
 final class RocketLift implements RocketPiece {
-    /** How many rows the car stands inside, from its floor to its roof, and over that the machine. */
     private static final int CAR_ROWS = 3;
-    /** How far over a landing's floor the boards' lower block is, in rows: at eye height. */
     private static final int BOARD_UP = 2;
-    /**
-     * Each story's room, bottom first, by the icon and colour its floor is shown by on the boards, and the cockpit's
-     * over them: entry, cargo bay, galley and mess, bunk room, greenhouse, swimming pool, techno club, lab, observation
-     * deck. A smaller rocket has the lower of them.
-     */
     private static final String[] ICONS = {"entry", "cargo", "galley", "bunks", "greenhouse", "pool", "club", "lab", "observation"};
     private static final int[] COLOURS = {0xFF8A949E, 0xFFC98A2E, 0xFFC0503A, 0xFF5562B0, 0xFF4C9A55, 0xFF2A9DB0, 0xFFA8458C, 0xFF6FB8C9,
         0xFF2D4F8C};
@@ -72,17 +58,12 @@ final class RocketLift implements RocketPiece {
         });
     }
 
-    /** A landing as the machine knows it: how far under it the car stands, its door and exit, its colour and icon. */
     private static LiftMachineBlockEntity.Landing landing(BlockPos machine, int floor, String icon, int colour) {
         BlockPos door = new BlockPos(0, floor + 1, -RocketLayout.SHAFT).subtract(machine);
         BlockPos exit = new BlockPos(0, floor + 1, -RocketLayout.SHAFT - 1).subtract(machine);
         return new LiftMachineBlockEntity.Landing(machine.getY() - (floor + 1), door, exit, colour, icon);
     }
 
-    /**
-     * A landing's doors in the shaft's doorway, its call button outside beside the door and its board inside on the
-     * back wall, facing whoever steps into the car.
-     */
     private void landing(BlockPos machine, int floor, int stop) {
         LiftDoorBlock door = SkylinersRegistry.LIFT_DOOR.get();
         layout.set(0, floor + 1, -RocketLayout.SHAFT, door.half(Direction.NORTH, DoubleBlockHalf.LOWER));
@@ -91,7 +72,6 @@ final class RocketLift implements RocketPiece {
         board(machine, new BlockPos(0, floor + BOARD_UP, RocketLayout.SHAFT - 1), stop);
     }
 
-    /** A call button on the shaft's wall facing north, at a place, wired to the machine and a landing. */
     private void callButton(BlockPos machine, BlockPos at, int stop) {
         BlockState button = SkylinersRegistry.LIFT_CALL_BUTTON.get().defaultBlockState()
             .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.NORTH);
@@ -99,7 +79,6 @@ final class RocketLift implements RocketPiece {
         wire(machine, at, stop);
     }
 
-    /** A picture board two blocks tall facing north, its lower block at a place, wired to the machine and a landing. */
     private void board(BlockPos machine, BlockPos at, int stop) {
         BlockState board = SkylinersRegistry.LIFT_BOARD.get().defaultBlockState().setValue(LiftBoardBlock.FACING, Direction.NORTH);
         for (int part = 0; part < LiftBoardBlock.BOARD_ROWS; part++) {
@@ -108,7 +87,6 @@ final class RocketLift implements RocketPiece {
         wire(machine, at, stop);
     }
 
-    /** The board or button at a place wired to the machine and a landing, as she is fitted out once placed. */
     private void wire(BlockPos machine, BlockPos at, int stop) {
         layout.fit(at, (blockEntity, rotation) -> {
             if (blockEntity instanceof LiftStopBlockEntity wired) {
@@ -117,11 +95,6 @@ final class RocketLift implements RocketPiece {
         });
     }
 
-    /**
-     * The shaft run on up into the cockpit as a booth: walls of the shaft's lift glass, its girders up their corners,
-     * round the car's rows over the cockpit's floor but for the doorway at the front, and a roof of lift glass over
-     * them, the machine in its middle.
-     */
     private void booth(int cockpit, int machineRow) {
         BlockState roof = SkylinersRegistry.LIFT_GLASS.get().defaultBlockState();
         int side = 2 * RocketLayout.SHAFT + 1;
@@ -136,7 +109,6 @@ final class RocketLift implements RocketPiece {
         }
     }
 
-    /** A column of the booth's wall, from the cockpit's floor up to its roof, leaving the doorway at the front open. */
     private void wallColumn(int x, int z, int cockpit, BlockState wall) {
         for (int y = cockpit + 1; y <= cockpit + CAR_ROWS; y++) {
             boolean doorway = x == 0 && z == -RocketLayout.SHAFT && y <= cockpit + 2;

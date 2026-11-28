@@ -9,13 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Turns Create's metal girder a quarter turn without losing its beam. A girder runs along X, Z or both as its X and Z
- * say; turned a quarter turn, Create's own turn sets X to what Z was but leaves Z as it was, so a beam along X comes
- * out running nowhere and each girder of it is drawn as a stub on its own. An airliner built facing east or west had
- * the gym hall's roof trusses broken into a row of loose boxes so, and so would anything Sable turns as it assembles or
- * sets down an airliner. Here X and Z trade places, as the beam does.
- */
 @Mixin(GirderBlock.class)
 abstract class GirderBlockMixin {
     @Inject(method = "rotate", at = @At("HEAD"), cancellable = true)

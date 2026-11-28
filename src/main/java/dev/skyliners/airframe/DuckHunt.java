@@ -28,28 +28,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The duck hunt: five rubber ducks hidden about the furnished airliner, one for each criterion of the Duck Hunt
- * advancement (see {@link RubberDuckBlock}), in a hunt of the airliner's own, which each is told as it is built, so
- * they are found aboard it apart from any other's. Their spots are found from the finished layout, from what the
- * rooms hold, rather than laid by each room, so they follow however the rooms are fitted out:
- * <ol>
- * <li>on the flight deck, perched on the captain's locker behind their seat, or where there is none on the glareshield,
- * where real pilots keep a mascot;</li>
- * <li>in the WC behind the flight deck, on the floor beside its basin;</li>
- * <li>sitting on the balls of the kids' den's ball pit;</li>
- * <li>on top of a luggage pile in the hold;</li>
- * <li>bobbing on the moon pool's water by the steps out, in plain sight: the one that shows what to look for.</li>
- * </ol>
- * A duck whose spot the airliner does not have at its scale is left out. It runs once the fit-out and the hold are
- * done, and only puts a duck into open space, the pool's water, the ball pit's top or a suitcase's place in a pile.
- * It also finds where the giant duck rises once the last of them is found, afloat in the moon pool, and tells each
- * hidden duck where that is through a fitting; the giant duck itself only goes in then.
- */
 final class DuckHunt {
-    /** How many rows above the pool's water a duck afloat on it needs open, so it shows from across the pool. */
     private static final int POOL_HEADROOM = 3;
-    /** The ways the giant duck may face, the likeliest first: toward the doors' aisle behind the pool, across it, ahead. */
     private static final List<Direction> GIANT_FACINGS = List.of(Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.NORTH);
 
     private final AirframeLayout layout;
@@ -60,10 +40,6 @@ final class DuckHunt {
         this.floor = layout.floorY();
     }
 
-    /**
-     * Where a duck goes, or the giant duck's origin, the way its beak points, and whether it sits back on its block
-     * (see {@link RubberDuckBlock#PERCHED}).
-     */
     private record Spot(BlockPos pos, Direction facing, boolean perched) {
         Spot(BlockPos pos, Direction facing) {
             this(pos, facing, false);
@@ -78,7 +54,6 @@ final class DuckHunt {
         hide(4, luggage(), hidden);
         hide(5, pool(), hidden);
         Spot giant = giant();
-        // The airliner's own hunt: a layout is drawn afresh for each airliner built, so no two share one.
         UUID hunt = UUID.randomUUID();
         for (Spot duck : hidden) {
             RubberDuckBlockEntity.GiantSpot seen = giant == null ? null : seenFrom(duck, giant);
@@ -90,10 +65,6 @@ final class DuckHunt {
         }
     }
 
-    /**
-     * Puts hidden duck number {@code duck} at the spot, afloat if the spot is water, in place of whatever was set up
-     * there, and adds it to the hidden ones.
-     */
     private void hide(int duck, @Nullable Spot spot, List<Spot> hidden) {
         if (spot == null) {
             return;
@@ -109,7 +80,6 @@ final class DuckHunt {
         hidden.add(spot);
     }
 
-    /** Where the giant duck rises seen from a hidden duck, in the duck's own frame, which turns with it. */
     private static RubberDuckBlockEntity.GiantSpot seenFrom(Spot duck, Spot giant) {
         BlockPos away = giant.pos().subtract(duck.pos());
         Direction ahead = duck.facing();
@@ -122,13 +92,6 @@ final class DuckHunt {
             away.getX() * ahead.getStepX() + away.getZ() * ahead.getStepZ(), turns);
     }
 
-    /**
-     * Where the giant duck rises once the last duck is found (see {@link GiantRubberDuckBlock}): afloat in the moon
-     * pool, its origin on the water's surface, as near the middle of the pool as it fits, facing the doors' aisle
-     * behind the pool where it can, else across or along it. Every block of it has to be the pool's water on the
-     * surface and open space over it, clear of the steps out, a dive from the springboard and the duck afloat there.
-     * Null in an airliner without a pool, or with one too small for it.
-     */
     @Nullable
     private Spot giant() {
         int from = (int) Math.ceil(CabinFitOut.POOL[0] * layout.scale());
@@ -156,7 +119,6 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /** Whether the giant duck fits with its origin there, facing that way. */
     private boolean giantFits(BlockPos origin, Direction facing, List<BlockPos> springboards) {
         for (int part : GiantRubberDuckBlock.solidParts()) {
             BlockPos pos = origin.offset(GiantRubberDuckBlock.offset(part, facing));
@@ -168,7 +130,6 @@ final class DuckHunt {
         return true;
     }
 
-    /** Whether a duck is at the spot or right beside it. */
     private boolean besideDuck(BlockPos pos) {
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
@@ -180,23 +141,16 @@ final class DuckHunt {
         return false;
     }
 
-    /** Whether any of the positions is in the spot's column, or the one beside it. */
     private static boolean nearAny(BlockPos pos, List<BlockPos> others) {
         return others.stream().anyMatch(other -> Math.abs(other.getX() - pos.getX()) <= 1 && Math.abs(other.getZ() - pos.getZ()) <= 1);
     }
 
-    /** The flight deck's duck: on the captain's locker (see {@link #onLocker}), or on the glareshield. */
     @Nullable
     private Spot flightDeck() {
         Spot onLocker = onLocker();
         return onLocker != null ? onLocker : glareshield();
     }
 
-    /**
-     * Perched on top of the captain's locker behind their seat, the one to port, facing the way its door does: seen by
-     * everyone coming up to the flight deck, and by the pilots as they turn round. It sits back on the locker's top,
-     * which is only half a block deep.
-     */
     @Nullable
     private Spot onLocker() {
         return where(state -> state.is(SkylinersRegistry.CREW_LOCKER.get())).stream()
@@ -206,12 +160,6 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /**
-     * On the glareshield, facing the pilots: on top of the panel they look out over, ahead of the thrust levers'
-     * pedestal and the row the pilots' legs take in front of it. Of the open spots on a plain solid block there (not a
-     * screen or a control, nor the hull or the windscreen) that the pilots see, nothing between them and it: the
-     * nearest the pilots, then the highest (the glareshield over the panel), then the nearest the middle.
-     */
     @Nullable
     private Spot glareshield() {
         List<BlockPos> levers = where(state -> state.is(SkylinersRegistry.THRUST_LEVER.get()));
@@ -229,7 +177,6 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /** Whether a block makes the glareshield: plain and solid, with a flat top. */
     private boolean panelTop(BlockPos pos) {
         BlockState state = layout.stateAt(pos.getX(), pos.getY(), pos.getZ());
         AirframePalette palette = layout.palette();
@@ -238,12 +185,6 @@ final class DuckHunt {
             && flatTop(state);
     }
 
-    /**
-     * In the WC behind the flight deck, on the floor beside its basin, facing into the room: found from the basin, the
-     * lavatory basin's vanity on the raised floor ahead of the forward doors (the cabin's other lavatories are on the
-     * main deck). Between the basin and the hull if there is room, else in front of the basin, never where the
-     * toilet's user stands.
-     */
     @Nullable
     private Spot washroom() {
         int doors = (int) Math.round(AirframeShape.PASSENGER_DOORS[0] * layout.scale());
@@ -263,7 +204,6 @@ final class DuckHunt {
         return null;
     }
 
-    /** Whether a toilet beside the spot faces it: a duck there would sit where its user stands. */
     private boolean beforeToilet(BlockPos spot) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos next = spot.relative(side);
@@ -275,10 +215,6 @@ final class DuckHunt {
         return false;
     }
 
-    /**
-     * In the kids' den, sitting on the balls in the middle of the ball pit, facing the secret door it is found from;
-     * where there is no room over the balls, sunk into them up to its neck.
-     */
     @Nullable
     private Spot ballPit() {
         Map<BlockPos, Integer> tops = new HashMap<>();
@@ -302,12 +238,6 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /**
-     * In the hold, on top of the starboard luggage pile halfway along it (the port one where there is none), facing
-     * the walkway: on a suitcase or a care package, never a golden suitcase, which it would give away, and with the
-     * space between it and the walkway open, so it shows from there through the cargo net. Where the piles reach up to
-     * the cabin floor, it takes the place of a suitcase in their top row instead, tucked into the pile.
-     */
     @Nullable
     private Spot luggage() {
         List<BlockPos> luggage = where(state -> state.getBlock() instanceof SuitcaseBlock suitcase && !suitcase.golden()
@@ -330,11 +260,6 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /**
-     * Afloat on the moon pool, at the back where swimmers climb out and everyone coming in from the doors' aisle sees
-     * it first, facing them: on the water's surface with open space over it, beside the steps out but not in their
-     * way, and off the line of a dive from the springboard. Nearest the middle of the back of the pool.
-     */
     @Nullable
     private Spot pool() {
         List<BlockPos> springboards = where(state -> state.is(SkylinersRegistry.SPRINGBOARD.get()));
@@ -348,16 +273,11 @@ final class DuckHunt {
             .orElse(null);
     }
 
-    /**
-     * Whether a spot to one side of the hold's walkway has open space between it and the walkway, or a cargo net,
-     * which is seen and reached through (see {@link CargoNetBlock}).
-     */
     private boolean seenFromWalkway(BlockPos pos) {
         BlockPos toward = pos.east(pos.getX() > 0 ? -1 : 1);
         return pos.getX() != 0 && (open(toward) || CargoNetBlock.isNet(layout.stateAt(toward.getX(), toward.getY(), toward.getZ())));
     }
 
-    /** Whether this many rows over the spot are open. */
     private boolean headroom(BlockPos pos, int rows) {
         for (int up = 1; up <= rows; up++) {
             if (!open(pos.above(up))) {
@@ -367,7 +287,6 @@ final class DuckHunt {
         return true;
     }
 
-    /** Whether one of the pool's steps out is right beside the spot. */
     private boolean besideSteps(BlockPos pos) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos next = pos.relative(side);
@@ -378,7 +297,6 @@ final class DuckHunt {
         return false;
     }
 
-    /** Every position of the layout whose block the test accepts. */
     private List<BlockPos> where(Predicate<BlockState> test) {
         return layout.cells().entrySet().stream().filter(cell -> test.test(cell.getValue())).map(Map.Entry::getKey).toList();
     }
@@ -387,12 +305,10 @@ final class DuckHunt {
         return layout.isOpen(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    /** Whether a block's top is flat and whole, to set a duck on. */
     private static boolean flatTop(BlockState state) {
         return Block.isFaceFull(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), Direction.UP);
     }
 
-    /** How far from the middle of the airliner a column is, for sorting: the middle first, then each side, port first. */
     private static int fromMiddle(int x) {
         return 2 * Math.abs(x) + (x > 0 ? 1 : 0);
     }

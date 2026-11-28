@@ -20,30 +20,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The Lookout's Glass's block entity: the flags the lookouts have dropped through it, one for each lookout, their next
- * spot moving it, each where on the land it stands, whose face it carries and when it was dropped. They are sent to
- * every client, where the autopilot's map of the same zeppelin shows them to be picked as its pin, and go away after
- * ten minutes. Looking through the glass lives in the client package and is reached through {@link #clientUse}, which
- * the client sets, so this class stays safe to load on a dedicated server.
- */
 public class LookoutGlassBlockEntity extends BlockEntity {
     private static final Loaded<LookoutGlassBlockEntity> LOADED = new Loaded<>(LookoutGlassBlockEntity.class, true);
-    /** How many flags stand at once, at most, the oldest taken down for one more. */
     private static final int FLAGS_AT_MOST = 4;
-    /** How long a flag stands, in ticks: ten minutes, long enough to fly to. */
     private static final long FLAG_TICKS = 20 * 60 * 10;
-    /** How soon after a spot another can be marked through the glass, in ticks. */
     public static final long SPOT_COOLDOWN = 10;
 
-    /** Set by the client: the local player has used the glass. */
     public static Consumer<LookoutGlassBlockEntity> clientUse = glass -> { };
 
-    /**
-     * A flag dropped through the glass: whose face it carries, their name, where it stands, and when it was dropped.
-     */
     public record Flag(UUID lookout, String name, int x, int z, long dropped) {
-        /** Whether it still stands at a game time. */
         public boolean standing(long now) {
             return now >= dropped && now - dropped < FLAG_TICKS;
         }
@@ -56,25 +41,18 @@ public class LookoutGlassBlockEntity extends BlockEntity {
         super(SkylinersRegistry.LOOKOUT_GLASS_ENTITY.get(), pos, state);
     }
 
-    /** The glasses loaded in a level, on the server or on this client. */
     public static List<LookoutGlassBlockEntity> loaded(Level level) {
         return LOADED.in(level);
     }
 
-    /** The flags still standing at a game time, oldest first. */
     public List<Flag> flags(long now) {
         return flags.stream().filter(flag -> flag.standing(now)).toList();
     }
 
-    /** Whether a spot can be marked through it at a game time: not straight after the last. */
     public boolean ready(long now) {
         return lastSpot == Long.MIN_VALUE || now < lastSpot || now - lastSpot >= SPOT_COOLDOWN;
     }
 
-    /**
-     * Drops a lookout's flag on a spot on the land, on the server, moving theirs if they have one standing already;
-     * one more than the glass holds takes the oldest down.
-     */
     public void spot(Player lookout, int x, int z, long now) {
         flags.removeIf(flag -> !flag.standing(now) || flag.lookout().equals(lookout.getUUID()));
         flags.add(new Flag(lookout.getUUID(), lookout.getGameProfile().getName(), x, z, now));
@@ -134,7 +112,6 @@ public class LookoutGlassBlockEntity extends BlockEntity {
         }
     }
 
-    /** A flag as it was saved; null for one saved without whose it is. */
     @Nullable
     private static Flag read(CompoundTag tag) {
         if (!tag.hasUUID("Lookout")) {

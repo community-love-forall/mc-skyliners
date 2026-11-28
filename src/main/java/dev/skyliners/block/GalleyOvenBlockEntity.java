@@ -11,10 +11,6 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What a galley oven is heating: the smoker's slots and its cooking, food only, in half a furnace's time, as the
- * smoker it stands in for in the galley does, fuel burning twice as fast to match. Opened, it shows the smoker's screen.
- */
 public class GalleyOvenBlockEntity extends AbstractFurnaceBlockEntity {
     public GalleyOvenBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.GALLEY_OVEN_ENTITY.get(), pos, state, RecipeType.SMOKING);

@@ -24,16 +24,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A glass rail, as round an airliner's stairwell: frameless glass between slim brushed-steel posts under a steel
- * handrail, standing along the edges of its block rather than across its middle, so the block it stands in is still
- * walked through. NORTH, EAST, SOUTH and WEST are the edges it stands along, any of them, joining at the corners.
- *
- * <p>Over a stair (RAKE: the way the stair under it climbs) a rail along the stair's sides follows it, its glass down
- * to the treads and its handrail sloping with the flight, so it runs on from the rail on the landing at either end;
- * anywhere else it is level, its handrail a little over a block above the floor. It keeps anyone from stepping or
- * jumping over it, as a fence does.
- */
 public class CabinRailBlock extends Block {
     private static final MapCodec<CabinRailBlock> CODEC = simpleCodec(CabinRailBlock::new);
     public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
@@ -41,17 +31,14 @@ public class CabinRailBlock extends Block {
     public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
     public static final BooleanProperty WEST = BlockStateProperties.WEST;
     public static final EnumProperty<Rake> RAKE = EnumProperty.create("rake", Rake.class);
-    /** Each edge's property. */
     public static final Map<Direction, BooleanProperty> EDGES = new EnumMap<>(Map.of(
         Direction.NORTH, NORTH, Direction.EAST, EAST, Direction.SOUTH, SOUTH, Direction.WEST, WEST));
-    /** How far in from the edge the rail reaches, how high its handrail stands and how high it stops a jump, in pixels. */
     private static final int THICKNESS = 2;
     private static final int HANDRAIL = 20;
     private static final int GUARD = 24;
     private static final Map<Direction, VoxelShape> OUTLINES = TurnedShapes.of(Block.box(0, 0, 0, 16, HANDRAIL, THICKNESS));
     private static final Map<Direction, VoxelShape> GUARDS = TurnedShapes.of(Block.box(0, 0, 0, 16, GUARD, THICKNESS));
 
-    /** The way the stair under a rail climbs, which a rail along its sides slopes with; level over anything else. */
     public enum Rake implements StringRepresentable {
         LEVEL(null), NORTH(Direction.NORTH), EAST(Direction.EAST), SOUTH(Direction.SOUTH), WEST(Direction.WEST);
 
@@ -104,10 +91,6 @@ public class CabinRailBlock extends Block {
         builder.add(NORTH, EAST, SOUTH, WEST, RAKE);
     }
 
-    /**
-     * A rail along an edge of a block, added to whatever rail already stands there (or a new one, over anything else),
-     * sloping with the stair under it if there is one: for laying a rail out with a staircase.
-     */
     public static BlockState along(BlockState there, Direction edge, BlockState below, BlockState rail) {
         BlockState state = there.is(rail.getBlock()) ? there : rail;
         return state.setValue(EDGES.get(edge), true).setValue(RAKE, rakeOver(below));
@@ -117,14 +100,12 @@ public class CabinRailBlock extends Block {
         return CabinStairsBlock.isStep(below) ? Rake.of(below.getValue(BlockStateProperties.HORIZONTAL_FACING)) : Rake.LEVEL;
     }
 
-    /** Along the edge the one putting it down faces, added to the rail already there when put into it. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState there = context.getLevel().getBlockState(context.getClickedPos());
         return along(there, context.getHorizontalDirection(), context.getLevel().getBlockState(context.getClickedPos().below()), defaultBlockState());
     }
 
-    /** Another rail goes into this one along an edge it has none on yet. */
     @Override
     protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
         return !context.isSecondaryUseActive() && context.getItemInHand().is(asItem()) && !state.getValue(EDGES.get(context.getHorizontalDirection()))

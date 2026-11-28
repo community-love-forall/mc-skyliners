@@ -19,17 +19,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * Something to speak into: using it keys it for the player's next chat line (see {@link Broadcasts}). FACING is the
- * way its front looks, toward whoever placed it.
- */
 public abstract class RadioBlock extends HorizontalDirectionalBlock implements EntityBlock {
     protected RadioBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
-    /** What the player's next line goes out as. */
     protected abstract Broadcasts.Kind kind(Player player);
 
     @Override

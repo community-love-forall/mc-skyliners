@@ -19,26 +19,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A chunk of blue ice on its way down from an airliner's belly: what a vacuum toilet flushed lets go of (see
- * {@link dev.skyliners.block.VacuumToiletBlock}). It leaves at the airliner's own speed and falls like a stone, the
- * air slowing it, so from an airliner in flight it falls away behind and far below, glinting. It harms nothing:
- * whoever it comes down on only gets a bonk, and it never breaks or replaces a block. Landing on top of solid ground
- * with nothing there, it lies as a lump of blue lav ice that melts away in a few minutes (see
- * {@link dev.skyliners.block.LavIceBlock}); anything else it hits (a wall, a fence, water, the airliner itself) it
- * shatters on. It moves the same on both sides, so it falls smoothly between updates.
- */
 public class BlueIceChunk extends Entity {
-    /** Gravity, and what the air leaves of its speed each tick, in blocks a tick: a falling block's. */
     private static final double GRAVITY = 0.04;
     private static final double AIR_DRAG = 0.98;
-    /** The longest it falls, in ticks (a minute), before it shatters wherever it is. */
     private static final int LONGEST_FALL = 60 * 20;
-    /** How far off it is still drawn, in blocks: falling out of the sky, it is worth seeing from a long way down. */
     private static final double SEEN_FROM = 128;
-    /** One in so many ticks of its fall it sheds a glint of ice. */
     private static final int GLINT = 2;
-    /** Shattering: how many shards and flakes fly, how far they spread and how fast; and how loud it cracks. */
     private static final int SHARDS = 24;
     private static final int FLAKES = 12;
     private static final double SHARD_SPREAD = 0.25;
@@ -49,7 +35,6 @@ public class BlueIceChunk extends Entity {
         super(type, level);
     }
 
-    /** A chunk falling from the point given in the world, moving as given (blocks a tick). */
     public static BlueIceChunk of(Level level, Vec3 at, Vec3 velocity) {
         BlueIceChunk chunk = new BlueIceChunk(SkylinersRegistry.BLUE_ICE_CHUNK.get(), level);
         chunk.setPos(at.subtract(0, chunk.getBbHeight() / 2, 0));
@@ -79,10 +64,6 @@ public class BlueIceChunk extends Entity {
         }
     }
 
-    /**
-     * Whether it comes down on anyone alive this tick, on its way down by the velocity given: if so it bonks them, the
-     * only harm it does, and shatters.
-     */
     private boolean bonk(ServerLevel level, Vec3 velocity) {
         for (Entity hit : level.getEntities(this, getBoundingBox().expandTowards(velocity), entity -> entity instanceof LivingEntity && entity.isAlive() && !entity.isSpectator())) {
             level.playSound(null, hit.getX(), hit.getEyeY(), hit.getZ(), SkylinersRegistry.BLUE_ICE_BONK.get(), SoundSource.NEUTRAL, 1.0F, 1.0F);
@@ -95,7 +76,6 @@ public class BlueIceChunk extends Entity {
         return false;
     }
 
-    /** Down: on top of solid ground with nothing there it lies as a lump of lav ice; it cracks either way. */
     private void land(ServerLevel level) {
         BlockPos at = blockPosition();
         BlockState lump = SkylinersRegistry.LAV_ICE.get().defaultBlockState();
@@ -105,7 +85,6 @@ public class BlueIceChunk extends Entity {
         shatter(level);
     }
 
-    /** Bursts into shards of ice with a crack, and is gone. */
     private void shatter(ServerLevel level) {
         Vec3 middle = getBoundingBox().getCenter();
         level.playSound(null, middle.x, middle.y, middle.z, SkylinersRegistry.BLUE_ICE_CRACK.get(), SoundSource.NEUTRAL, CRACK_VOLUME, 0.9F + random.nextFloat() * 0.2F);

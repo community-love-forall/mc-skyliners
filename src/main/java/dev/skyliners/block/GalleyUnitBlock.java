@@ -20,17 +20,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A stainless galley unit, the cupboards an airliner's galley is built of, in two kinds: stowage, a bay of standard
- * containers each held shut by a red latch, and a worktop, drawers under a brushed steel top to work on, where a
- * coffee machine can stand. Either is a cupboard to use, a chest's worth of slots behind its front (see
- * {@link GalleyUnitBlockEntity}). FACING is the way its front faces.
- */
 public class GalleyUnitBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<GalleyUnitBlock> STOWAGE_CODEC = simpleCodec(properties -> new GalleyUnitBlock(properties, Kind.STOWAGE));
     private static final MapCodec<GalleyUnitBlock> WORKTOP_CODEC = simpleCodec(properties -> new GalleyUnitBlock(properties, Kind.WORKTOP));
 
-    /** Which unit it is. */
     public enum Kind {
         STOWAGE,
         WORKTOP

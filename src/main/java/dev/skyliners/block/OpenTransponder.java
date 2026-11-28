@@ -10,7 +10,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 
-/** Sent to a player who used a transponder: open its panel, showing the picture and colour it shows now. */
 public record OpenTransponder(BlockPos pos, MarkerIcon icon, MarkerColour colour) implements CustomPacketPayload {
     public static final Type<OpenTransponder> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "open_transponder"));
     public static final StreamCodec<FriendlyByteBuf, OpenTransponder> STREAM_CODEC = StreamCodec.composite(

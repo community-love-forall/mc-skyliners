@@ -14,12 +14,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-/**
- * A docking clamp set into a zeppelin's flight deck: a block of the deck with a pair of yellow jaws lying flat in it
- * and a lamp between them, red while it is open. A plane come to rest on the deck round it is locked down by it (see
- * {@link DeckClampBlockEntity}): the jaws close up with a clang and the lamp turns green, and its tanks are kept full.
- * CLOSED is whether its jaws are closed on a plane.
- */
 public class DeckClampBlock extends Block implements EntityBlock {
     public static final BooleanProperty CLOSED = BooleanProperty.create("closed");
 

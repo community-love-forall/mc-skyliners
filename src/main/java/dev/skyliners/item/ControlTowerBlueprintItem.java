@@ -16,12 +16,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 
-/**
- * Lays down an airfield's control tower (see {@link ControlTower}). Used on the ground, it builds the tower ahead of the
- * block clicked, the canopy over its door two blocks past it, facing back at the player, its door and its radio toward
- * them. It
- * refuses when the space is not clear, unless the player sneaks, which builds straight through whatever is there.
- */
 public class ControlTowerBlueprintItem extends Item {
     public ControlTowerBlueprintItem(Properties properties) {
         super(properties);

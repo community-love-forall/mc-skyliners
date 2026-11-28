@@ -28,21 +28,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The freighter's deck robot: a little white and teal robot on three wheels with a round sensor head and a cyan visor,
- * our own design, that stands about her rooms. It chirps hello as someone comes up to it, its head turning to
- * follow them; touched, it trills back; and now and then, with someone near, it beeps to itself. Its body is the
- * block's own model; its head is a state of {@link #PART} the client's {@code DeckRobotRenderer} draws turning.
- */
 public class DeckRobotBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<DeckRobotBlock> CODEC = simpleCodec(DeckRobotBlock::new);
-    /** Which of its parts a state draws: its body, the block as it stands, or its head, for the renderer. */
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
-    /** Its body and head together, as it faces north, to bump into and pick: a little under a block high. */
     private static final VoxelShape SHAPE = Shapes.or(Block.box(3, 0, 3, 13, 9, 13), Block.box(4, 9, 4, 12, 14, 12));
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(SHAPE);
 
-    /** A part of the deck robot, as a state of {@link #PART}. */
     public enum Part implements StringRepresentable {
         BODY, HEAD;
 
@@ -77,7 +68,6 @@ public class DeckRobotBlock extends HorizontalDirectionalBlock implements Entity
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Touched, it trills back at whoever touched it. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DeckRobotBlockEntity robot) {

@@ -24,33 +24,19 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The nose wheel tiller, a handwheel on the flight deck's centre console between the pilots' seats. Use its right half
- * to turn it a notch to the right, its left half to turn it a notch to the left, as the pilots sit facing the nose: no
- * sneaking, which with anything in hand would not use the block at all, so the wheel could not be turned back. The nose
- * gear's wheel mounts steer by a redstone signal at their sides, which the tiller's relays give. FACING is the way the
- * nose points.
- */
 public class TillerBlock extends HorizontalDirectionalBlock implements EntityBlock, LinkedControlBlockEntity.Driver {
     private static final MapCodec<TillerBlock> CODEC = simpleCodec(TillerBlock::new);
-    /** From hard left (0) through straight ahead (2) to hard right (4). */
     public static final IntegerProperty STEER = IntegerProperty.create("steer", 0, 4);
     public static final String LEFT = "left";
     public static final String RIGHT = "right";
     public static final int CENTRE = 2;
-    /** Signal per notch off centre. */
     private static final int SIGNAL_PER_NOTCH = 7;
-    /**
-     * Its sounds: a ratchet's click as it turns, a deeper clunk back to straight ahead, and a dull thud where it is set
-     * already; how loud each is and its pitch.
-     */
     private static final float CLICK_VOLUME = 0.4F;
     private static final float CLICK_PITCH = 0.9F;
     private static final float CLUNK_VOLUME = 0.5F;
     private static final float CLUNK_PITCH = 0.8F;
     private static final float THUD_VOLUME = 0.6F;
     private static final float THUD_PITCH = 0.6F;
-    /** A module of the console with the tiller's handwheel on it. */
     private static final VoxelShape SHAPE = ConsoleModule.with(3, 4.5);
 
     public TillerBlock(Properties properties) {
@@ -68,7 +54,6 @@ public class TillerBlock extends HorizontalDirectionalBlock implements EntityBlo
         builder.add(FACING, STEER);
     }
 
-    /** Put down by hand, it is turned as for a pilot sitting behind it: the nose the way whoever puts it down faces. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -95,10 +80,6 @@ public class TillerBlock extends HorizontalDirectionalBlock implements EntityBlo
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * Turns the tiller at a position a notch to the right or the left, on the server, as its right or left half does,
-     * telling whoever turned it.
-     */
     public static void steer(Level level, BlockPos pos, Player player, boolean toRight) {
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof TillerBlock) {
@@ -106,11 +87,6 @@ public class TillerBlock extends HorizontalDirectionalBlock implements EntityBlo
         }
     }
 
-    /**
-     * Sets the tiller at a position straight to a position, from hard left (0) to hard right (4), on the server, as the
-     * flight deck's taxi lines do, telling whoever set it. It sounds as it goes: a ratchet's click for a turn, a deeper
-     * clunk as it comes back to straight ahead, and a dull thud where it is set already.
-     */
     public static void steerTo(Level level, BlockPos pos, Player player, int steer) {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof TillerBlock) || steer < 0 || steer > 4) {

@@ -27,23 +27,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The sky crane's winch on the glass floor of a zeppelin's observation lounge: an iron frame round a wooden drum of
- * rope, the rope running down through the floor to the hook swinging under her (see the {@code CraneHook} entity), a
- * lever with a red knob at its side and the load dial over the drum, a needle on a green, amber and red arc. Used, the
- * lever goes up a notch, and used sneaking, down one: up it hoists, level it holds, down it lowers, the drum turning
- * and ratcheting either way, and it comes back level by itself once the hook catches or lets go of a load or the rope
- * runs as short or as long as it goes. NOTCH is the lever's notch; FACING is the way whoever works it looks.
- */
 public class CraneWinchBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CraneWinchBlock> CODEC = simpleCodec(CraneWinchBlock::new);
-    /** The lever's notches: down lowers the hook, level holds it, up hoists it. */
     public static final int LOWER = 0;
     public static final int HOLD = 1;
     public static final int HOIST = 2;
     public static final IntegerProperty NOTCH = IntegerProperty.create("notch", LOWER, HOIST);
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 16, 15);
-    /** The lever's click, higher for a notch further up; and the low note it gives with the crane switched off. */
     private static final float CLICK_LOW = 0.8F;
     private static final float CLICK_STEP = 0.15F;
     private static final float OFF_PITCH = 0.5F;
@@ -73,7 +63,6 @@ public class CraneWinchBlock extends HorizontalDirectionalBlock implements Entit
         return SHAPE;
     }
 
-    /** The lever up a notch, or down one sneaking, with a click; with the {@code skyCrane} switch off, a low note. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         int notch = Math.clamp(state.getValue(NOTCH) + (player.isShiftKeyDown() ? -1 : 1), LOWER, HOIST);

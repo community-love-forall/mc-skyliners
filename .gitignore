@@ -1,28 +1,22 @@
-# Gradle and build outputs
 .gradle/
 build/
 /bin/
 
-# The asset generators' npm packages and the speech model they fetch
 tools/node_modules/
 
-# Development worlds, logs, and generated launch files
 run/
 run-*/
 .minecraft/
 
-# Editor-local settings
 /.eclipse/
 .idea/
 *.iml
 .vscode/
 .zed/
 
-# OS files
 .DS_Store
 Thumbs.db
 
-# Claude Code: worktrees and local settings stay local; the project's skills, hooks and settings are shared
 .claude/*
 !.claude/skills/
 !.claude/hooks/

@@ -15,10 +15,6 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/**
- * Sent by a transponder's panel: show this picture in this colour. The server only acts for a player who can reach a
- * transponder standing there already loaded.
- */
 public record SetTransponder(BlockPos pos, MarkerIcon icon, MarkerColour colour) implements CustomPacketPayload {
     public static final Type<SetTransponder> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "set_transponder"));
     public static final StreamCodec<FriendlyByteBuf, SetTransponder> STREAM_CODEC = StreamCodec.composite(
@@ -33,7 +29,6 @@ public record SetTransponder(BlockPos pos, MarkerIcon icon, MarkerColour colour)
         return TYPE;
     }
 
-    /** On the server: sets the transponder, for a player who can reach it. Checked loaded first, so a client never loads a chunk. */
     public static void handle(SetTransponder payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
             return;

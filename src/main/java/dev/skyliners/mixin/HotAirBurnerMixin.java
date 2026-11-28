@@ -9,13 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * Lets each player's {@link BurnerSmoke} setting say how much smoke Create Aeronautics' hot air burner puffs. It puffs
- * it as smoke seen from any distance, which the game draws whatever its Particles setting says, so a zeppelin's many
- * burners kept some 1,600 puffs aloft at once, and Aeronautics has no setting of its own for it. Only the smoke is
- * touched, not the burner's embers, which follow the Particles setting already. Without Aeronautics, or with a
- * version whose burner puffs otherwise, nothing is changed.
- */
 @Pseudo
 @Mixin(targets = "dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity")
 abstract class HotAirBurnerMixin {

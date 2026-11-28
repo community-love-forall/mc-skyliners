@@ -16,23 +16,12 @@ import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
 import org.joml.Vector2d;
 
-/**
- * An airliner's route map, as its passenger screens show it (painted by {@link MapPainter}): the land below, the
- * villages, the route flown since take-off from a green dot where it took off, and the airliner as a gold arrow
- * pointing the way it goes. The map takes in the whole route and the airliner, zooming out as the route grows, and no
- * closer than a couple of blocks a pixel. It is drawn into a texture of its own a few times a second, one for all the
- * airliner's screens.
- */
 final class RouteMap implements AutoCloseable {
-    /** The texture's size, in pixels: about the screen's own shape under its header. */
     static final int WIDTH = 160;
     static final int HEIGHT = 96;
-    /** How often it is drawn again, in ticks. */
     private static final int REDRAW_TICKS = 10;
-    /** How many blocks a pixel takes in, at the closest and the furthest. */
     private static final double CLOSEST = 2;
     private static final double FURTHEST = 256;
-    /** How much of the map the route takes up at most, across and down. */
     private static final double FILL = 0.8;
 
     private final DynamicTexture texture = new DynamicTexture(WIDTH, HEIGHT, true);
@@ -44,10 +33,6 @@ final class RouteMap implements AutoCloseable {
         Minecraft.getInstance().getTextureManager().register(location, texture);
     }
 
-    /**
-     * Draws the map again, unless it was drawn only a moment ago: the route flown (in world x and z), the airliner
-     * where it is now and the way it goes (a compass heading, NaN before it has moved).
-     */
     void update(Level level, List<Vector2d> route, double x, double z, double track, long now) {
         if (drawnAt != Long.MIN_VALUE && now >= drawnAt && now - drawnAt < REDRAW_TICKS) {
             return;
@@ -69,7 +54,6 @@ final class RouteMap implements AutoCloseable {
         texture.upload();
     }
 
-    /** The view that takes in the whole route and the airliner. */
     private static MapPainter.View view(List<Vector2d> route, double x, double z) {
         double minX = x;
         double maxX = x;
@@ -85,7 +69,6 @@ final class RouteMap implements AutoCloseable {
         return new MapPainter.View((minX + maxX) / 2, (minZ + maxZ) / 2, scale, WIDTH, HEIGHT);
     }
 
-    /** Draws the map across a rectangle on a screen's face, lit at full brightness as the screen is. */
     void draw(MultiBufferSource buffers, Matrix4f matrix, double x0, double y0, double x1, double y1, float z) {
         VertexConsumer consumer = buffers.getBuffer(RenderType.text(location));
         vertex(consumer, matrix, x0, y0, z, 0, 1);

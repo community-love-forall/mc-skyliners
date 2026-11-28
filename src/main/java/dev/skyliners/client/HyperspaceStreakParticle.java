@@ -18,33 +18,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-/**
- * A streak of light of a freighter's hyperspace jump as those outside her see it (see {@link HyperspaceWakes}): it
- * shoots from where it is born the way and as fast as it was sent, bright at its head and fading to nothing along its
- * tail, for {@link #MOVE_TICKS}; its tail follows {@link #LAG} ticks behind and catches its head up where it stopped,
- * so it grows out of a point, races, and shrinks into a point again. Sent off from her hull it shoots off ahead as she
- * goes; sent in at where she comes out it rushes in and is gone into it. It glows whatever the light, widens with
- * distance so it is seen from far off, and is drawn as a band turned to face the eye along its length, not as a square.
- */
 public final class HyperspaceStreakParticle extends TextureSheetParticle {
-    /** How long its head races and how far behind its tail follows, in ticks; it lives as long as both together. */
     public static final int MOVE_TICKS = 10;
     public static final int LAG = 5;
-    /**
-     * How wide it is, in blocks, at least, and as a share of how far it is from the eye, so it is never thinner than a
-     * few pixels however far off it is seen; and how bright its tail is, as a share of its head's.
-     */
     private static final float WIDTH = 0.8F;
     private static final float WIDTH_AFAR = 0.012F;
     private static final float TAIL = 0.3F;
-    /** How many streaks in so many are cyan, the rest blue-white, as the streaks seen from inside her are. */
     private static final int CYAN_ONE_IN = 5;
     private static final int STREAK = 0xD8ECFF;
     private static final int STREAK_CYAN = 0x8CE6FF;
-    /** The share of the streaks made with the particle setting at Decreased: half; at Minimal, none. */
     private static final float DECREASED_SHARE = 0.5F;
 
-    /** Where it was born and how far it races a tick, in blocks; and the box it fills over its whole life. */
     private final Vec3 start;
     private final Vec3 speed;
     private final AABB box;
@@ -65,10 +49,6 @@ public final class HyperspaceStreakParticle extends TextureSheetParticle {
         setColor((colour >> 16 & 0xFF) / 255F, (colour >> 8 & 0xFF) / 255F, (colour & 0xFF) / 255F);
     }
 
-    /**
-     * Its head and tail, at least as far apart as it is wide so it shows as a dot of light, drawn round the eye, its
-     * corners going round anticlockwise as the eye sees them, as the game draws only the faces turned to it.
-     */
     @Override
     public void render(VertexConsumer buffer, Camera camera, float partialTicks) {
         float t = age + partialTicks;
@@ -94,18 +74,15 @@ public final class HyperspaceStreakParticle extends TextureSheetParticle {
         corner(buffer, near, side, getU0(), getV1(), alpha, light);
     }
 
-    /** One corner of its band, a side's width off its line, so textured, coloured and see-through. */
     private void corner(VertexConsumer buffer, Vector3f along, Vector3f side, float u, float v, float opacity, int light) {
         buffer.addVertex(along.x + side.x, along.y + side.y, along.z + side.z).setUv(u, v).setColor(rCol, gCol, bCol, opacity).setLight(light);
     }
 
-    /** It glows as brightly in the dark as in the light. */
     @Override
     protected int getLightColor(float partialTick) {
         return LightTexture.FULL_BRIGHT;
     }
 
-    /** The whole way it races, so it is not left out while its point of birth is out of sight. */
     @Override
     public AABB getRenderBoundingBox(float partialTicks) {
         return box;
@@ -116,11 +93,6 @@ public final class HyperspaceStreakParticle extends TextureSheetParticle {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
-    /**
-     * Makes a streak racing the way and as fast as it was sent, in blocks a tick; as the player's particle setting
-     * asks, only some of them ({@link #DECREASED_SHARE}) or none. A jump is shown to players far past the game's own
-     * limit on particles, so its setting is heeded here.
-     */
     public record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
         @Nullable
         @Override

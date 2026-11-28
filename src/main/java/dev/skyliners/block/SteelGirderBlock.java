@@ -23,17 +23,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The rocket's steel girder, and anyone's steel frame: a gunmetal I-beam that stands up as a column or lies along
- * whichever way it is put down, up the corners of her lift shaft and under her rooms' ceilings. It joins what is
- * beside it each way as a real steel frame does (see {@link Joint}). Girders end to end run on as one, so a stack of
- * them is one column with its flanges running up. Where a girder's end meets another's side, or one beam lies across
- * another, they are bolted together, and the girder met is stiffened there: a beam into a column, a corner, a tee and
- * a cross of beams each make a clean joint. A column on the ground or on a block stands on a concrete footing under a
- * bolted base plate, so it reads as a pillar, and an end against a wall or a ceiling is bolted to it by a fixing plate.
- * Its joints are set as it is put down and kept up as what is beside it changes; a girder saved before it had any
- * starts unjoined and joins up as its neighbours change.
- */
 public class SteelGirderBlock extends RotatedPillarBlock {
     private static final MapCodec<SteelGirderBlock> CODEC = simpleCodec(SteelGirderBlock::new);
     public static final EnumProperty<Joint> NORTH = EnumProperty.create("north", Joint.class);
@@ -42,7 +31,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
     public static final EnumProperty<Joint> WEST = EnumProperty.create("west", Joint.class);
     public static final EnumProperty<Joint> UP = EnumProperty.create("up", Joint.class);
     public static final EnumProperty<Joint> DOWN = EnumProperty.create("down", Joint.class);
-    /** How it joins each way, by the way. */
     public static final Map<Direction, EnumProperty<Joint>> JOINTS = Maps.immutableEnumMap(Map.of(
         Direction.NORTH, NORTH,
         Direction.EAST, EAST,
@@ -50,9 +38,7 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         Direction.WEST, WEST,
         Direction.UP, UP,
         Direction.DOWN, DOWN));
-    /** How far in from its block's sides the I-beam's flanges stop, in pixels, as its model draws them. */
     private static final double INSET = 1;
-    /** How high a column's footing stands, its concrete and base plate together, in pixels. */
     private static final double FOOTING = 4.5;
 
     private final Map<BlockState, VoxelShape> shapes;
@@ -77,13 +63,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         builder.add(AXIS, NORTH, EAST, SOUTH, WEST, UP, DOWN);
     }
 
-    /**
-     * How a girder meets what is beside it one way. At an end, it runs on into another girder or meets one's side
-     * ({@code GIRDER}), is bolted to a block whose face there is firm ({@code FIXED}: a column's footing on the ground,
-     * a fixing plate under a ceiling or against a wall), or stands free ({@code NONE}). At a side, it is met by another
-     * girder's end or crossed by a beam over or under it ({@code GIRDER}), and stiffened there; a girder lying
-     * alongside it is not joined.
-     */
     public enum Joint implements StringRepresentable {
         NONE("none"),
         GIRDER("girder"),
@@ -101,7 +80,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         }
     }
 
-    /** Put down, it joins what is already beside it each way. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState placed = super.getStateForPlacement(context);
@@ -110,22 +88,16 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return placed == null ? null : joined(placed, way -> level.getBlockState(pos.relative(way)), level, pos);
     }
 
-    /** What is beside it changing, it joins that again: a girder put down or taken away beside it, a wall built. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level,
                                      BlockPos pos, BlockPos neighbourPos) {
         return withJoint(state, direction, neighbour, level, neighbourPos);
     }
 
-    /**
-     * A girder as a blueprint lays it, joined to what the blueprint puts beside it each way, as {@code beside} gives
-     * it: with no level standing yet, a block's face counts as firm by its shape alone.
-     */
     public static BlockState joined(BlockState state, Function<Direction, BlockState> beside) {
         return joined(state, beside, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
-    /** A girder at a place in a level joined to what is beside it each way, as {@code beside} gives it. */
     private static BlockState joined(BlockState state, Function<Direction, BlockState> beside, BlockGetter level,
                                      BlockPos pos) {
         BlockState joined = state;
@@ -141,7 +113,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return state.setValue(JOINTS.get(way), joint(state.getValue(AXIS), way, beside, firm));
     }
 
-    /** How a girder lying along an axis meets a block beside it one way, whose face toward it is firm or not. */
     private static Joint joint(Direction.Axis axis, Direction way, BlockState beside, boolean firm) {
         boolean along = way.getAxis() == axis;
         if (beside.getBlock() instanceof SteelGirderBlock) {
@@ -152,12 +123,10 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return along && firm ? Joint.FIXED : Joint.NONE;
     }
 
-    /** Whether two beams one over the other cross, flange on flange, rather than lying one along the other. */
     private static boolean crossing(Direction.Axis axis, Direction way, Direction.Axis besideAxis) {
         return way.getAxis().isVertical() && axis.isHorizontal() && besideAxis.isHorizontal() && besideAxis != axis;
     }
 
-    /** Whether a girder stands on its footing: a column whose foot is on the ground or on a block. */
     private static boolean footed(BlockState state) {
         return state.getValue(AXIS) == Direction.Axis.Y && state.getValue(DOWN) == Joint.FIXED;
     }
@@ -167,19 +136,11 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return shapes.get(state);
     }
 
-    /**
-     * Every face of its block holds what is fixed to it, as it did when it was a whole block: a ladder, a button, a
-     * torch or a girder decoration goes on a girder as on a wall, though its shape is a pixel slimmer.
-     */
     @Override
     protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
         return Shapes.block();
     }
 
-    /**
-     * Its shape: the I-beam's outline along its length, out to its block's side where another girder meets it, and its
-     * footing across its block under a column that stands on one.
-     */
     private static VoxelShape shapeOf(BlockState state) {
         Direction.Axis axis = state.getValue(AXIS);
         VoxelShape shape = outline(axis, null);
@@ -191,7 +152,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return footed(state) ? Shapes.or(shape, Block.box(0, 0, 0, 16, FOOTING, 16)) : shape;
     }
 
-    /** The I-beam's outline along an axis, or the strip of it between one of its sides and its block's side. */
     private static VoxelShape outline(Direction.Axis axis, @Nullable Direction reaching) {
         double[] from = {INSET, INSET, INSET};
         double[] to = {16 - INSET, 16 - INSET, 16 - INSET};
@@ -206,11 +166,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return Block.box(from[0], from[1], from[2], to[0], to[1], to[2]);
     }
 
-    /**
-     * An end is not drawn where it runs on into another girder, where it meets one's side, under that one's joint, or
-     * where it is bolted to a block, under its plate. A girder saved before it had joints, until it joins up, still
-     * hides its end against another running the same way, as it always did.
-     */
     @Override
     protected boolean skipRendering(BlockState state, BlockState beside, Direction side) {
         Direction.Axis axis = state.getValue(AXIS);
@@ -220,7 +175,6 @@ public class SteelGirderBlock extends RotatedPillarBlock {
         return covered || super.skipRendering(state, beside, side);
     }
 
-    /** Its joints turn with it, as when the rocket is built facing another way. */
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         BlockState turned = super.rotate(state, rotation);

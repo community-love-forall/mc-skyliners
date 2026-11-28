@@ -12,11 +12,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/**
- * A parachute, packed: worn in the chest slot, it opens when its wearer jumps while falling, or by itself before the
- * ground comes up (see {@link dev.skyliners.parachute.Parachute}). Whether it is open is kept on the stack, so every
- * client sees the canopy.
- */
 public class ParachuteItem extends Item implements Equipable {
     public ParachuteItem(Properties properties) {
         super(properties.stacksTo(1));

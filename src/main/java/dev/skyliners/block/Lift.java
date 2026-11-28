@@ -18,34 +18,19 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A lift as its panels see it: one of Create's elevators, its cabin an elevator contraption riding up and down a
- * column of elevator contacts, one at each floor. A panel standing beside a landing belongs to the elevator whose
- * column of contacts is nearest it; one aboard a cabin belongs to that cabin. The floors are the contacts' names, as
- * Create's own controls list them, the top floor first; sending the cabin to one is what Create's controls do, a call
- * to that floor's contact.
- */
 public final class Lift {
-    /** How far a panel beside a landing may stand from the lift's column of contacts, across, in blocks. */
     private static final double REACH = 3;
-    /** How far the cabin may be off a floor, in blocks, and still be standing there rather than on its way. */
     private static final double ARRIVED = 0.25;
 
     private Lift() {
     }
 
-    /** A floor, by the height of its contact and the short and long names it was given there. */
     public record Floor(int y, String shortName, String longName) {
     }
 
-    /**
-     * What a panel shows of a lift: its floors, the top one first; which of them the cabin is at or nearest; which it
-     * has been sent to, or -1 for none; and whether it is on its way up (1), down (-1) or standing (0).
-     */
     public record View(List<Floor> floors, int at, int target, int heading) {
     }
 
-    /** The cabin of the elevator whose column a panel standing at this spot in the level is beside, or null. */
     @Nullable
     public static AbstractContraptionEntity beside(Level level, BlockPos pos) {
         AbstractContraptionEntity nearest = null;
@@ -61,10 +46,6 @@ public final class Lift {
         return nearest;
     }
 
-    /**
-     * The cabin a panel drawn on a moving contraption rides in, or null: on the client, the cabin whose blocks the panel
-     * is drawn among.
-     */
     @Nullable
     public static AbstractContraptionEntity aboard(Level level, BlockEntity panel) {
         for (AbstractContraptionEntity cabin : cabins(level)) {
@@ -75,7 +56,6 @@ public final class Lift {
         return null;
     }
 
-    /** Every elevator cabin loaded in the level, standing or moving. */
     private static List<AbstractContraptionEntity> cabins(Level level) {
         Map<Integer, WeakReference<AbstractContraptionEntity>> loaded = ContraptionHandler.loadedContraptions.get(level);
         List<AbstractContraptionEntity> cabins = new ArrayList<>();
@@ -92,7 +72,6 @@ public final class Lift {
         return (ElevatorContraption) cabin.getContraption();
     }
 
-    /** The lift's floors as Create names them, the top one first. */
     public static List<Floor> floors(AbstractContraptionEntity cabin) {
         List<Floor> floors = new ArrayList<>();
         for (IntAttached<Couple<String>> named : elevator(cabin).namesList) {
@@ -101,10 +80,6 @@ public final class Lift {
         return floors;
     }
 
-    /**
-     * The lift as a panel on the client shows it this frame: the cabin's contact as high as the cabin is drawn, the
-     * floor it was last sent to as the client was told.
-     */
     public static View view(AbstractContraptionEntity cabin, float partialTick) {
         ElevatorContraption elevator = elevator(cabin);
         List<Floor> floors = floors(cabin);
@@ -123,10 +98,6 @@ public final class Lift {
         return new View(floors, at, targetIndex, heading);
     }
 
-    /**
-     * Sends the cabin to a floor, as Create's own controls do, by calling it to that floor's contact: on the server,
-     * and only to a floor of the lift's that its rope reaches. Whether it was sent.
-     */
     public static boolean send(Level level, AbstractContraptionEntity cabin, Floor floor) {
         if (level.isClientSide) {
             return false;

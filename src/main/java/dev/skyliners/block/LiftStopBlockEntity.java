@@ -13,13 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What a lift's board or call button knows of its lift: its machine, as an offset from it, and the landing it stands
- * at, both set as the ship is built and sent to the clients, which draw the board from the machine (see
- * {@link LiftMachineBlockEntity}).
- */
 public abstract class LiftStopBlockEntity extends BlockEntity {
-    /** Its lift's machine, as an offset from it; null for one not built with one. */
     @Nullable
     private BlockPos machine;
     private int landing;
@@ -28,7 +22,6 @@ public abstract class LiftStopBlockEntity extends BlockEntity {
         super(type, pos, state);
     }
 
-    /** Set as the ship is built: its lift's machine as an offset from it, turned as she was placed, and its landing. */
     public void configure(BlockPos machineOffset, int at, Rotation turn) {
         machine = machineOffset.rotate(turn);
         landing = at;
@@ -38,12 +31,10 @@ public abstract class LiftStopBlockEntity extends BlockEntity {
         }
     }
 
-    /** The landing it stands at. */
     public int landing() {
         return landing;
     }
 
-    /** Its lift's machine, if it is loaded, on either side. */
     @Nullable
     public LiftMachineBlockEntity lift() {
         if (machine == null || level == null) {

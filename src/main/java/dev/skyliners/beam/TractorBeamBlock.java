@@ -29,27 +29,15 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A tractor beam (see {@link TractorBeamBlockEntity}): a gunmetal housing ringed in hazard stripes round a wide round
- * lens, hung under a ceiling as the freighter's is under her belly, its lens looking down, or standing on a floor, its
- * lens looking up. Use it, or give it a redstone pulse, to switch it on or off: lit, its lens glows green and a beam of
- * green light shines out of it, rings of light rising up it, humming, and it carries whatever it carries up along it.
- * Hung, its beam reaches down to the ground; standing, a dozen blocks up. MOUNT is how it is put up, LIT whether it
- * shines and POWERED whether it has a redstone signal.
- */
 public class TractorBeamBlock extends BaseEntityBlock {
     private static final MapCodec<TractorBeamBlock> CODEC = simpleCodec(TractorBeamBlock::new);
     public static final EnumProperty<Mount> MOUNT = Mount.property(Mount.CEILING, Mount.FLOOR);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** How far from its block's middle its lens is, toward the way it looks, in blocks: its rim's face, as drawn. */
     static final double LENS_OUT = 1.5 / 16;
-    /** How brightly its lens glows while lit, in light levels. */
     public static final int GLOW = 12;
-    /** Its housing hung under a ceiling: its mounting plate, its body and the rim round its lens. */
     private static final VoxelShape HUNG = Shapes.or(Block.box(1, 14, 1, 15, 16, 15), Block.box(3, 9, 3, 13, 14, 13),
         Block.box(2, 6.5, 2, 14, 9, 14));
-    /** The same standing on a floor, upside down. */
     private static final VoxelShape STANDING = Shapes.or(Block.box(1, 0, 1, 15, 2, 15), Block.box(3, 2, 3, 13, 7, 13),
         Block.box(2, 7, 2, 14, 9.5, 14));
 
@@ -78,7 +66,6 @@ public class TractorBeamBlock extends BaseEntityBlock {
         return state.getValue(MOUNT) == Mount.CEILING ? HUNG : STANDING;
     }
 
-    /** Hung under the ceiling or stood on the floor the player puts it against (see {@link Mounting}), dark. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -99,7 +86,6 @@ public class TractorBeamBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A redstone pulse switches it as a hand does, once as its signal comes on. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbour, BlockPos from, boolean moved) {
         if (!(level instanceof ServerLevel server)) {
@@ -115,7 +101,6 @@ public class TractorBeamBlock extends BaseEntityBlock {
         }
     }
 
-    /** Taken away while lit, it lets go of whatever it holds, gently, and puts its pad out. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moved) {
         boolean goneLit = !now.is(this) && state.getValue(LIT);

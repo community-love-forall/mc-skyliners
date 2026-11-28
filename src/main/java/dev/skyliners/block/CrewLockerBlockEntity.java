@@ -20,11 +20,6 @@ import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What is stowed in a flight crew locker: a row of a chest's slots, room for the pilots' helmets and caps and a little
- * more. Its door swings open, with the clank of a light metal cabinet, while anyone looks in, and shuts behind the
- * last of them.
- */
 public class CrewLockerBlockEntity extends RandomizableContainerBlockEntity {
     private static final int SLOTS = 9;
     private static final float VOLUME = 0.6F;

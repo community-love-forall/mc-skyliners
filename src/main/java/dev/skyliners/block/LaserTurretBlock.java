@@ -23,24 +23,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
-/**
- * A laser path clearer's turret, in the underside of the nose, the belly or a wing: the skin with a hatch in it,
- * behind which the turret waits; armed from the flight deck, it drops out and fires along the airliner's flight path
- * (see {@link LaserTurretBlockEntity}). FACING is the way the nose points. PART is what the state looks like (see
- * {@link Part}): only the hatch is ever placed.
- */
 public class LaserTurretBlock extends BaseEntityBlock {
     private static final MapCodec<LaserTurretBlock> CODEC = simpleCodec(LaserTurretBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
 
-    /**
-     * What a state of the turret looks like: the belly's skin with its hatch, the block as placed, or one of the two
-     * parts of the turret out of its hatch, which its renderer draws below the block, turned toward where it fires:
-     * its head, a housing on a stalk that swings round, and its barrel, which swings with the head and tilts up and
-     * down. Blocks saved before the turret turned have a gun property instead, always false: it is dropped as they
-     * load, and they come back as the hatch.
-     */
     public enum Part implements StringRepresentable {
         HATCH,
         HEAD,
@@ -67,7 +54,6 @@ public class LaserTurretBlock extends BaseEntityBlock {
         builder.add(FACING, PART);
     }
 
-    /** Put down by hand, the nose is the way whoever puts it down faces, so it fires that way. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());

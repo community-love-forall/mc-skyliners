@@ -28,10 +28,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A signal flare stuck in the ground, burning: it marks a drop zone with a tall column of coloured smoke for three
- * minutes, then burns out (see {@link SignalFlareBlockEntity}). Use a dye on it to colour the smoke.
- */
 public class SignalFlareBlock extends BaseEntityBlock {
     private static final MapCodec<SignalFlareBlock> CODEC = simpleCodec(SignalFlareBlock::new);
     private static final VoxelShape SHAPE = Block.box(6.5, 0, 6.5, 9.5, 7, 9.5);
@@ -55,7 +51,6 @@ public class SignalFlareBlock extends BaseEntityBlock {
         return SHAPE;
     }
 
-    /** Stuck in solid ground, and gone if the ground goes. */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP);

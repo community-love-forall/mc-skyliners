@@ -20,13 +20,8 @@ import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What is stowed in a galley unit: a chest's three rows of slots, as much as the cupboard it stands in for in the
- * galley held. Its latch clacks open as the first one looks in, and shut behind the last.
- */
 public class GalleyUnitBlockEntity extends RandomizableContainerBlockEntity {
     private static final int ROWS = 3;
-    /** The latch's clack: an iron trapdoor's, quieter and higher, a small metal catch. */
     private static final float VOLUME = 0.5F;
     private static final float PITCH = 1.4F;
 

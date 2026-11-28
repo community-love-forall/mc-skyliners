@@ -8,10 +8,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * Opens the player's parachute when they press jump while falling with one packed on: asks the server, and opens it
- * on this side straight away so the canopy catches them without waiting for the answer.
- */
 public final class ParachuteControls {
     private static boolean wasJumping;
 

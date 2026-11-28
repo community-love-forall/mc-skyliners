@@ -20,14 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A Christening Bottle: wine in green glass under gold foil, a ribbon round its neck, named at an anvil with the
- * name the zeppelin is to be given. Swung at her nose (see {@link Christening}) it breaks there and christens her,
- * from close by or from the ground under her nose high overhead, for it reaches far; anywhere else on her it only
- * clinks, and whoever swung it is told where it should go.
- */
 public class ChristeningBottleItem extends Item {
-    /** How far it reaches when swung at a nose, in blocks: from the ground up to a zeppelin's nose and then some. */
     private static final double REACH = 64;
 
     public ChristeningBottleItem(Properties properties) {
@@ -52,7 +45,6 @@ public class ChristeningBottleItem extends Item {
         return new InteractionResultHolder<>(swing(level, player, bottle, hit), bottle);
     }
 
-    /** Swings it at a block: broken on a zeppelin's nose, she is christened and it is gone. */
     private static InteractionResult swing(Level level, @Nullable Player player, ItemStack bottle, BlockHitResult hit) {
         if (player == null) {
             return InteractionResult.PASS;

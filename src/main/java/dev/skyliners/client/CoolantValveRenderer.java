@@ -11,15 +11,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Draws the coolant valve's wheel and gauge (see {@link CoolantValveBlock}), drawn as for a valve facing north: a big
- * red wheel, its rim, four spokes and a hub, on the end of its pipe, turned a quarter for each step of pressure; and
- * over it a round-faced gauge, a band of green, yellow and red across its top and a black needle swinging from green to
- * red as the pressure rises, both eased toward the pressure (see {@link CoolantValveBlockEntity}). Left out while out
- * of sight.
- */
 public class CoolantValveRenderer implements BlockEntityRenderer<CoolantValveBlockEntity> {
-    /** Where the wheel turns, its middle, in blocks from the block's corner as drawn facing north; and its size. */
     private static final float WHEEL_X = 0.5F;
     private static final float WHEEL_Y = 6.5F / 16;
     private static final float WHEEL_Z = 8.6F / 16;
@@ -28,16 +20,13 @@ public class CoolantValveRenderer implements BlockEntityRenderer<CoolantValveBlo
     private static final int RIM_PIECES = 12;
     private static final float SPOKE = 0.03F;
     private static final float HUB = 0.06F;
-    /** Where the gauge's face is, its middle, as drawn facing north; and its size, and its needle's length. */
     private static final float GAUGE_X = 10F / 16;
     private static final float GAUGE_Y = 12.5F / 16;
     private static final float GAUGE_Z = 13.8F / 16;
     private static final float GAUGE_HALF = 2.6F / 16;
     private static final float NEEDLE = 2.1F / 16;
     private static final float NEEDLE_WIDE = 0.25F / 16;
-    /** How far either side of upright the needle swings, from no pressure to full, in degrees. */
     private static final float NEEDLE_SWING = 70;
-    /** How much of the way to the pressure the wheel and needle come each tick. */
     private static final double EASE = 0.15;
     private static final int RED = 0xFFC62A22;
     private static final int RED_DARK = 0xFF8A1A14;
@@ -45,7 +34,6 @@ public class CoolantValveRenderer implements BlockEntityRenderer<CoolantValveBlo
     private static final int GAUGE_RIM = 0xFF5A5F66;
     private static final int[] BAND = {0xFF3CB44A, 0xFFE8C438, 0xFFD8342A};
     private static final int NEEDLE_COLOUR = 0xFF1A1A1A;
-    /** How thin the drawn faces stand proud of what they lie on, in blocks. */
     private static final float PROUD = 0.004F;
 
     @Override
@@ -64,7 +52,6 @@ public class CoolantValveRenderer implements BlockEntityRenderer<CoolantValveBlo
         pose.popPose();
     }
 
-    /** The wheel, turned a quarter for each step of pressure: its rim in pieces, four spokes and its hub. */
     private static void wheel(PoseStack pose, VertexConsumer consumer, int light, float turns) {
         pose.pushPose();
         pose.translate(WHEEL_X, WHEEL_Y, WHEEL_Z);
@@ -82,7 +69,6 @@ public class CoolantValveRenderer implements BlockEntityRenderer<CoolantValveBlo
         pose.popPose();
     }
 
-    /** The gauge: its rim and face, its band of green, yellow and red, and its needle swung as far as the pressure. */
     private static void gauge(PoseStack pose, VertexConsumer consumer, int light, float share) {
         pose.pushPose();
         pose.translate(GAUGE_X, GAUGE_Y, GAUGE_Z);

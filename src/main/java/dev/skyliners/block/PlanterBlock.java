@@ -32,17 +32,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A slim white planter for the cabin, its back to the wall, planted with PLANT: low clipped greenery, the same in
- * flower, or a stand of bamboo canes up to the top of the block with tufts of leaves. Use a fern or leaves on it to
- * plant greenery, a small flower for flowers and bamboo for bamboo, the plant used up (unless in creative mode); taken
- * up, it keeps what is planted in it. FACING is the way its front faces, away from the wall behind it.
- */
 public class PlanterBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<PlanterBlock> CODEC = simpleCodec(PlanterBlock::new);
     public static final EnumProperty<Plant> PLANT = EnumProperty.create("plant", Plant.class);
 
-    /** What grows in it, and how high, in pixels; its item's looks follow this order. */
     public enum Plant implements StringRepresentable {
         GREENERY(12.5),
         FLOWERS(12.5),
@@ -60,7 +53,6 @@ public class PlanterBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /** The planter box facing north, its back against the south side of the block, and what grows over it. */
     private static final Map<Plant, Map<Direction, VoxelShape>> SHAPES = Map.of(
         Plant.GREENERY, shapes(Plant.GREENERY),
         Plant.FLOWERS, shapes(Plant.FLOWERS),
@@ -86,12 +78,10 @@ public class PlanterBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, PLANT);
     }
 
-    /** A planter of this block with the plant in it, its front facing the way given, as the blueprints put one in. */
     public static BlockState planted(Block planter, Plant plant, Direction facing) {
         return planter.defaultBlockState().setValue(PLANT, plant).setValue(FACING, facing);
     }
 
-    /** Its front toward whoever puts it down, its back to the wall they face. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -102,7 +92,6 @@ public class PlanterBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(PLANT)).get(state.getValue(FACING));
     }
 
-    /** A plant used on it is planted in it instead of what grew there, if it is not that already. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         Plant plant = plantOf(stack);
@@ -117,7 +106,6 @@ public class PlanterBlock extends HorizontalDirectionalBlock {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The plant an item plants, or null if it is none. */
     @Nullable
     private static Plant plantOf(ItemStack stack) {
         if (stack.is(Items.BAMBOO)) {
@@ -129,7 +117,6 @@ public class PlanterBlock extends HorizontalDirectionalBlock {
         return stack.is(Items.FERN) || stack.is(ItemTags.LEAVES) ? Plant.GREENERY : null;
     }
 
-    /** A planter with what grows in it, the way one broken comes back; plain greenery is left off, so they stack. */
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
         ItemStack stack = new ItemStack(this);

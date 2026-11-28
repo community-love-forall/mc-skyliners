@@ -34,32 +34,19 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The club's fog machine: a black flight case on the floor by the DJ deck, a chrome nozzle at its front and a light on
- * its top that says how it stands (FOG). Ready, the light is green. Pressed, it hisses and pumps a stream of thick fog
- * out of its nozzle for five seconds, its nozzle glowing and its light white, the fog rolling out over the dance floor
- * and hanging in the disco balls' light (drawn on the client, see {@link FogMachineBlockEntity}); then it heats up
- * again, its light amber, and a beep says when it is ready. Pressed before then, it only clicks. FACING is the way its
- * nozzle points.
- */
 public class FogMachineBlock extends BaseEntityBlock {
     private static final MapCodec<FogMachineBlock> CODEC = simpleCodec(FogMachineBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<Fog> FOG = EnumProperty.create("fog", Fog.class);
-    /** How long it pumps fog for and how long it takes to heat up again after, in ticks. */
     private static final int FOG_TICKS = 100;
     private static final int HEAT_TICKS = 160;
-    /** How loud its click is when pressed while busy, and its beep as it is ready again, and the beep's pitch. */
     private static final float BUSY_VOLUME = 0.4F;
     private static final float READY_VOLUME = 0.5F;
     private static final float READY_PITCH = 1.6F;
-    /** How bright it glows while it pumps fog, in light levels: its nozzle lit; otherwise only its little light. */
     private static final int FOGGING_GLOW = 8;
     private static final int IDLE_GLOW = 2;
-    /** Facing north: the case on the floor, its nozzle at its front. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Block.box(2, 0, 1, 14, 8.5, 15));
 
-    /** How the fog machine stands. */
     public enum Fog implements StringRepresentable {
         READY,
         FOGGING,
@@ -86,7 +73,6 @@ public class FogMachineBlock extends BaseEntityBlock {
         builder.add(FACING, FOG);
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -102,7 +88,6 @@ public class FogMachineBlock extends BaseEntityBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Turned with the rocket as she is built facing another way, its nozzle and its fog with it. */
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
@@ -113,16 +98,10 @@ public class FogMachineBlock extends BaseEntityBlock {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
-    /** How bright it glows: its nozzle lit while it pumps fog, only its little light otherwise. */
     public static int glow(BlockState state) {
         return state.getValue(FOG) == Fog.FOGGING ? FOGGING_GLOW : IDLE_GLOW;
     }
 
-    /**
-     * Pumps fog when ready, each client starting its hiss as it sees that (see {@link FogMachineBlockEntity}); while it
-     * pumps or heats up, only a click, or its next step at once where that was lost, as when the rocket was assembled
-     * in the middle of one.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level instanceof ServerLevel server) || player.isSpectator()) {
@@ -138,7 +117,6 @@ public class FogMachineBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** Done pumping, it heats up again; heated, it is ready, with a beep. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         switch (state.getValue(FOG)) {
@@ -161,7 +139,6 @@ public class FogMachineBlock extends BaseEntityBlock {
         return new FogMachineBlockEntity(pos, state);
     }
 
-    /** The fog it pumps out, on the client; on the server, its next step kept to where it was lost. */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

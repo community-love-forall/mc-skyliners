@@ -25,15 +25,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The horn cord in the zeppelin's control car: a rope hanging from the ceiling with a wooden handle on its end. Pulled,
- * it hangs lower for a moment, the handle drawn down, and the zeppelin's horn sounds (see {@link ShipHorn}); it springs
- * back up as the blast dies away, and can be pulled again. PULLED is whether it is drawn down.
- */
 public class HornCordBlock extends Block {
     private static final MapCodec<HornCordBlock> CODEC = simpleCodec(HornCordBlock::new);
     public static final BooleanProperty PULLED = BlockStateProperties.POWERED;
-    /** How long it stays drawn down, in ticks: as long as the blast lasts. */
     private static final int HELD = 40;
     private static final VoxelShape HANGING = Shapes.or(Block.box(7.5, 5, 7.5, 8.5, 16, 8.5), Block.box(5, 2, 7, 11, 5, 9));
     private static final VoxelShape DRAWN = Shapes.or(Block.box(7.5, 3, 7.5, 8.5, 16, 8.5), Block.box(5, 0, 7, 11, 3, 9));
@@ -43,7 +37,6 @@ public class HornCordBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(PULLED, false));
     }
 
-    /** Hung only from a ceiling, as it is drawn: put down on a floor, its cord hung from nothing. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -79,7 +72,6 @@ public class HornCordBlock extends Block {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Let go, it springs back up. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(PULLED)) {

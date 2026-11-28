@@ -39,31 +39,14 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The lit WC sign high up in the cabin, as an airliner has them on its bulkheads and over its aisles: a slim off-white
- * lightbox with a dark face, on which an arrow shows the way to the WC and a toilet beside it glows green while one of
- * the WCs it shows is free, or red, someone sitting on it, while every one of them is taken (see
- * {@link OverheadWcSignBlockEntity}). Pictures only, so it needs no reading. FACING is the way its face looks; HANGING,
- * whether it hangs on two short rods from the block over it rather than standing out from a wall; STANDING, whether it
- * stands on the floor instead, a free-standing sign on two short posts over their feet, as its rods would hold it from
- * below (never both: a sign that hangs hangs, whatever STANDING says). Use it with an empty hand for the next arrow,
- * sneaking for the one before; taken down, or picked, it keeps its arrow.
- */
 public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<OverheadWcSignBlock> CODEC = simpleCodec(OverheadWcSignBlock::new);
     public static final BooleanProperty HANGING = BooleanProperty.create("hanging");
-    /** Whether the sign stands on the floor; one saved before it could is where HANGING says. */
     public static final BooleanProperty STANDING = BooleanProperty.create("standing");
     public static final EnumProperty<Arrow> ARROW = EnumProperty.create("arrow", Arrow.class);
     public static final BooleanProperty OCCUPIED = WcSignBlock.OCCUPIED;
-    /** The arrow a sign shows when nothing says which: straight on. */
     private static final Arrow DEFAULT = Arrow.AHEAD;
-    /** The click of a new arrow going in: an item frame's turn, a little higher, as the bulkhead signs' pictures. */
     private static final float CHANGE_PITCH = 1.3F;
-    /**
-     * Facing north: the lightbox against the south side of the block, or hanging in its middle from rods to its top, or
-     * standing in its middle, two pixels higher, on its posts and their feet.
-     */
     private static final Map<Direction, VoxelShape> ON_WALL = TurnedShapes.of(Block.box(0, 2, 13, 16, 14, 16));
     private static final Map<Direction, VoxelShape> HUNG = TurnedShapes.of(Block.box(0, 2, 6.5, 16, 16, 9.5));
     private static final Map<Direction, VoxelShape> ON_FLOOR = TurnedShapes.of(Shapes.or(
@@ -72,7 +55,6 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
         Block.box(1, 0, 5.5, 5, 1, 10.5), Block.box(11, 0, 5.5, 15, 1, 10.5), Block.box(5, 0, 7.5, 11, 0.5, 8.5)
     ));
 
-    /** Which way the arrow points, seen from in front; in the order using it goes through them, as its item's looks. */
     public enum Arrow implements StringRepresentable {
         AHEAD, LEFT, RIGHT, DOWN, NONE;
 
@@ -81,13 +63,11 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
             return name().toLowerCase(Locale.ROOT);
         }
 
-        /** The arrow so many steps on, round to the first after the last. */
         Arrow step(int steps) {
             Arrow[] all = values();
             return all[Math.floorMod(ordinal() + steps, all.length)];
         }
 
-        /** The arrow as a mirror shows it: left and right swapped. */
         Arrow mirrored() {
             return this == LEFT ? RIGHT : this == RIGHT ? LEFT : this;
         }
@@ -109,11 +89,6 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
         builder.add(FACING, HANGING, STANDING, ARROW, OCCUPIED);
     }
 
-    /**
-     * Against the side of a block it stands out from it, facing away; under one it hangs from it, and on the floor it
-     * stands on its posts, facing whoever puts it up (see {@link Mounting}). Its arrow is the one it was taken down or
-     * picked with.
-     */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction toward = Mounting.support(context, EnumSet.allOf(Mount.class));
@@ -126,7 +101,6 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
             .setValue(HANGING, mount == Mount.CEILING).setValue(STANDING, mount == Mount.FLOOR);
     }
 
-    /** Put up by hand, it shows the WCs whose signs are round it. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
@@ -141,16 +115,11 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
         return shapes.get(state.getValue(FACING));
     }
 
-    /** Whatever is in hand is used as it would be anywhere, a block put against the sign; only an empty hand turns it. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         return stack.isEmpty() ? ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
     }
 
-    /**
-     * The next arrow goes in, or sneaking the one before. A sign that shows no WC yet (put up before any WC sign round
-     * it) looks for them again.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide) {
@@ -164,16 +133,11 @@ public class OverheadWcSignBlock extends HorizontalDirectionalBlock implements E
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Mirrored, it faces the mirrored way and its arrow points the other way across. */
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return super.mirror(state, mirror).setValue(ARROW, mirror == Mirror.NONE ? state.getValue(ARROW) : state.getValue(ARROW).mirrored());
     }
 
-    /**
-     * Itself, with its arrow: the arrow rides along as the block state to put it down with (the loot table keeps it the
-     * same way), left off for the first, so those stack with new ones.
-     */
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
         ItemStack stack = new ItemStack(this);

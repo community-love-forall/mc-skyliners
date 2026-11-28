@@ -26,15 +26,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The flight crew's locker on the flight deck: a slim cabinet of brushed grey-blue panels with a pilot's cap on its
- * door, where the pilots stow their helmets and caps. A small container, its door shown swung open while anyone looks
- * in (see {@link CrewLockerBlockEntity}). FACING is the way its door faces, its back to the wall.
- */
 public class CrewLockerBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CrewLockerBlock> CODEC = simpleCodec(CrewLockerBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    /** Facing north, its back to the south side of the block: the cabinet half a block deep and its door on the front. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Block.box(1, 0, 8, 15, 16, 16));
 
     public CrewLockerBlock(Properties properties) {

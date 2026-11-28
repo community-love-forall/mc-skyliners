@@ -24,42 +24,19 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * What the airstairs are walked on, as they run out and once down: blocks the airstair controller lays under the flight
- * its renderer draws (see {@link AirstairBlockEntity}, and a zeppelin's and a rocket's {@link BoardingAirstairs}), so
- * the stairs are walked like any others. A STEP is shaped like a stair, its two half steps rising toward FACING, the
- * way up to the door; a GUARD stands on a step at either side of the flight and holds the handrail's thin wall along
- * its EDGE (left or right, seen climbing), so nobody walks off the side; a FOOT, under an assembled airliner, is a thin
- * plate one block further out and down than the bottom step, at the top of its block, half way between the ground and
- * the bottom tread (see {@link AirstairBlockEntity}). All are drawn by nothing and cannot be aimed at, mined or blown
- * up: only the controller places them and takes them away. A step or foot no controller holds any more (left standing
- * in the world when an airliner was assembled and flew off with its stairs out) takes itself away, and the guard on a
- * step goes with it.
- */
 public class AirstairStepBlock extends Block {
     private static final MapCodec<AirstairStepBlock> CODEC = simpleCodec(AirstairStepBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
     public static final EnumProperty<Edge> EDGE = EnumProperty.create("edge", Edge.class);
-    /** How thick the handrail's wall is, in sixteenths. */
     private static final int RAIL = 2;
     private static final Map<Direction, VoxelShape> STEP = TurnedShapes.of(Shapes.or(box(0, 0, 0, 16, 8, 16), box(0, 8, 0, 16, 16, 8)));
     private static final Map<Direction, VoxelShape> LEFT_RAIL = TurnedShapes.of(box(0, 0, 0, RAIL, 16, 16));
     private static final Map<Direction, VoxelShape> RIGHT_RAIL = TurnedShapes.of(box(16 - RAIL, 0, 0, 16, 16, 16));
-    /**
-     * The foot's plate, at the top of its block: as thin as it may be, half a sixteenth, so that it stands clear of the
-     * ground under it and the airliner never comes to rest on it.
-     */
     private static final VoxelShape FOOT = box(0, 15.5, 0, 16, 16, 16);
-    /** How far a lone step looks up the flight for its top, in blocks: further than any airliner's stairs reach. */
     private static final int LONGEST_FLIGHT = 64;
-    /**
-     * How far from the doorway at the top of its column of the flight it looks for the controller, in blocks: as far as
-     * a rocket's stairs button stands beside her door from the door's far column.
-     */
     private static final int CONTROLLER_REACH = 4;
 
-    /** A step of the flight, the guard over one at its side, or the foot below the bottom step. */
     public enum Part implements StringRepresentable {
         STEP, GUARD, FOOT;
 
@@ -69,7 +46,6 @@ public class AirstairStepBlock extends Block {
         }
     }
 
-    /** Which side of the flight a guard's wall is on, seen climbing; a step has none. */
     public enum Edge implements StringRepresentable {
         NONE, LEFT, RIGHT;
 
@@ -88,17 +64,14 @@ public class AirstairStepBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PART, Part.STEP).setValue(EDGE, Edge.NONE));
     }
 
-    /** A step of a flight climbing toward {@code up}. */
     public static BlockState step(BlockState base, Direction up) {
         return base.setValue(FACING, up).setValue(PART, Part.STEP).setValue(EDGE, Edge.NONE);
     }
 
-    /** The foot below the bottom step of a flight climbing toward {@code up}. */
     public static BlockState foot(BlockState base, Direction up) {
         return base.setValue(FACING, up).setValue(PART, Part.FOOT).setValue(EDGE, Edge.NONE);
     }
 
-    /** The guard over a step of a flight climbing toward {@code up}, its wall on the given side. */
     public static BlockState guard(BlockState base, Direction up, Edge edge) {
         return base.setValue(FACING, up).setValue(PART, Part.GUARD).setValue(EDGE, edge);
     }
@@ -118,7 +91,6 @@ public class AirstairStepBlock extends Block {
         return RenderShape.INVISIBLE;
     }
 
-    /** Nothing to aim at: clicks go through to whatever is behind, as they would through the drawn stairs' gaps. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.empty();
@@ -140,10 +112,6 @@ public class AirstairStepBlock extends Block {
         };
     }
 
-    /**
-     * A step or the foot is solid ground to anything finding its way, as a stair is, so villagers walk up the flight to
-     * the door; a guard is open air but for its wall at the edge.
-     */
     @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) {
         return state.getValue(PART) == Part.GUARD && type != PathComputationType.WATER;
@@ -159,7 +127,6 @@ public class AirstairStepBlock extends Block {
         return 1.0F;
     }
 
-    /** A guard goes with the step it stands on. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(PART) == Part.GUARD && direction == Direction.DOWN && !isStep(neighbor)) {
@@ -173,12 +140,6 @@ public class AirstairStepBlock extends Block {
         return state.getValue(PART) != Part.GUARD;
     }
 
-    /**
-     * Now and then a step or the foot makes sure it is still some controller's: it follows the flight up to its top
-     * and looks round the doorway there for the controller of airstairs that are down (see {@link Airstairs}); with
-     * none, it is a leftover, and goes. Where that part of the world is not loaded it waits: the box round the doorway
-     * spans at most two chunks each way, so its four corners say whether all of it is.
-     */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         BlockPos top = pos;
@@ -215,7 +176,6 @@ public class AirstairStepBlock extends Block {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
-    /** Mirrored, the flight still climbs the same way along it, but its left and right swap. */
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING))).setValue(EDGE, state.getValue(EDGE).mirrored());

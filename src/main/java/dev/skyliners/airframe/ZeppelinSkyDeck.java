@@ -8,26 +8,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The Sky Shaft and the Sky Deck: a climbing rope up from the gangway, beside it where a ring stands between two gas
- * cells' rounded ends, inside a cage of girders all the way up past the glowing cells, out through a hatch in the crown
- * onto a railed deck on top of the zeppelin, standing on a base of her cover carried up to it from the crown, with a
- * lamp at each corner and a mast whose red beacon blinks over it. Standing on top of a flying airship is the point. The
- * rope hangs from a gantry over the hatch, so it can be climbed until the deck is underfoot, and stepped off fore or
- * aft. A rope can be fallen down safely, as a ladder can: climbing slows the fall, and nothing is hurt landing in it;
- * nothing bumps into it either, so the shaft is wide enough to climb. All of it is this mod's own blocks, joined face
- * to face from the gangway to the deck, so it is assembled with the zeppelin.
- */
 final class ZeppelinSkyDeck implements ZeppelinPiece {
-    /** Which ring the shaft climbs at: the one just aft of the hull's middle, aft of the decks. */
     private static final int SHAFT_RING = 9;
-    /** How far out from the middle the rope hangs, in blocks: beside the gangway, past its rail. */
     private static final int ROPE_OUT = 2;
-    /** How far the deck reaches either way from the middle and from the shaft's ring, in blocks. */
     private static final int DECK_HALF = 3;
-    /** How high over the deck the gantry's beam is, in blocks, the rope hanging from it: over a climber's head. */
     private static final int GANTRY_HEIGHT = 4;
-    /** How tall the mast stands over the deck under its beacon, in blocks, and how far in from the deck's corner. */
     private static final int MAST_HEIGHT = 3;
     private static final int MAST_IN = 1;
 
@@ -37,17 +22,14 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         this.layout = layout;
     }
 
-    /** The row along the hull the deck is laid round, at the shaft's ring. */
     static int station(ZeppelinLayout layout) {
         return (int) Math.floor(ringAt(SHAFT_RING) * layout.scale());
     }
 
-    /** The deck's front edge, its row nearest the bow. */
     static int front(ZeppelinLayout layout) {
         return station(layout) - DECK_HALF;
     }
 
-    /** The row the deck's grating is laid in, once it is laid: the topmost of the zeppelin over its middle. */
     static int floor(ZeppelinLayout layout) {
         int y = layout.axis() + (int) Math.ceil(RADIUS * layout.scale()) + GANTRY_HEIGHT;
         while (y > layout.axis() && layout.stateAt(0, y, station(layout)).isAir()) {
@@ -56,18 +38,15 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         return y;
     }
 
-    /** Where the beacon on the mast's top is, once the deck is laid. */
     static BlockPos beacon(ZeppelinLayout layout) {
         return new BlockPos(-DECK_HALF + MAST_IN, floor(layout) + MAST_HEIGHT + 1, station(layout) - DECK_HALF + MAST_IN);
     }
 
-    /** Round the ring it climbs at, wherever it stands at the size; the deck itself a player's size. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
     }
 
-    /** Lays the shaft and the deck, once the gangway it starts from is laid. */
     @Override
     public void build() {
         int z = station(layout);
@@ -84,7 +63,6 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         mast(z, deck);
     }
 
-    /** The row the deck is laid in: the first open air above the crown over the gangway. */
     private int deckRow(int z, int walkway) {
         int y = walkway + 1;
         while (!layout.isOpen(0, y, z) || layout.inHull(0, y, z)) {
@@ -93,7 +71,6 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         return y;
     }
 
-    /** The deck's grating on the crown, a lamp let into each corner, and its rail round the edge. */
     private void deckFloor(int z, int deck, BlockState catwalk) {
         BlockState lamp = SkylinersRegistry.CABIN_LIGHT.get().defaultBlockState();
         for (int x = -DECK_HALF; x <= DECK_HALF; x++) {
@@ -110,10 +87,6 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         }
     }
 
-    /**
-     * The deck's base: the cover carried up from the crown under every block of the deck but the rope's, which climbs
-     * up through it (see {@link ZeppelinLayout#coverUnder}).
-     */
     private void base(int z, int deck) {
         for (BlockPos at : BlockPos.betweenClosed(-DECK_HALF, deck, z - DECK_HALF, DECK_HALF, deck, z + DECK_HALF)) {
             if (at.getX() != ROPE_OUT || at.getZ() != z) {
@@ -122,7 +95,6 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         }
     }
 
-    /** The gantry over the hatch: a post either side of it and the beam across them, which the rope hangs from. */
     private void gantry(int z, int deck) {
         BlockState girder = SkylinersRegistry.ZEPPELIN_GIRDER.get().defaultBlockState();
         for (int y = deck + 1; y < deck + GANTRY_HEIGHT; y++) {
@@ -134,7 +106,6 @@ final class ZeppelinSkyDeck implements ZeppelinPiece {
         }
     }
 
-    /** The mast at the deck's forward port corner, a red beacon blinking at its top. */
     private void mast(int z, int deck) {
         int x = -DECK_HALF + MAST_IN;
         int along = z - DECK_HALF + MAST_IN;

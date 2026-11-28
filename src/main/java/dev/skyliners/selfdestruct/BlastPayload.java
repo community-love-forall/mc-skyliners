@@ -7,10 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * Sent to each player near a ship blowing up (see {@link Blast}): how hard their view shakes, from 0 to 1, by how
- * near they are, and how bright the white flash is for them, from 0 to 1, by how near and whether they saw it.
- */
 public record BlastPayload(float shake, float flash) implements CustomPacketPayload {
     public static final Type<BlastPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "blast"));
     public static final StreamCodec<ByteBuf, BlastPayload> STREAM_CODEC = StreamCodec.composite(

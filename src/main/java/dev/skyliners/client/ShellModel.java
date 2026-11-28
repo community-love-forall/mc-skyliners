@@ -42,84 +42,23 @@ import net.neoforged.neoforge.client.model.geometry.IGeometryLoader;
 import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
 import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
 
-/**
- * The model of a skin block cut to the hull's curve ({@link ShellBlock}), and of the whole panel: for every shape, the
- * faces of the part of the block below its cut, baked the first time the shape is drawn, with the "skin" texture laid
- * flat across each face from the side it mostly looks toward. Faces
- * covering a side of the block whole are culled against their neighbour like any block's, the faces cut across it
- * never are, and those covering a side only partly are culled only on a block that does not occlude (see
- * {@link Baked#getQuads}). Its JSON names the loader, the texture and the render type: {@code {"loader": "skyliners:shell",
- * "textures": {"skin": ..., "particle": ...}, "render_type": ...}}.
- * <p>
- * With {@code "single_pane": true} (the windscreen) the glass is drawn as one pane however thick it runs: only its
- * outside is drawn, from both sides, so every look through it, from the flight deck or from outside, is tinted once,
- * by the hull's outer surface, and not again at every step of the glass's stepped inside. A block cut to the curve
- * draws its cut faces and those of its sides whose neighbour lies beyond its cut, out of the hull; a whole block next
- * to such blocks draws its sides that face open space the way their cuts face, out of the hull, and none toward the
- * cabin; a whole block with none of them next to it is drawn as any glass.
- * <p>
- * Given the lining's textures too ("lining", "lining_ceiling", "lining_floor", "lining_dado", "lining_reveal",
- * "lining_reveal_pair", "lining_reveal_head", "lining_reveal_sill" and "lining_dado_sill"), it draws the faces the
- * block's state says are lined with them instead, each as {@link Lining#look} has it, the reveal down a window's left
- * side as its right side's texture mirrored. What a lined wall takes from what is round it (the dado, a window's
- * reveal) is read from the world as the block's section is built for drawing ({@link Baked#getModelData}). The
- * lined faces take the tint {@code "lining_tint_index"} names, none if it names none, so a rocket's cover is painted
- * by her livery outside while its lining keeps its room's colours.
- * <p>
- * Given more skins too ("skin1", "skin2", and so on), each block is drawn with one of them, turned any of four ways,
- * the same one every time for its place, so a rock's stone never repeats block after block.
- * <p>
- * Given an "outside" texture too, the faces looking out of the hull, its cut faces and its sides whose neighbour lies
- * beyond its cut, are drawn with it, and the rest with the skin: a curved cabin window with its shade down shows its
- * glass over the shade from outside and the shade itself from the cabin.
- */
 public final class ShellModel implements IUnbakedGeometry<ShellModel> {
     public static final ResourceLocation LOADER = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "shell");
     public static final IGeometryLoader<ShellModel> READER = (json, context) ->
         new ShellModel(GsonHelper.getAsBoolean(json, "single_pane", false), GsonHelper.getAsInt(json, "tint_index", -1),
             GsonHelper.getAsInt(json, "lining_tint_index", -1), GsonHelper.getAsBoolean(json, "always_lit", false));
-    /** What is round a block that its lined walls take their look from, as {@link Lining#context} gives it. */
     private static final ModelProperty<Integer> CONTEXT = new ModelProperty<>();
-    /**
-     * For a whole block of single-pane glass next to blocks cut to the curve, which of its sides it draws (a bit for
-     * each side's index): those that face open space out of the hull (see {@link Baked#outerSides}).
-     */
     private static final ModelProperty<Integer> OUTER_SIDES = new ModelProperty<>();
-    /**
-     * For a block cut to the curve that shuts all light out of itself, the light just outside its cut, packed as the
-     * lightmap has it, which its cut faces are drawn with (see {@link Baked#outsideLight}).
-     */
     private static final ModelProperty<Integer> OUTSIDE_LIGHT = new ModelProperty<>();
-    /**
-     * How far a side of a whole block of single-pane glass has to look the way the cuts next to it face to count as
-     * out of the hull: the cosine of the widest angle between the two.
-     */
     private static final double OUTSIDE_COSINE = 0.1;
     private static final Lining.Look[] LOOKS = Lining.Look.values();
-    /** How many ways round a skin may be laid on a block, with several skins given: a quarter turn each. */
     private static final int TURNS = 4;
-    /**
-     * The light baked into the faces of a model always lit, packed as the lightmap has it: as bright as a torch's near.
-     */
     private static final int ALWAYS_LIT = LightTexture.pack(12, 15);
 
-    /** Whether the glass is drawn as one pane (see the class's description). */
     private final boolean singlePane;
-    /**
-     * The tint its faces are coloured by, as a block's colour handler gives it (a zeppelin's cover, painted by its
-     * livery), from {@code "tint_index"}; -1, none.
-     */
     private final int tintIndex;
-    /**
-     * The tint its lined faces are coloured by, from {@code "lining_tint_index"}; -1, none: a rocket's cover is painted
-     * by her livery outside, and its lining keeps its room's own colours.
-     */
     private final int liningTintIndex;
 
-    /**
-     * Whether its faces are baked with {@link #ALWAYS_LIT} (a rock in space, from {@code "always_lit"}): a body
-     * tumbling up there gets light by its own plot's sky, however it is turned, which would leave its underside black.
-     */
     private final boolean alwaysLit;
 
     private ShellModel(boolean singlePane, int tintIndex, int liningTintIndex, boolean alwaysLit) {
@@ -151,7 +90,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             tintIndex, liningTintIndex, alwaysLit);
     }
 
-    /** The texture a look is drawn with, by its name in the model's JSON. */
     private static String texture(Lining.Look look) {
         return switch (look) {
             case SKIN -> "skin";
@@ -168,26 +106,12 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
     }
 
     private static final class Baked implements IDynamicBakedModel {
-        /** The bits of the key a lined block's quads are kept by that hold its lined faces and what is round it; the shape is lowest. */
         private static final int LINED_SHIFT = 11;
         private static final int CONTEXT_SHIFT = 32;
-        /**
-         * For each shape, once first drawn: the quads culled against each side (by side index) and, last, the rest;
-         * and the same with only the faces covering a side whole culled against it, the rest drawn always. Baked as
-         * they are needed, since a block only ever takes some of the shapes; chunks are meshed on several threads at
-         * once, and two of them baking the same shape bake the same quads.
-         */
         private final List<AtomicReferenceArray<Shape>> shapes = new ArrayList<>();
-        /** The same for a shape with some faces lined, by the shape, its faces lined and what is round it. */
         private final Map<Long, Shape> lined = new ConcurrentHashMap<>();
-        /** Each look's texture, by {@link Lining.Look#ordinal()}; all the skin without the lining's. */
         private final TextureAtlasSprite[] looks;
-        /**
-         * The skin and the others it may be drawn with, block by block, with several given (see the class's
-         * description).
-         */
         private final List<TextureAtlasSprite> skins;
-        /** The texture of the faces looking out of the hull, where the model gives one apart from its skin. */
         @Nullable
         private final TextureAtlasSprite outside;
         private final boolean lining;
@@ -199,12 +123,7 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
         private final int tintIndex;
         private final int liningTintIndex;
         private final boolean alwaysLit;
-        /**
-         * For single-pane glass, each shape's outside both ways round, baked as they are needed: by side index the
-         * sides that look out, and last the cut faces.
-         */
         private final AtomicReferenceArray<List<List<BakedQuad>>> panes = new AtomicReferenceArray<>(ShellGeometry.COUNT);
-        /** The whole block's sides both ways round, by side index, for single-pane glass next to cut blocks. */
         private volatile List<List<BakedQuad>> wholePane;
 
         private record Shape(List<List<BakedQuad>> quads, List<List<BakedQuad>> wholeCulled) {
@@ -230,10 +149,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             this.alwaysLit = alwaysLit;
         }
 
-        /**
-         * A shape cut to the curve as single-pane glass: by side index its sides whose neighbour lies beyond its cut,
-         * and last its cut faces, each both ways round.
-         */
         private List<List<BakedQuad>> pane(int shape) {
             List<List<BakedQuad>> baked = panes.get(shape);
             if (baked == null) {
@@ -245,7 +160,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return baked;
         }
 
-        /** The whole block's sides as single-pane glass, by side index, each both ways round. */
         private List<List<BakedQuad>> wholePane() {
             List<List<BakedQuad>> baked = wholePane;
             if (baked == null) {
@@ -255,7 +169,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return baked;
         }
 
-        /** The faces of a shape a test picks, by side index and last the cut faces, each drawn facing out and in. */
         private List<List<BakedQuad>> bothWays(int shape, Predicate<ShellGeometry.Face> drawn) {
             int rest = Direction.values().length;
             List<List<BakedQuad>> bySide = new ArrayList<>();
@@ -274,7 +187,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return bySide.stream().map(List::copyOf).toList();
         }
 
-        /** A point in the middle of a shape's cut: the average of its cut faces' corners. */
         private static double[] onCut(int shape) {
             double[] sum = new double[3];
             int count = 0;
@@ -292,10 +204,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return count == 0 ? new double[]{0.5, 0.5, 0.5} : new double[]{sum[0] / count, sum[1] / count, sum[2] / count};
         }
 
-        /**
-         * Whether the block on a side lies beyond a block's cut, out of the hull: its middle on the side of the cut's
-         * plane that the cut faces.
-         */
         private static boolean beyondCut(Direction side, double[] onCut, double[] out) {
             double x = 0.5 + side.getStepX() - onCut[0];
             double y = 0.5 + side.getStepY() - onCut[1];
@@ -303,14 +211,10 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return x * out[0] + y * out[1] + z * out[2] > 0;
         }
 
-        /**
-         * Whether a face looks out of the hull: a cut face (no side), or a side whose neighbour lies beyond the cut.
-         */
         private static boolean looksOut(@Nullable Direction side, double[] onCut, double[] out) {
             return side == null || beyondCut(side, onCut, out);
         }
 
-        /** How many ways a block may be drawn: each skin, four ways round, with several given; otherwise the one. */
         private int ways() {
             return skins.size() > 1 ? skins.size() * TURNS : 1;
         }
@@ -349,10 +253,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return new Shape(bySide.stream().map(List::copyOf).toList(), byWholeSide.stream().map(List::copyOf).toList());
         }
 
-        /**
-         * The texture a face is drawn with: its look's, one of several skins block by block, or the outside's for a
-         * face of the skin looking out of the hull where the model gives one.
-         */
         private TextureAtlasSprite sprite(Lining.Look look, boolean outward, int way) {
             if (look != Lining.Look.SKIN) {
                 return looks[look.ordinal()];
@@ -363,26 +263,14 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return skins.size() > 1 ? skins.get(way / TURNS) : looks[look.ordinal()];
         }
 
-        /**
-         * A face as quads fanned out from its first corner; a triangle is a quad with its last corner doubled. Mirrored
-         * left to right, the texture is laid on the other way round.
-         */
         private List<BakedQuad> bake(ShellGeometry.Face face, TextureAtlasSprite sprite, boolean mirrored, int tint, int turn) {
             return quads(face.corners(), face.nx(), face.ny(), face.nz(), face.facing(), face.side() != null, true, sprite, mirrored, tint, turn);
         }
 
-        /**
-         * A face of single-pane glass, evenly lit whichever way it faces, so the glass is one even tint all round
-         * instead of its facets each taking the shade for the way they face.
-         */
         private List<BakedQuad> even(List<float[]> corners, float nx, float ny, float nz, Direction facing) {
             return quads(corners, nx, ny, nz, facing, false, false, looks[Lining.Look.SKIN.ordinal()], false, tintIndex, 0);
         }
 
-        /**
-         * Quads fanned out from a face's first corner, facing along a unit normal and mostly toward a side: shaded as
-         * the skin is, by the side it lies on (flat) or the way it faces, or evenly lit.
-         */
         private List<BakedQuad> quads(List<float[]> corners, float nx, float ny, float nz, Direction facing, boolean flat, boolean shaded,
                                       TextureAtlasSprite sprite, boolean mirrored, int tint, int turn) {
             List<BakedQuad> baked = new ArrayList<>();
@@ -392,9 +280,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
                 builder.setSprite(sprite);
                 builder.setDirection(facing);
                 builder.setTintIndex(tint);
-                // A face on a block side is shaded and darkened in corners like any block's. A face cut across the
-                // block has no side to take its shade from: it gets the shade for the way it really faces, so the
-                // facets brighten and darken smoothly around the curve, and no corner darkening.
                 builder.setShade(shaded && flat);
                 builder.setHasAmbientOcclusion(shaded && flat);
                 int grey = flat || !shaded ? 255 : Math.round(255 * diffuse(nx, ny, nz));
@@ -409,15 +294,10 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return baked;
         }
 
-        /**
-         * The world's directional shading for a face looking along this unit normal, blended between the sides' own:
-         * full from above, half from below, 0.8 north and south, 0.6 east and west.
-         */
         private static float diffuse(float nx, float ny, float nz) {
             return nx * nx * 0.6F + nz * nz * 0.8F + ny * ny * (ny > 0 ? 1.0F : 0.5F);
         }
 
-        /** The texture laid flat across a face from the side it mostly looks toward, as a block's own face would be. */
         private static float[] uv(float[] p, Direction facing) {
             return switch (facing) {
                 case UP -> new float[]{p[0], p[2]};
@@ -429,7 +309,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             };
         }
 
-        /** A place on a texture with the texture turned so many quarters. */
         private static float[] turned(float[] uv, int turn) {
             return switch (turn) {
                 case 1 -> new float[]{1 - uv[1], uv[0]};
@@ -439,11 +318,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             };
         }
 
-        /**
-         * What is round a block with lined faces, for the look of its walls; for whole single-pane glass next to glass
-         * cut to the curve, which of its sides face out of the hull; for a block cut to the curve that shuts all light
-         * out of itself, the light outside its cut; nothing for any other.
-         */
         @Override
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
             if (singlePane) {
@@ -461,12 +335,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return context == 0 ? modelData : modelData.derive().with(CONTEXT, context).build();
         }
 
-        /**
-         * The quads to draw against a side, or the rest. A block that occludes (the skin) does so with plates on its
-         * whole sides only (see {@link ShellGeometry#occlusion}); its partly covered sides then have only the plates'
-         * edges to be culled by, which a neighbour's matching edges would cover while the faces still show, so those
-         * faces are drawn always. One that does not (the glass) culls them by its stepped shape like any block's.
-         */
         @Override
         public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand, ModelData extraData, @Nullable RenderType renderType) {
             int shape = state != null ? ShellBlock.shape(state) : ShellGeometry.WHOLE;
@@ -493,15 +361,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return side == null && outside != null ? QuadTransformers.applyingLightmap(outside).process(quads) : quads;
         }
 
-        /**
-         * The light just outside a block's cut, packed as the lightmap has it: the brightest of its neighbours beyond
-         * the cut, out of the hull, block light and sky light each. A face cut across a block takes the light of the
-         * block's own place, as the game lights any face that does not lie on one of its sides, and a block that shuts
-         * all light out of itself (a curved cabin window with its shade down) has none there: its cut faces, the
-         * outside of the hull, would be black in broad daylight. The game draws a face with the brighter of its own
-         * light and the light baked into it, so these faces are baked with this. -1 for a block not cut to the curve
-         * or one that lets light into itself, whose faces are lit as any block's.
-         */
         private static int outsideLight(BlockAndTintGetter level, BlockPos pos, BlockState state) {
             int shape = ShellBlock.shape(state);
             if (shape == ShellGeometry.WHOLE || state.getLightBlock(level, pos) < level.getMaxLightLevel()) {
@@ -520,11 +379,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return LightTexture.pack(block, sky);
         }
 
-        /**
-         * Which sides a whole block of single-pane glass draws, a bit for each side's index: those facing anything but
-         * the same glass the way the blocks cut to the curve next to it face, out of the hull. -1 where it has none of
-         * them next to it, or is cut itself, and is drawn as any glass.
-         */
         private static int outerSides(BlockAndTintGetter level, BlockPos pos, BlockState state) {
             if (ShellBlock.shape(state) != ShellGeometry.WHOLE) {
                 return -1;
@@ -548,7 +402,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             return sides;
         }
 
-        /** Adds the way a shape's cut faces, a unit long, to a sum of ways. */
         private static void addOutward(double[] sum, int shape) {
             double[] way = ShellGeometry.outward(shape);
             double length = Math.sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
@@ -559,7 +412,6 @@ public final class ShellModel implements IUnbakedGeometry<ShellModel> {
             }
         }
 
-        /** How far a way lies along a side, as the cosine of the angle between them; 0 for no way at all. */
         private static double along(double[] way, Direction side) {
             double length = Math.sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
             return length > 0 ? (way[0] * side.getStepX() + way[1] * side.getStepY() + way[2] * side.getStepZ()) / length : 0;

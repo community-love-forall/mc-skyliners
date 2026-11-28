@@ -12,13 +12,9 @@ Giant aircraft laid down whole by a single blueprint: an A380-style airliner, a 
 rocket, big enough to walk around in, furnished inside, and flown by their own autopilots with you aboard.
 '''
 
-# Opens a few fields of the creative screen to the tab's section banners, and of the level renderer to the tail
-# camera display's picture.
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 
-# Mends a Veil bug with a window depth that has a stencil (see dev.skyliners.mixin). Not required: should Veil change
-# under it, it is left out with a warning in the log.
 [[mixins]]
 config="skyliners.mixins.json"
 
@@ -36,7 +32,6 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# Create glues the airframe together for assembly; Create Propulsion gives it wings that lift and thrusters.
 [[dependencies.${mod_id}]]
 modId="create"
 type="required"
@@ -51,8 +46,6 @@ versionRange="*"
 ordering="NONE"
 side="BOTH"
 
-# Optional but expected: Create Aeronautics' Physics Assembler (Simulated) turns the airliner into a flying
-# contraption, and its Offroad wheel mounts carry it on real tires.
 [[dependencies.${mod_id}]]
 modId="simulated"
 type="optional"

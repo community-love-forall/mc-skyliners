@@ -5,13 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
-/**
- * A transponder as the maps show it: where it is in the world, its picture and colour, and whether it flies, aboard
- * an assembled airliner. One aboard an airliner also says which way it goes (a compass heading, 0 north and 90 east,
- * NaN while it stands still) and how fast, in blocks a second across the ground. {@code block} is where the
- * transponder's block is: in the world for one on the ground, among the airliner's blocks (its plot) for one aboard,
- * which tells the airliner's own transponder apart from the others on its autopilot's map.
- */
 public record Contact(BlockPos block, double x, double y, double z, MarkerIcon icon, MarkerColour colour, boolean airborne, float heading, float speed) implements OnTheMap {
     public static final StreamCodec<ByteBuf, Contact> STREAM_CODEC = StreamCodec.of(Contact::write, Contact::read);
 

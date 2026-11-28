@@ -29,37 +29,17 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * Draws a freighter console module (see {@link ConsoleBlock}), its block having no model of its own: its casing as it
- * stands, a slice of her half-round console or a module on its own (see {@link ConsoleCasing}), and on it its controls
- * and its screen (see {@link ConsoleArt}), live from the autopilot it reads, as her instruments read her from the pose
- * the client draws her in, so it moves as smoothly as she does; a standby picture with no ship to read. Its scope's
- * blips, whoever is near and her pin, are found once a tick, not every frame. Left out while out of sight.
- */
 public class ConsoleRenderer implements BlockEntityRenderer<ConsoleBlockEntity> {
-    /** How far from the middle of its block a module draws at most, in blocks: a slice of a ring reaches past it. */
     private static final float REACH = 2;
-    /**
-     * How many ticks the drawing clock is counted over for the console's blinking and sweeping, an hour's: reduced to it
-     * before it is a float, which would blur a long-running count, its lamps skipping a beat once an hour.
-     */
     private static final double TICKS_ROUND = 72000;
-    /** How many of those near a scope shows at most. */
     private static final int MOST_BLIPS = 16;
-    /** How many scopes' blips are kept from one tick to the next at most, before they are all found afresh. */
     private static final int KEPT_SCOPES = 32;
-    /**
-     * How far from a scope her fault spots at fault are shown on it, in blocks: past the scope's own reach, so one in
-     * engineering at her stern still shows from her cockpit out at her front, at the scope's rim at its bearing.
-     */
     private static final double FAULT_REACH = 100;
-    /** Each scope's blips as last found, and the tick they were found in. */
     private final Map<BlockPos, Found> found = new HashMap<>();
 
     private record Found(long tick, List<ConsoleArt.Blip> blips) {
     }
 
-    /** Hooks in the buffers its screens' shapes and controls go into, every module's drawn together once a frame. */
     public static void register(IEventBus modEventBus) {
         modEventBus.addListener(ConsoleArt::registerBuffers);
         NeoForge.EVENT_BUS.addListener(ConsoleArt::drawBatched);
@@ -88,7 +68,6 @@ public class ConsoleRenderer implements BlockEntityRenderer<ConsoleBlockEntity> 
         pose.popPose();
     }
 
-    /** What a module draws from this frame, from the autopilot it reads, if any (see {@link ConsoleArt.Readings}). */
     private ConsoleArt.Readings readings(ConsoleBlockEntity console, Level level, ConsoleKind kind, ConsoleShape shape, float partialTick) {
         AutopilotBlockEntity autopilot = console.autopilot();
         SableClient.Attitude attitude = autopilot == null ? null
@@ -109,10 +88,6 @@ public class ConsoleRenderer implements BlockEntityRenderer<ConsoleBlockEntity> 
             console.toggles(), blips, autopilot == null ? null : FreighterFlight.heldBy(autopilot));
     }
 
-    /**
-     * A scope's blips, found afresh once a tick: whoever is near but the player looking, her pin, if she has one, and
-     * each of her fault spots near it at fault (see {@link FaultPanelBlockEntity}).
-     */
     private List<ConsoleArt.Blip> blips(ConsoleBlockEntity console, Level level, double heading, @Nullable AutopilotBlockEntity autopilot) {
         long tick = DrawingClock.wholeTicks();
         Found last = found.get(console.getBlockPos());
@@ -143,7 +118,6 @@ public class ConsoleRenderer implements BlockEntityRenderer<ConsoleBlockEntity> 
         return blips;
     }
 
-    /** A blip for a spot in the world, from where the scope is and the way she heads. */
     private static ConsoleArt.Blip blip(Vec3 from, double x, double z, double heading, ConsoleArt.Mark mark) {
         double dx = x - from.x;
         double dz = z - from.z;

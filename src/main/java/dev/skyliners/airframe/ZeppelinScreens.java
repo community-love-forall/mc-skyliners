@@ -9,20 +9,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
-/**
- * A zeppelin's passenger screens, looking through her outside cameras (see {@link ZeppelinCamera}): on her promenades,
- * one before each armchair facing out of the windows, standing on a stand at the eyes of whoever sits in it and turned
- * to them; and one on the control car's back wall beside the Ship's Plaque, facing forward. Each is fixed face to face,
- * a promenade's to its stand and the stand to the floor, the car's to the wall behind it, so it is assembled with the
- * zeppelin; without the promenades' armchairs, those screens are left out.
- */
 final class ZeppelinScreens implements ZeppelinPiece {
-    /** How far in from the promenade windows an armchair is looked for, at most, in blocks. */
     private static final int CHAIR_REACH = 4;
-    /**
-     * Where the control car's screen hangs on its back wall, beside the Ship's Plaque: how far to port of the middle
-     * and how high over the floor, in blocks.
-     */
     private static final int CAR_SCREEN_OUT = 4;
     private static final int CAR_SCREEN_UP = 2;
 
@@ -37,7 +25,6 @@ final class ZeppelinScreens implements ZeppelinPiece {
         return SkylinersConfig.ZEPPELIN_SCREENS.get();
     }
 
-    /** Before the promenades' armchairs and in the control car, wherever they stand at the size. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
@@ -54,16 +41,11 @@ final class ZeppelinScreens implements ZeppelinPiece {
         int x = -CAR_SCREEN_OUT;
         int up = car.floor() + CAR_SCREEN_UP;
         int z = car.back() - 1;
-        // The car's inside is laid as air, so it is clear of whatever is laid there that is not.
         if (layout.stateAt(x, up, z).isAir()) {
             layout.set(x, up, z, screen(Direction.NORTH));
         }
     }
 
-    /**
-     * A screen between the window and the armchair facing out of it on one side of a promenade at a row, if one stands
-     * there: on a stand on the floor before the chair, turned to it.
-     */
     private void beforeChair(int y, int z, int side) {
         Direction out = side > 0 ? Direction.EAST : Direction.WEST;
         int wall = layout.wallX(y, z);
@@ -77,7 +59,6 @@ final class ZeppelinScreens implements ZeppelinPiece {
         }
     }
 
-    /** Whether a block is an armchair's seat facing out of a window. */
     private static boolean facingOut(BlockState state, Direction out) {
         return state.getBlock() instanceof CabinSeatBlock && state.getValue(CabinSeatBlock.FACING) == out
             && state.getValue(CabinSeatBlock.HALF) == DoubleBlockHalf.LOWER;

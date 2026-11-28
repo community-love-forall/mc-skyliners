@@ -34,29 +34,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The gravity switch (see {@link GravitySwitchBlockEntity}): a chunky plate in hazard stripes with a big round button
- * on it, painted with a little figure floating up off a floor among sparkles, and a lamp over it: green while the
- * room's gravity is on, glowing cyan while it is off. Pressed, or given a redstone pulse, it turns gravity off in the
- * room it stands in, everyone and everything there floating, and pressed again turns it back on. The freighter has one
- * by the doorway of her club; put up by hand it works wherever it stands, on the room round it. It goes on a wall,
- * facing out from it, or stands on its post on a floor, facing whoever put it there (MOUNT), against the block the
- * player clicks, as a button does (see {@link Mounting}). FACING is the way its button looks; WEIGHTLESS whether the
- * room's gravity is off; POWERED whether it has a redstone signal.
- */
 public class GravitySwitchBlock extends BaseEntityBlock {
     private static final MapCodec<GravitySwitchBlock> CODEC = simpleCodec(GravitySwitchBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<Mount> MOUNT = Mount.property(Mount.WALL, Mount.FLOOR);
     public static final BooleanProperty WEIGHTLESS = BooleanProperty.create("weightless");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** How brightly its lamp lights the room round it while gravity is on, and while it is off, in light levels. */
     public static final int GLOW = 4;
     public static final int GLOW_WEIGHTLESS = 9;
-    /** A post with its head, its button and its lamp, standing on a floor, as drawn. */
     private static final VoxelShape STANDING = Shapes.or(Block.box(4, 0, 4, 12, 1, 12), Block.box(6.5, 1, 6.5, 9.5, 10, 9.5),
         Block.box(3, 10, 3, 13, 14.5, 13), Block.box(6.5, 14.5, 12, 9.5, 15, 13));
-    /** Its plate, its button and its lamp on a wall, facing north, its wall to the south, as drawn. */
     private static final Map<Direction, VoxelShape> ON_A_WALL = TurnedShapes.of(Shapes.or(Block.box(2, 1, 15, 14, 15, 16),
         Block.box(4, 2.5, 13, 12, 10.5, 15), Block.box(6.5, 11.5, 14, 9.5, 13.5, 15)));
 
@@ -81,7 +68,6 @@ public class GravitySwitchBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    /** Turned with its ship as she is placed or set down turned, its button still facing out from its wall. */
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
@@ -97,10 +83,6 @@ public class GravitySwitchBlock extends BaseEntityBlock {
         return state.getValue(MOUNT) == Mount.WALL ? ON_A_WALL.get(state.getValue(FACING)) : STANDING;
     }
 
-    /**
-     * Put up against what holds it where the player puts it (see {@link Mounting}), on a wall facing out from it and on
-     * a floor facing whoever puts it there, nowhere that nothing holds it; its room's gravity on.
-     */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -122,7 +104,6 @@ public class GravitySwitchBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A redstone pulse presses it as a hand does, once as its signal comes on. */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbour, BlockPos from, boolean moved) {
         if (!(level instanceof ServerLevel server)) {
@@ -144,7 +125,6 @@ public class GravitySwitchBlock extends BaseEntityBlock {
         return new GravitySwitchBlockEntity(pos, state);
     }
 
-    /** It ticks only while its room's gravity is off. */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

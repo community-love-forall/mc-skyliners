@@ -15,12 +15,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A bubble level in a zeppelin's control car: a brass-bound glass tube of green spirit on a wooden stand, its bubble
- * drawn sliding toward whichever end of the ship is higher as she pitches (see the client's
- * {@code BubbleLevelRenderer}), and a mark in its middle where she is level. FACING is the way whoever reads it looks;
- * the tube runs across their view, their right hand toward the end clockwise of it.
- */
 public class BubbleLevelBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<BubbleLevelBlock> CODEC = simpleCodec(BubbleLevelBlock::new);
     private static final VoxelShape SHAPE = Block.box(1, 0, 4, 15, 9, 12);
@@ -41,7 +35,6 @@ public class BubbleLevelBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING);
     }
 
-    /** Put down by hand, it is read by whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());

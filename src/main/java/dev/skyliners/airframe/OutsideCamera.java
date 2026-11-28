@@ -6,47 +6,18 @@ import dev.skyliners.autopilot.Craft;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The outside cameras the passenger screens and the flight deck's camera display look through, fixed to the airframe
- * like an A380's own. Each is placed in the airliner's measurements (see {@link AirframeShape}): metres to starboard of
- * the centreline, above the ground under the wheels, and back from the tip of the nose, so it scales with the airframe.
- * It looks this many degrees to the right of the nose and up from level, through a lens this many degrees wide from top
- * to bottom. Each has a colour of its own, so the four tell apart at a glance: sky blue on the fin, green on the wing,
- * orange by the nose gear and pink in front of the nose.
- */
 public enum OutsideCamera implements CameraSpot {
-    /**
-     * Four metres over the tip of the fin and five behind it, looking forward and down over the whole airliner, its
-     * wingtips at the edges of the wide lens.
-     */
     TAIL(0, bellyHeight() + HEIGHT + FIN_HEIGHT + 4, FIN_ROOT_LEADING_EDGE + FIN_SWEEP * FIN_HEIGHT + FIN_TIP_CHORD + 5, 0, -20, 100, 0xFF46C8F0),
-    /**
-     * A metre and a half out from the right side of the fuselage, above the trailing edge of the wing root, looking
-     * out and a little forward along the wing at both engines, the wingtip at the right edge.
-     */
     WING(WIDTH / 2 + 1.5, bellyHeight() + 6.5, WING_ROOT_LEADING_EDGE + WING_ROOT_CHORD, 75, -15, 90, 0xFF46E070),
-    /** A metre under the belly, four behind the nose gear, looking ahead past its wheels and down the runway. */
     NOSE(0, bellyHeight() - 1, NOSE_GEAR_Z + 4, 0, -10, 80, 0xFFFF8A3C),
-    /**
-     * Right in front of the flight deck, at the tip of the nose and level with the pilots' eyes, looking ahead and
-     * fifteen degrees down at what lies before the airliner: the runway coming up to meet it as it lands.
-     */
     FRONT(0, bellyHeight() + Windscreen.EYES, 0, 0, -15, 80, 0xFFFF6FAE);
 
-    /** The fuselage's side view is cut into slices this long, in metres. */
     private static final double SLICE = 2;
-    /**
-     * The airliner seen from its right side, to show where each camera is on it: quads of four corners, each a distance
-     * back from the nose and a height above the ground, in metres as the cameras are placed: the fuselage slice by slice,
-     * the wing with an engine under it, and the fin.
-     */
     public static final List<double[][]> SIDE_VIEW = sideView();
 
-    /** Where the camera is: metres to starboard, above the ground and back from the nose. */
     public final double across;
     public final double up;
     public final double back;
-    /** Which way it looks, in degrees: right of the nose, and up from level; and its lens, top to bottom. */
     public final double yaw;
     public final double pitch;
     public final double fov;
@@ -102,7 +73,6 @@ public enum OutsideCamera implements CameraSpot {
         return fov;
     }
 
-    /** The camera of this name, or the fallback for a name no camera has. */
     public static OutsideCamera named(String name, OutsideCamera fallback) {
         for (OutsideCamera camera : values()) {
             if (camera.name().equals(name)) {
@@ -135,7 +105,6 @@ public enum OutsideCamera implements CameraSpot {
         return List.copyOf(quads);
     }
 
-    /** A slice of the fuselage seen from the side, between two stations, from its belly to its crown. */
     private static double[][] slice(double from, double to, double belly) {
         Section front = section(from);
         Section rear = section(to);

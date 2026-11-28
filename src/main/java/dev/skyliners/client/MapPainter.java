@@ -6,22 +6,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import org.joml.Vector2d;
 
-/**
- * Painting a map of the land into an image, shared by the passenger screens' route map ({@link RouteMap}) and the
- * autopilot's map ({@link DestinationMap}): the land as {@link TerrainMap} knows it, coloured as vanilla's maps colour
- * it and shaded by its slopes (the slopes facing north darker, as if lit from the north), water darker the deeper it
- * is and the land not seen yet left dark under a faint grid; and over it the villages as little houses with red roofs,
- * routes, dots, circles and the airliner as a gold arrow. North is up.
- */
 final class MapPainter {
-    /** How much darker or lighter a slope is drawn, facing away from the north or toward it, and the flat. */
     private static final double SLOPE_DOWN = 0.72;
     private static final double FLAT = 0.86;
     private static final double SLOPE_UP = 1.0;
-    /** How much darker water is for each block of its depth, and at most. */
     private static final double DEPTH_SHADE = 0.035;
     private static final double DEEPEST_SHADE = 0.6;
-    /** How far apart the faint grid over the land not seen yet is, in blocks. */
     private static final int GRID = 256;
 
     static final int OUTLINE = 0x081226;
@@ -34,13 +24,11 @@ final class MapPainter {
     private static final int ROOF = 0xD04030;
     private static final int WALL = 0xF2E6CC;
     private static final int DOOR = 0x5A3A1A;
-    /** A village's little house, five pixels across, its middle on the village: roof, wall and door. */
     private static final String[] HOUSE = {"..R..", ".RRR.", "RRRRR", ".WDW.", ".WDW."};
 
     private MapPainter() {
     }
 
-    /** Where a map looks: the world x and z at its middle, how many blocks a pixel takes in, and its size in pixels. */
     record View(double x, double z, double scale, int width, int height) {
         int pixelX(double worldX) {
             return (int) Math.floor((worldX - x) / scale + width / 2.0);
@@ -59,7 +47,6 @@ final class MapPainter {
         }
     }
 
-    /** The land, pixel by pixel, each the column at its middle. */
     static void land(NativeImage image, TerrainMap map, View view) {
         int step = Math.max(1, (int) Math.round(view.scale()));
         for (int py = 0; py < view.height(); py++) {
@@ -69,10 +56,6 @@ final class MapPainter {
         }
     }
 
-    /**
-     * The colour of the ground at a column: shaded by the slope to the column a pixel north of it (this many blocks),
-     * or by the water's depth; dark where it has not been seen, with a faint grid so even that shows the map moving.
-     */
     private static int ground(TerrainMap map, int x, int z, int step) {
         int colour = map != null ? map.colour(x, z) : TerrainMap.UNKNOWN;
         if (colour == TerrainMap.UNKNOWN) {
@@ -88,7 +71,6 @@ final class MapPainter {
         return shaded(colour & 0xFFFFFF, shade);
     }
 
-    /** The villages known on the map, as little houses. */
     static void villages(NativeImage image, TerrainMap map, View view) {
         if (map == null) {
             return;
@@ -98,13 +80,11 @@ final class MapPainter {
         }
     }
 
-    /** A route through its points and on to a last point: a line edged dark, the edge drawn first under the whole of it. */
     static void route(NativeImage image, View view, List<Vector2d> route, double x, double z) {
         legs(image, view, route, x, z, 3, OUTLINE);
         legs(image, view, route, x, z, 1, ROUTE);
     }
 
-    /** Each leg of the route, point to point and on to the last point, in lines this many pixels wide. */
     private static void legs(NativeImage image, View view, List<Vector2d> route, double x, double z, int width, int colour) {
         for (int i = 0; i < route.size(); i++) {
             Vector2d from = route.get(i);
@@ -113,7 +93,6 @@ final class MapPainter {
         }
     }
 
-    /** A line from one pixel to another, this many pixels wide (Bresenham's). */
     static void line(NativeImage image, int x0, int y0, int x1, int y1, int width, int colour) {
         int dx = Math.abs(x1 - x0);
         int dy = -Math.abs(y1 - y0);
@@ -135,7 +114,6 @@ final class MapPainter {
         }
     }
 
-    /** A circle round a point, this many pixels across, in a line edged dark. */
     static void circle(NativeImage image, int x, int y, double radius, int colour) {
         int pieces = Mth.clamp((int) (radius * 2), 12, 360);
         for (int pass = 0; pass < 2; pass++) {
@@ -148,7 +126,6 @@ final class MapPainter {
         }
     }
 
-    /** A square this many pixels across round a pixel. */
     static void square(NativeImage image, int x, int y, int width, int colour) {
         int from = -(width / 2);
         for (int ox = from; ox < from + width; ox++) {
@@ -158,7 +135,6 @@ final class MapPainter {
         }
     }
 
-    /** A village's little house, its middle on the village. */
     static void house(NativeImage image, int x, int y) {
         for (int row = 0; row < HOUSE.length; row++) {
             for (int column = 0; column < HOUSE[row].length(); column++) {
@@ -167,7 +143,6 @@ final class MapPainter {
         }
     }
 
-    /** One pixel of a house, as its picture has it: roof, wall, door, or nothing. */
     private static void housePixel(NativeImage image, int x, int y, char part) {
         switch (part) {
             case 'R' -> set(image, x, y, ROOF);
@@ -178,18 +153,15 @@ final class MapPainter {
         }
     }
 
-    /** A dot three pixels across, edged dark. */
     static void dot(NativeImage image, int x, int y, int colour) {
         square(image, x, y, 5, OUTLINE);
         square(image, x, y, 3, colour);
     }
 
-    /** The airliner: an arrow pointing the way it goes, a compass heading (0 north, 90 east), edged dark. */
     static void airliner(NativeImage image, int x, int y, double track) {
         double angle = Math.toRadians(track);
         double ax = Math.sin(angle);
         double ay = -Math.cos(angle);
-        // The tip ahead, the two back corners either side behind the middle.
         double[][] arrow = {
             {x + 0.5 + ax * 5, y + 0.5 + ay * 5},
             {x + 0.5 - ax * 3 + ay * 3.5, y + 0.5 - ay * 3 - ax * 3.5},
@@ -202,7 +174,6 @@ final class MapPainter {
         }
     }
 
-    /** One pixel of the arrow: gold inside it, dark within a pixel of it. */
     private static void arrowPixel(NativeImage image, int x, int y, double[][] arrow) {
         double cx = x + 0.5;
         double cy = y + 0.5;
@@ -213,7 +184,6 @@ final class MapPainter {
         }
     }
 
-    /** Whether a point is in the triangle. */
     private static boolean inside(double x, double y, double[] a, double[] b, double[] c) {
         double ab = cross(a, b, x, y);
         double bc = cross(b, c, x, y);
@@ -221,7 +191,6 @@ final class MapPainter {
         return (ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0);
     }
 
-    /** Whether a point is in the triangle or within a pixel of it, for its dark edge. */
     private static boolean near(double x, double y, double[] a, double[] b, double[] c) {
         for (int ox = -1; ox <= 1; ox++) {
             for (int oy = -1; oy <= 1; oy++) {
@@ -244,7 +213,6 @@ final class MapPainter {
         return r << 16 | g << 8 | b;
     }
 
-    /** One pixel, if it is on the image, from an RGB colour (the image keeps them as ABGR). */
     static void set(NativeImage image, int x, int y, int rgb) {
         if (x >= 0 && x < image.getWidth() && y >= 0 && y < image.getHeight()) {
             image.setPixelRGBA(x, y, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));

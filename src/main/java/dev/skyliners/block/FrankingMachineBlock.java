@@ -42,25 +42,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Zeppelin Post: the franking machine in a zeppelin's control car, a red post office machine with a little green lamp.
- * Used with a sheet of paper, it prints a postcard: a map of the land she flies over, named for her, franked with
- * where she was, which fills in as it is held. Used with an empty hand while she flies over a village, it drops a
- * mail sack from under the car, which parachutes down to it (see {@link dev.skyliners.item.MailSackItem}); its lamp
- * goes dark while it rests before the next, and away from a village, or resting, it only sounds a low note. RESTING is
- * whether it rests.
- */
 public class FrankingMachineBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<FrankingMachineBlock> CODEC = simpleCodec(FrankingMachineBlock::new);
     public static final BooleanProperty RESTING = BooleanProperty.create("resting");
     private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 12, 14);
-    /** How long it rests after dropping a sack, in ticks: half a minute. */
     private static final int REST_TICKS = 600;
-    /** How far from the land under her a village's bell may be for a sack to be dropped to it, in blocks. */
     private static final int VILLAGE_REACH = 96;
-    /** How far under the machine the sack is dropped from, clear of the car's floor, in blocks. */
     private static final double DROP_BELOW = 2.5;
-    /** How much of the land round her a postcard shows: a map's own scale, a block to a pixel. */
     private static final byte POSTCARD_SCALE = 0;
     private static final float LOW_NOTE_VOLUME = 0.6F;
 
@@ -79,7 +67,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, RESTING);
     }
 
-    /** Put down by hand, it faces whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -90,7 +77,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         return SHAPE;
     }
 
-    /** With a sheet of paper in hand: a postcard printed, the paper taken. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
                                               BlockHitResult hit) {
@@ -105,7 +91,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** With an empty hand: a mail sack dropped to the village under her, if there is one and it is not resting. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level instanceof ServerLevel server) {
@@ -127,7 +112,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         level.scheduleTick(pos, state.getBlock(), REST_TICKS);
     }
 
-    /** Rested: its lamp lit again for the next sack. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(RESTING)) {
@@ -136,7 +120,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /** Whether a village's bell stands within reach of the land under a point. */
     private static boolean overVillage(ServerLevel level, Vec3 point) {
         int x = (int) Math.floor(point.x);
         int z = (int) Math.floor(point.z);
@@ -148,7 +131,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         return type.is(PoiTypes.MEETING);
     }
 
-    /** A postcard of the land under her: a map round where she is, named for her, franked with where that was. */
     private static ItemStack postcard(ServerLevel level, BlockPos pos) {
         Vec3 at = SableFlight.toWorld(level, Vec3.atCenterOf(pos));
         ItemStack card = MapItem.create(level, (int) Math.floor(at.x), (int) Math.floor(at.z), POSTCARD_SCALE, true, false);
@@ -158,7 +140,6 @@ public class FrankingMachineBlock extends HorizontalDirectionalBlock {
         return card;
     }
 
-    /** Her name, once she is christened, from her plaque; "the zeppelin" before. */
     private static Component name(ServerLevel level, BlockPos pos) {
         AutopilotBlockEntity zeppelin = AutopilotBlockEntity.zeppelinFraming(level, pos);
         BoundingBox frame = zeppelin == null ? null : zeppelin.frame();

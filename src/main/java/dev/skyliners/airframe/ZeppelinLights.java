@@ -10,20 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The zeppelin dressed for the night, as an airship's lights are and as a ship's are when she is dressed overall: a
- * red navigation light on each port engine car and a green one on each starboard car, shining out to the side; a
- * white light on the tail; white strobes double-flashing on the tips of the fins; a red beacon under the belly,
- * blinking as the mast's does over the Sky Deck; and a line of warm bulbs along the crown from the nose to the top of
- * the upper fin, broken only by the Sky Deck. Their glow is drawn (see {@link NavLightBlock}), so they light up
- * nothing round them and read from far off at night. Each stands on a block of the zeppelin's, face to face, so it is
- * assembled with it, the cover behind it made whole where it was cut away (see {@link ZeppelinLayout#fixToCover}),
- * and nothing else stands on them. The {@code navigationLights} switch leaves them off a zeppelin built from then on.
- */
 final class ZeppelinLights implements ZeppelinPiece {
-    /** How many rows apart the bulbs along the crown stand. */
     private static final int BULB_SPACING = 4;
-    /** Where along the hull the beacon under the belly hangs, as a share of its length from the nose. */
     private static final double BEACON_SHARE = 0.5;
     private static final Direction[] FINS = {Direction.UP, Direction.DOWN, Direction.EAST, Direction.WEST};
 
@@ -33,7 +21,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         this.layout = layout;
     }
 
-    /** How far out from the axis a fin's tip can reach at most, in blocks, and a little more. */
     private int finFarthest() {
         return (int) Math.ceil((RADIUS + FIN_SPAN) * layout.scale()) + 2;
     }
@@ -43,13 +30,11 @@ final class ZeppelinLights implements ZeppelinPiece {
         return SkylinersConfig.NAVIGATION_LIGHTS.get();
     }
 
-    /** On the engine cars, the tail, the fins' tips, the belly and the crown, wherever they are at the size. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
     }
 
-    /** The lights, once the engine cars and the fins stand, and the Sky Deck the bulbs leave room for. */
     @Override
     public void build() {
         for (BlockPos car : layout.engineCars()) {
@@ -69,7 +54,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         crownBulbs(bulbsTo);
     }
 
-    /** An engine car's light: on the outside of its pod, at its middle, shining out, red to port and green to starboard. */
     private void engineCarLight(BlockPos middle) {
         int side = Integer.signum(middle.getX());
         int x = middle.getX();
@@ -80,7 +64,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         light(x + side, middle.getY(), middle.getZ(), side > 0 ? Direction.EAST : Direction.WEST, kind);
     }
 
-    /** The white light at the tip of the tail, on the hull's axis, shining aft. */
     private void tailLight() {
         int axis = layout.axis();
         for (int z = layout.length() + 1; z > 0; z--) {
@@ -91,16 +74,11 @@ final class ZeppelinLights implements ZeppelinPiece {
         }
     }
 
-    /**
-     * A strobe at a fin's tip, shining out past it; under the lower fin, whose tip the tail wheel stands under, aft of
-     * the tip instead.
-     */
     private void finStrobe(BlockPos tip, Direction way) {
         BlockPos at = way == Direction.DOWN ? tip.south() : tip.relative(way);
         light(at.getX(), at.getY(), at.getZ(), way == Direction.DOWN ? Direction.SOUTH : way, NavLightBlock.Kind.STROBE);
     }
 
-    /** The farthest block of a fin out from the axis the way given, the aftmost of those as far out; null for none. */
     @Nullable
     private BlockPos finTip(Direction way) {
         BlockPos tip = null;
@@ -115,7 +93,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         return tip;
     }
 
-    /** How far out from the axis a fin's blocks reach at a row, the way given; 0 where it has none there. */
     private int finOut(Direction way, int z) {
         int out = 0;
         for (int k = 1; k <= finFarthest(); k++) {
@@ -128,7 +105,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         return out;
     }
 
-    /** The red beacon under the belly, at the lowest point of the hull there, shining down. */
     private void bellyBeacon() {
         int z = (int) Math.round(layout.length() * BEACON_SHARE);
         int y = 1;
@@ -138,11 +114,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         light(0, y - 1, z, Direction.DOWN, NavLightBlock.Kind.BEACON);
     }
 
-    /**
-     * The warm bulbs along the crown, every few rows from the nose up to a row, each on top of the topmost block
-     * there where that is the cover or the upper fin, so the line climbs the fin's leading edge and stops short of the
-     * Sky Deck.
-     */
     private void crownBulbs(int to) {
         for (int z = 0; z < to; z += BULB_SPACING) {
             int top = layout.axis() + finFarthest();
@@ -156,7 +127,6 @@ final class ZeppelinLights implements ZeppelinPiece {
         }
     }
 
-    /** A light shining the way given, where nothing of the zeppelin stands yet, on the block behind it. */
     private void light(int x, int y, int z, Direction facing, NavLightBlock.Kind kind) {
         if (y >= 0 && layout.isOpen(x, y, z)) {
             layout.set(x, y, z, SkylinersRegistry.NAV_LIGHT.get().defaultBlockState().setValue(NavLightBlock.FACING, facing).setValue(NavLightBlock.KIND, kind));

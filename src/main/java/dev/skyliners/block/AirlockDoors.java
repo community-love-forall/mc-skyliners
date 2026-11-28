@@ -19,31 +19,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A rocket's front door as sliding airlock doors (see {@link AirlockDoorBlock}): two leaves meeting in the middle of
- * her doorway, each half its width and all its height, sliding apart into her skin either side. Her stairs button
- * keeps them with her airstairs (see {@link RocketStairsBlockEntity}): they open as the stairs come out and shut as the
- * stairs fold away, once the flight is off the sill, and her airlock panel works them while she stands, stairs out or
- * not (see {@link AirlockPanelBlock}), cycling first, its latches clunking and air hissing out of its vents, and
- * opening after it with its chime; shut, they seal with a clunk. They never shut on anyone in the doorway: they wait
- * open, with a chime, until it is clear, and slide back open if someone steps in as they close. The panels round the
- * doorway show how they stand. The server runs them and tells every client where they are going, each client running
- * the same clock to draw them in between.
- */
 public final class AirlockDoors {
-    /** How long the leaves take to slide open or shut, in ticks. */
     public static final int SLIDE_TICKS = 30;
-    /** How long the panel's cycle runs before the leaves slide open, in ticks: its hiss's. */
     private static final int CYCLE_TICKS = 60;
-    /** While someone stands in the doorway, how often shutting looks again whether they have stepped out, in ticks. */
     private static final int CLEAR_CHECK_TICKS = 10;
-    /**
-     * How far from the doorway's middle at its sill its airlock panels are looked for, in blocks: across and along, and
-     * up and down, as a panel stands on the floor inside it.
-     */
     private static final int PANEL_REACH = 8;
     private static final int PANEL_RISE = 2;
-    /** How many puffs of air leave the doorway's foot as it unlatches, how far they spread and how fast. */
     private static final int PUFFS = 10;
     private static final double PUFF_SPREAD = 0.6;
     private static final double PUFF_SPEED = 0.03;
@@ -52,23 +33,15 @@ public final class AirlockDoors {
     private static final float CHIME_VOLUME = 1.0F;
 
     private final RocketStairsBlockEntity keeper;
-    /**
-     * The doorway's frame, as its stairs': from the keeper, its bottom block on the left seen from outside, whose
-     * bottom is the sill; the way out, and the way to the right seen from outside; and how many blocks wide and tall
-     * it is.
-     */
     private final BlockPos corner;
     private final Direction out;
     private final Direction right;
     private final int width;
     private final int rows;
-    /** Whether the leaves are open or opening; how far open, in ticks, now and a tick ago. */
     private boolean open;
     private int ticks;
     private int lastTicks;
-    /** How many ticks are left of the panel's cycle before the leaves slide open; none while it is not cycling. */
     private int cycling;
-    /** Shutting is held up by someone in the doorway; the chime has sounded. */
     private boolean held;
     private int cooldown;
 
@@ -81,7 +54,6 @@ public final class AirlockDoors {
         this.rows = rows;
     }
 
-    /** The doorway's bottom left block seen from outside, where it is. */
     public BlockPos corner() {
         return keeper.getBlockPos().offset(corner);
     }
@@ -102,36 +74,27 @@ public final class AirlockDoors {
         return rows;
     }
 
-    /** How far open the leaves stand at this partial tick, from 0 shut to 1 open, eased off and in. */
     public float openness(float partialTick) {
         float done = Mth.clamp(Mth.lerp(partialTick, lastTicks, ticks) / SLIDE_TICKS, 0, 1);
         return done * done * (3 - 2 * done);
     }
 
-    /** Whether the leaves are shut and staying that way: sealed. */
     boolean shut() {
         return !open && ticks == 0 && cycling == 0;
     }
 
-    /** Whether shutting is held up by someone in the doorway. */
     boolean held() {
         return held;
     }
 
-    /** Whether the leaves are going shut, or shut. */
     boolean shutting() {
         return !open && cycling == 0;
     }
 
-    /** Whether the leaves stand all the way open, and staying that way. */
     private boolean clear() {
         return open && ticks == SLIDE_TICKS;
     }
 
-    /**
-     * Opens or shuts the leaves as the stairs come out or fold away: opening at once, unlatching with the hiss of the
-     * airlock; shutting once the doorway is clear.
-     */
     void set(ServerLevel level, boolean toOpen) {
         if (toOpen && !open) {
             cycling = 0;
@@ -141,10 +104,6 @@ public final class AirlockDoors {
         }
     }
 
-    /**
-     * Its airlock panel used: shut, the airlock cycles and then the leaves open; open, they shut; on their way, only a
-     * click.
-     */
     void cycle(ServerLevel level, BlockPos panel) {
         if (shut()) {
             cycling = CYCLE_TICKS;
@@ -171,10 +130,6 @@ public final class AirlockDoors {
         keeper.sync();
     }
 
-    /**
-     * Sets the leaves going shut: at once, or once nobody is in the doorway; still shut, as with the panel's cycle
-     * not yet run, the cycle is called off.
-     */
     private void startShutting(ServerLevel level) {
         open = false;
         cycling = 0;
@@ -188,7 +143,6 @@ public final class AirlockDoors {
         keeper.sync();
     }
 
-    /** Held open by someone in the doorway, with a chime, the panels showing it clear. */
     private void hold(ServerLevel level) {
         held = true;
         cooldown = CLEAR_CHECK_TICKS;
@@ -198,7 +152,6 @@ public final class AirlockDoors {
         keeper.sync();
     }
 
-    /** Once a tick, on the server: the cycle run on, the leaves a tick on, or a look whether the doorway is clear. */
     void tick(ServerLevel level) {
         lastTicks = ticks;
         if (cycling > 0) {
@@ -222,7 +175,6 @@ public final class AirlockDoors {
         }
     }
 
-    /** The leaves a tick nearer shut, sliding back open if someone has stepped into the doorway; sealed once home. */
     private void closeIn(ServerLevel level) {
         if (anyoneInDoorway(level)) {
             hold(level);
@@ -237,7 +189,6 @@ public final class AirlockDoors {
         }
     }
 
-    /** Held open: now and then a look whether the doorway is clear, and then shut. */
     private void waitForClear(ServerLevel level) {
         if (ticks < SLIDE_TICKS) {
             ticks++;
@@ -254,7 +205,6 @@ public final class AirlockDoors {
         }
     }
 
-    /** On a client, each tick: the same clock the server runs, toward where the leaves are going. */
     void clientTick() {
         lastTicks = ticks;
         if (cycling > 0) {
@@ -265,7 +215,6 @@ public final class AirlockDoors {
         ticks = Math.clamp(ticks + (opening ? 1 : -1), 0, SLIDE_TICKS);
     }
 
-    /** Sets the doorway's blocks open, nothing to bump into, or shut. */
     private void leaves(ServerLevel level, boolean toOpen) {
         for (int column = 0; column < width; column++) {
             for (int row = 0; row < rows; row++) {
@@ -274,7 +223,6 @@ public final class AirlockDoors {
         }
     }
 
-    /** Sets a block of the doorway open or shut, if it is still one of the doors' and not so already. */
     private static void leaf(ServerLevel level, BlockPos at, boolean toOpen) {
         BlockState state = level.getBlockState(at);
         if (state.getBlock() instanceof AirlockDoorBlock && state.getValue(AirlockDoorBlock.OPEN) != toOpen) {
@@ -282,23 +230,19 @@ public final class AirlockDoors {
         }
     }
 
-    /** A block of the doorway, so many columns across from its left seen from outside and rows up from its sill. */
     private BlockPos block(int column, int row) {
         return corner().relative(right, column).above(row);
     }
 
-    /** The doorway's middle block at the sill, where its sounds come from. */
     private BlockPos middle() {
         return block(width / 2, 0);
     }
 
-    /** Whether anyone stands in the doorway, where the leaves close. */
     private boolean anyoneInDoorway(ServerLevel level) {
         AABB doorway = AABB.encapsulatingFullBlocks(block(0, 0), block(width - 1, rows - 1));
         return AirstairControllerBlockEntity.anyoneIn(level, keeper.getBlockPos(), List.of(doorway));
     }
 
-    /** Shows how the airlock stands on every airlock panel round the doorway. */
     private void show(ServerLevel level, AirlockPanelBlock.Cycle cycle) {
         BlockPos middle = middle();
         for (BlockPos at : BlockPos.betweenClosed(middle.offset(-PANEL_REACH, -PANEL_RISE, -PANEL_REACH), middle.offset(PANEL_REACH, PANEL_RISE, PANEL_REACH))) {
@@ -306,7 +250,6 @@ public final class AirlockDoors {
         }
     }
 
-    /** Whether a block lies within reach of the doorway's middle, as its airlock panels do. */
     boolean near(BlockPos pos) {
         BlockPos middle = middle();
         return Math.abs(pos.getX() - middle.getX()) <= PANEL_REACH && Math.abs(pos.getY() - middle.getY()) <= PANEL_RISE
@@ -329,7 +272,6 @@ public final class AirlockDoors {
         tag.putBoolean("Held", held);
     }
 
-    /** The doors as saved, turned by the quarter turn their keeper has turned since (see {@link Turning}). */
     static AirlockDoors load(RocketStairsBlockEntity keeper, @Nullable AirlockDoors before, CompoundTag tag, Rotation turn) {
         Direction out = Direction.byName(tag.getString("Out"));
         Direction right = Direction.byName(tag.getString("Right"));

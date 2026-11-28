@@ -17,28 +17,15 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A rocket's boost button, before her control head on the centre console: a big flat round mushroom button on a short
- * pedestal behind its plate's flame, so it reads as the button that kicks her engines up without a word (see {@link
- * RocketControls}). Its cap and its flame glow as its LOOK has it: unlit orange while it cannot boost, green ready,
- * pulsing orange while boosting, and red while it rests after a boost, a ring of four segments round its foot lighting
- * one by one as it rests, a rising beep as it is ready again; one red blink when a press is refused.
- */
 public class RocketBoostButtonBlock extends RocketControlBlock {
     private static final MapCodec<RocketBoostButtonBlock> CODEC = simpleCodec(RocketBoostButtonBlock::new);
-    /** What its cap and the ring round its foot show. */
     public static final EnumProperty<Look> LOOK = EnumProperty.create("look", Look.class);
-    /** The module, and the pedestal with the cap on top and the ring round its foot, behind its plate. */
     private static final VoxelShape SHAPE = ConsoleModule.behindPlate(4.5, 5.5);
-    /** How many segments the ring round its foot has, lighting one by one as it rests after a boost. */
     private static final int SEGMENTS = 4;
-    /** How loud the beep as it is ready again is, as a share of full. */
     private static final float READY_VOLUME = 0.7F;
-    /** How much light its cap gives, of the fifteen, boosting and lit otherwise. */
     private static final int BOOSTING_LIGHT = 9;
     private static final int LAMP_LIGHT = 4;
 
-    /** What the cap shows: dark, ready, boosting, resting with so many of the ring's segments lit, or refused. */
     public enum Look implements StringRepresentable {
         DARK, READY, BOOSTING, COOLING_0, COOLING_1, COOLING_2, COOLING_3, REFUSED;
 
@@ -47,7 +34,6 @@ public class RocketBoostButtonBlock extends RocketControlBlock {
             return name().toLowerCase(Locale.ROOT);
         }
 
-        /** Resting after a boost, so much of the rest done: a segment of the ring lit for each quarter. */
         static Look cooling(double rested) {
             return values()[COOLING_0.ordinal() + Mth.clamp((int) (rested * SEGMENTS), 0, SEGMENTS - 1)];
         }
@@ -88,7 +74,6 @@ public class RocketBoostButtonBlock extends RocketControlBlock {
         return state.setValue(LOOK, look);
     }
 
-    /** Rested and ready to boost again: a rising beep. */
     @Override
     void changed(ServerLevel level, BlockPos pos, BlockState was, BlockState now) {
         if (was.getValue(LOOK).resting() && now.getValue(LOOK) == Look.READY) {
@@ -96,7 +81,6 @@ public class RocketBoostButtonBlock extends RocketControlBlock {
         }
     }
 
-    /** How brightly its cap glows: brightest boosting, softly ready, resting or refused, not at all dark. */
     public static int light(BlockState state) {
         return switch (state.getValue(LOOK)) {
             case DARK -> 0;

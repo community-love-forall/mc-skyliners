@@ -33,33 +33,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A screen of the flight deck's curved row: a panel turned toward the pilots' seats, showing a pilot's flight display,
- * the moving map, the systems page or an outside camera, over a sloped touch panel with a desk under it (see
- * {@link CockpitDisplayBlockEntity}). Turned, it runs across blocks at a slant; every block it passes through is this
- * block, standing where the panel does, and the one holding the panel (HOLDER), on the floor under it, draws all of it
- * and keeps what it knows. FACING is the way the row faces, toward the seats; SHOWS what is on the screen; SOLID
- * whether the row fills enough of the block to stop whoever walks into it, or only grazes it. Using any part touches
- * the panel where the look meets it, on the screen or on the slope. Broken by a player, the whole panel goes.
- */
 public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<CockpitDisplayBlock> CODEC = simpleCodec(CockpitDisplayBlock::new);
     public static final BooleanProperty HOLDER = BooleanProperty.create("holder");
     public static final EnumProperty<Shows> SHOWS = EnumProperty.create("shows", Shows.class);
     public static final BooleanProperty SOLID = BooleanProperty.create("solid");
-    /** How far round a part the block holding its panel is looked for, in blocks: further than a panel ever runs. */
     static final int HOLDER_REACH = 4;
-    /** How many rows of blocks a panel stands in at most: the desk's, and the screen's over it. */
     static final int ROWS = 2;
-    /** How deep a panel's slab is behind its face, in blocks. */
     public static final float DEPTH = 0.1F;
-    /**
-     * How far back along the look from where it met the panel's block a touch's ray starts, in blocks: before any face
-     * standing in that block.
-     */
     private static final double LOOK_BACK = 1.5;
 
-    /** What a panel's screen shows. */
     public enum Shows implements StringRepresentable {
         FLIGHT, MAP, CAMERA, SYSTEMS;
 
@@ -85,25 +68,21 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
         builder.add(FACING, HOLDER, SHOWS, SOLID);
     }
 
-    /** Drawn by the block holding the panel, all of it at once, not block by block. */
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
-    /** The whole block, to aim at: the panel runs through it at a slant. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.block();
     }
 
-    /** The whole block to stand clear of where the row fills it, none where it only grazes it. */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return state.getValue(SOLID) ? Shapes.block() : Shapes.empty();
     }
 
-    /** No shadow on the floor round it: the row drawn in it is smaller than the block. */
     @Override
     protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         return 1.0F;
@@ -112,8 +91,6 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel server) {
-            // From where the look met the block, back along it: aboard an airliner in flight the server has the player
-            // where they stood a tick ago, blocks behind, so the eye would put the touch somewhere else on the panel.
             Vec3 look = SableFlight.turnToPlot(server, pos, player.getLookAngle());
             Vec3 eye = hit.getLocation().subtract(look.scale(LOOK_BACK));
             CockpitDisplayBlockEntity panel = CockpitDisplayBlockEntity.touched(server, pos, eye, hit.getLocation());
@@ -124,7 +101,6 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Broken by a player, the panel goes with every block it stands in, none of them dropping anything. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide) {
@@ -136,10 +112,6 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
         return super.playerWillDestroy(level, pos, state, player);
     }
 
-    /**
-     * Whether a panel's line across the floor plan, from one point to another, passes through a block's square there,
-     * not only along its edge (Liang-Barsky).
-     */
     public static boolean crossesSquare(double x0, double z0, double x1, double z1, int squareX, int squareZ) {
         double from = 0;
         double to = 1;
@@ -162,10 +134,6 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
         return from < to;
     }
 
-    /**
-     * Whether a band across the floor plan, from a line out by an offset to the line parallel to it, passes through a
-     * block's square: one of its four edges does (the band is never wide enough to hold a whole square).
-     */
     public static boolean crossesBand(double x0, double z0, double x1, double z1, double outX, double outZ, int squareX, int squareZ) {
         return crossesSquare(x0, z0, x1, z1, squareX, squareZ) || crossesSquare(x0 + outX, z0 + outZ, x1 + outX, z1 + outZ, squareX, squareZ)
             || crossesSquare(x0, z0, x0 + outX, z0 + outZ, squareX, squareZ) || crossesSquare(x1, z1, x1 + outX, z1 + outZ, squareX, squareZ);
@@ -177,7 +145,6 @@ public class CockpitDisplayBlock extends HorizontalDirectionalBlock implements E
         return state.getValue(HOLDER) ? new CockpitDisplayBlockEntity(pos, state) : null;
     }
 
-    /** Picked, the screen put up by hand that shows what this one does: the row itself goes up with a deck. */
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         return new ItemStack(switch (state.getValue(SHOWS)) {

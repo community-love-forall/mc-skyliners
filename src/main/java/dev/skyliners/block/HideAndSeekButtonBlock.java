@@ -27,23 +27,14 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The hide and seek button: a big round button on a low stand by a hoop, an open eye on it and a hand on its front,
- * so it needs no reading. Pressing it starts the countdown on every scoreboard near it (see
- * {@link ScoreboardBlockEntity}), and it stays down, its eye shut and glowing, until the score comes back; pressed
- * again, the countdown starts over. FACING is the way its front looks.
- */
 public class HideAndSeekButtonBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<HideAndSeekButtonBlock> CODEC = simpleCodec(HideAndSeekButtonBlock::new);
     public static final BooleanProperty PRESSED = BooleanProperty.create("pressed");
     private static final VoxelShape STAND = Block.box(2, 0, 2, 14, 8, 14);
     private static final VoxelShape UP = Shapes.or(STAND, Block.box(4, 8, 4, 12, 10, 12));
     private static final VoxelShape DOWN = Shapes.or(STAND, Block.box(4, 8, 4, 12, 9, 12));
-    /** Scoreboards this close to the button count down: the gym hall's two, one at either end. */
     private static final double REACH = 48;
-    /** The click's pitch: a fat button's, lower than a stone one's. */
     private static final float CLICK_PITCH = 0.7F;
-    /** The burst of happy sparks over the button: how many, how far they spread. */
     private static final int SPARKS = 10;
     private static final double SPARK_SPREAD = 0.3;
 
@@ -88,7 +79,6 @@ public class HideAndSeekButtonBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Back up once no scoreboard near is counting down any more: one started over keeps it down a while longer. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!state.getValue(PRESSED)) {
@@ -103,7 +93,6 @@ public class HideAndSeekButtonBlock extends HorizontalDirectionalBlock {
         level.playSound(null, at.x, at.y, at.z, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, 1.0F, CLICK_PITCH);
     }
 
-    /** The scoreboards within reach of a point in the world. */
     private static List<ScoreboardBlockEntity> boardsNear(ServerLevel level, Vec3 at) {
         return ScoreboardBlockEntity.all(level).stream().filter(board -> board.whereInWorld().distanceToSqr(at) < REACH * REACH).toList();
     }

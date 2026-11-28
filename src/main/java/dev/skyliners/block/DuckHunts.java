@@ -12,24 +12,15 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-/**
- * Which hidden rubber ducks each player has found aboard each airliner, kept for the whole server, so every airliner
- * has a duck hunt of its own: the ducks a blueprint hides share a hunt, told to each as the airliner is built (see
- * {@link RubberDuckBlockEntity}), and a duck found aboard one airliner counts toward that airliner's hunt only. A
- * player's finds in a hunt are a bit for each duck, duck 1 the lowest.
- */
 final class DuckHunts extends SavedData {
     private static final String NAME = Skyliners.MOD_ID + "_duck_hunts";
 
-    /** Each hunt's finders, and the ducks each has found in it. */
     private final Map<UUID, Map<UUID, Integer>> hunts = new HashMap<>();
 
-    /** The server's hunts, kept with the overworld, wherever the airliners fly. */
     static DuckHunts of(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(DuckHunts::new, DuckHunts::load, null), NAME);
     }
 
-    /** Counts a duck, from 1, as found by the player in the hunt; false if they had found it already. */
     boolean find(UUID hunt, UUID player, int duck) {
         Map<UUID, Integer> finders = hunts.computeIfAbsent(hunt, ignored -> new HashMap<>());
         int before = finders.getOrDefault(player, 0);
@@ -42,12 +33,10 @@ final class DuckHunts extends SavedData {
         return true;
     }
 
-    /** How many of the hunt's ducks the player has found. */
     int found(UUID hunt, UUID player) {
         return Integer.bitCount(hunts.getOrDefault(hunt, Map.of()).getOrDefault(player, 0));
     }
 
-    /** Everyone who has found the duck, from 1, in the hunt. */
     List<UUID> finders(UUID hunt, int duck) {
         return hunts.getOrDefault(hunt, Map.of()).entrySet().stream()
             .filter(finder -> (finder.getValue() & bit(duck)) != 0)

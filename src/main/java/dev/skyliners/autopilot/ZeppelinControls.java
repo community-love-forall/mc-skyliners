@@ -17,32 +17,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The hand controls in a zeppelin's control car, as its autopilot works them (see {@link ZeppelinPilot}): the rudder
- * wheel, the elevator wheel, the port and the starboard engines' telegraphs and the burner lever. While the autopilot
- * flies, it moves them itself to show what it does, the telegraphs ringing as their orders change: how hard it climbs
- * or sinks on the lever, how it trims the nose on the elevator wheel, how hard each side's engines drive on their
- * telegraph and how hard it turns on the rudder wheel. Switched off in the air, it hands the zeppelin over to them,
- * set to float it where it is; resting on the ground, whoever moves one of them flies the zeppelin by them. Either
- * way, until the autopilot is engaged again.
- */
 final class ZeppelinControls {
-    /** How much nearer to the thrust, as a share of full thrust, another order must be to ring the telegraph to it. */
     private static final double RING_MARGIN = 0.05;
 
-    /**
-     * What the controls are set to: the lever from -1 (burners low, sinking) to 1 (burners high, climbing), the
-     * elevator wheel from -1 (nose up) to 1 (nose down), each telegraph as a share of full thrust (less than nothing
-     * astern), and the rudder wheel from -1 (to port) to 1 (to starboard).
-     */
     record Setting(double lever, double elevator, double port, double starboard, double rudder) {
-        /** Resting on the ground: the burners low, the engines stopped. */
         static final Setting AT_REST = new Setting(-1, 0, 0, 0, 0);
-        /** Let go in the air: floating where it is, the engines stopped. */
         static final Setting FLOATING = new Setting(0, 0, 0, 0, 0);
     }
 
-    /** The controls, as offsets from the autopilot; null where the zeppelin has none. */
     @Nullable
     private BlockPos rudder;
     @Nullable
@@ -53,12 +35,9 @@ final class ZeppelinControls {
     private BlockPos starboard;
     @Nullable
     private BlockPos lever;
-    /** What each control was last seen or set to, by its offset, to tell a hand on it from the autopilot's own. */
     private final Map<BlockPos, BlockState> seen = new HashMap<>();
-    /** Whether someone has moved a control since the autopilot let go, and flies by them. */
     private boolean byHand;
 
-    /** Wired when the zeppelin is built. */
     void wire(BlockPos rudder, BlockPos elevator, BlockPos port, BlockPos starboard, BlockPos lever) {
         this.rudder = rudder;
         this.elevator = elevator;
@@ -68,7 +47,6 @@ final class ZeppelinControls {
         seen.clear();
     }
 
-    /** What to fly by hand, the autopilot switched off: what the controls say once someone has moved one; else null. */
     @Nullable
     Setting byHand(Level level, BlockPos origin) {
         if (lever == null) {
@@ -80,7 +58,6 @@ final class ZeppelinControls {
         return byHand ? read(level, origin) : null;
     }
 
-    /** Whether any control stands otherwise than it was last seen; one not seen before is noted as it stands. */
     private boolean moved(Level level, BlockPos origin) {
         boolean moved = false;
         for (BlockPos offset : offsets()) {
@@ -110,7 +87,6 @@ final class ZeppelinControls {
         return state != null && state.getBlock() instanceof TelegraphBlock ? state.getValue(TelegraphBlock.ORDER).thrust : 0;
     }
 
-    /** Sets the controls to show what the autopilot does, taking them out of anyone's hands. */
     void show(Level level, BlockPos origin, Setting setting) {
         byHand = false;
         if (lever == null) {
@@ -126,7 +102,6 @@ final class ZeppelinControls {
         }
     }
 
-    /** Hands the controls over, set to what the zeppelin does now: it is flown by them from now on. */
     void handOver(Level level, BlockPos origin, Setting setting) {
         show(level, origin, setting);
         byHand = lever != null;
@@ -148,10 +123,6 @@ final class ZeppelinControls {
         }
     }
 
-    /**
-     * Rings a telegraph to the order nearest the thrust, once that is nearer by a margin than the order it stands at,
-     * so a thrust between two orders does not ring it back and forth every second.
-     */
     private static void showTelegraph(Level level, BlockPos origin, @Nullable BlockPos offset, double thrust) {
         BlockState state = offset == null ? null : level.getBlockState(origin.offset(offset));
         if (state == null || !(state.getBlock() instanceof TelegraphBlock)) {
@@ -180,7 +151,6 @@ final class ZeppelinControls {
         return offsets;
     }
 
-    /** Turns the controls as the autopilot's block has turned (see {@link Turning}). */
     void turn(Rotation turn) {
         rudder = Turning.turn(rudder, turn);
         elevator = Turning.turn(elevator, turn);
@@ -207,7 +177,6 @@ final class ZeppelinControls {
         }
     }
 
-    /** Loads what was saved, turned as the autopilot's block has turned since; one built without controls has none. */
     void load(CompoundTag tag, Rotation turn) {
         rudder = Turning.turn(get(tag, "Rudder"), turn);
         elevator = Turning.turn(get(tag, "Elevator"), turn);

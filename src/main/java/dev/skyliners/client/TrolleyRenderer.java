@@ -14,7 +14,6 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
-/** The trolley, drawn as its item's model (a cart with drawers) standing full size, turned the way it rolls. */
 public class TrolleyRenderer extends EntityRenderer<Trolley> {
     private final ItemRenderer items;
     private final ItemStack model = new ItemStack(SkylinersRegistry.TROLLEY_ITEM.get());

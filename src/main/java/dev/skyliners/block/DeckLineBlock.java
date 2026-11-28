@@ -10,12 +10,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
-/**
- * A block of flight deck with a white line painted along its top: the flying carrier's edge and middle lines, and the
- * freighter's cargo hold's loading lanes. AXIS is the way its line runs, along her length as she is laid out, and turns
- * with her when she is built turned, so her lines still run along her; one laid before it had a way runs north and
- * south, as all did then. Put down by hand, its line runs the way its putter faces.
- */
 public class DeckLineBlock extends Block {
     private static final MapCodec<DeckLineBlock> CODEC = simpleCodec(DeckLineBlock::new);
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
@@ -40,7 +34,6 @@ public class DeckLineBlock extends Block {
         return defaultBlockState().setValue(AXIS, context.getHorizontalDirection().getAxis());
     }
 
-    /** Turned a quarter, its line runs the other way. */
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         boolean quarter = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;

@@ -4,7 +4,6 @@ import dev.skyliners.airframe.EngineFlames;
 import dev.skyliners.airframe.ShellStyle;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Server settings: how big the airliner is built and which other mods' blocks make it and the zeppelin fly. */
 public final class SkylinersConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue SCALE;

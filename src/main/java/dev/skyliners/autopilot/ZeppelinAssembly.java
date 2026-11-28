@@ -16,14 +16,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * The blocks of a zeppelin standing in the world, for Sable to assemble into one flying body (see
- * {@link dev.skyliners.compat.SableFlight#assemble}): everything touching its control head, face to face, through
- * blocks of the zeppelin's own, within the box round the blocks its blueprint laid. A block is the zeppelin's if it
- * is this mod's or one it is built with from other mods (its burners, envelopes and thrusters), or anything at all
- * inside its hull, what was built aboard. Not the ground it rests on, nor a runway's lights, a parked airliner's
- * wingtip or someone's balloon standing in the box without touching it: Sable would fly them off on their own.
- */
 public final class ZeppelinAssembly {
     private ZeppelinAssembly() {
     }
@@ -45,17 +37,12 @@ public final class ZeppelinAssembly {
         return blocks;
     }
 
-    /** Takes a block touching one already taken next, if it is the zeppelin's and was not looked at before. */
     private static void spread(ServerLevel level, BlockPos beside, BoundingBox frame, Set<Block> theirs, LongOpenHashSet seen, LongArrayFIFOQueue next) {
         if (frame.isInside(beside) && seen.add(beside.asLong()) && aboard(level, beside, theirs)) {
             next.enqueue(beside.asLong());
         }
     }
 
-    /**
-     * The zeppelin's own blocks in its frame that assembling it from its control head would leave behind, touching the
-     * rest only along an edge or at a corner, or not at all: for play-testing a layout, which should leave none.
-     */
     public static List<BlockPos> leftBehind(ServerLevel level, BlockPos head, BoundingBox frame) {
         Set<Block> theirs = AirframePalette.balloon().blocks();
         LongOpenHashSet assembled = new LongOpenHashSet();
@@ -71,11 +58,6 @@ public final class ZeppelinAssembly {
         return left;
     }
 
-    /**
-     * The blocks in a zeppelin's frame that its assembly would leave behind pressed against it, face to face: neither
-     * its own nor inside its hull, such as vanilla blocks laid on its outside. Left in the world where they stand, they
-     * hold the zeppelin as it flies off; for play-testing a layout, which should leave none.
-     */
     public static List<BlockPos> stuckTo(ServerLevel level, BlockPos head, BoundingBox frame) {
         LongOpenHashSet assembled = new LongOpenHashSet();
         List<BlockPos> blocks = blocks(level, head, frame);
@@ -88,7 +70,6 @@ public final class ZeppelinAssembly {
         return found;
     }
 
-    /** The blocks beside one of the zeppelin's, in its frame, that it would leave behind, each once. */
     private static void stuckBeside(ServerLevel level, BlockPos pos, BoundingBox frame, LongOpenHashSet assembled, LongOpenHashSet stuck, List<BlockPos> found) {
         for (Direction side : Direction.values()) {
             BlockPos beside = pos.relative(side);
@@ -106,7 +87,6 @@ public final class ZeppelinAssembly {
         return ours(state, theirs) || Aboard.insideHull(level, pos);
     }
 
-    /** Whether a block is one a zeppelin is built of: this mod's, or one of the other mods' it is built with. */
     private static boolean ours(BlockState state, Set<Block> theirs) {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Skyliners.MOD_ID) || theirs.contains(state.getBlock());
     }

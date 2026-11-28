@@ -14,20 +14,10 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Draws the laser crossbow lying across its rack's pegs while it is racked (see {@link CrossbowRackBlock}), as its own
- * item is drawn on a wall: its top to the viewer, its stock level across the pegs, its muzzle to the viewer's right and
- * its arms spread up and down the board. Left out while out of sight or taken down.
- */
 public class CrossbowRackRenderer implements BlockEntityRenderer<CrossbowRackBlockEntity> {
-    /**
-     * Where the crossbow lies, as drawn for a rack facing north: the middle of its stock, from the block's corner, up
-     * at the pegs and out from the wall so its underside rests on them; and its size.
-     */
     private static final float MIDDLE_Y = 0.45F;
     private static final float FROM_WALL = 0.68F;
     private static final float SIZE = 0.75F;
-    /** The crossbow as its item is drawn. */
     private final ItemStack crossbow = new ItemStack(SkylinersRegistry.LASER_CROSSBOW.get());
 
     @Override

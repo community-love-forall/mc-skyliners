@@ -28,22 +28,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The lab, her eighth story, under the observation deck: the glass tank of her tardigrade behind the shaft, out to her
- * skin, lit soft along its top, moss, a pool and pebbles on its floor, ferns, azaleas, boulders and glow lichen where
- * the creature never goes, a feeding hatch on her right with the creature's vitals over it; lab counters curving round the front, microscopes, a centrifuge, sample racks, jars and scan screens on them,
- * stools before the microscopes and by the tank; on her left the food lab behind its glazed partitions, bioreactors
- * growing steaks, algae columns and hydroponic racks glowing, piped up into the ceiling; on her right the wet bench,
- * a sink, cabinets and lab benches. Laid out by {@link LabPlan} and {@link LabBays}; the hatch keeps the creature,
- * which is made once she stands (see {@link HabitatHatchBlockEntity}). The server config's {@code rocket.lab} leaves
- * the lab out, as {@code rocket.rooms} leaves out every room.
- */
 final class RocketLab extends RocketRoom {
-    /** Her lab's story, from the entry story up. */
     static final int STORY = 7;
-    /** How much moss the wet bench's first cabinet holds, to feed the tardigrade with: sixteen carpets of it. */
     private static final int FEED = 16;
-    /** How many times its own size her tardigrade is: the elephant of them, the size it is drawn at. */
     private static final double CREATURE_SIZE = 1;
 
     RocketLab(RocketLayout layout) {
@@ -70,10 +57,6 @@ final class RocketLab extends RocketRoom {
         }
     }
 
-    /**
-     * The room as the plan sees it: her blocks, the room's rule for furniture, the ring along the skin, her surface and
-     * the fronts of her windows.
-     */
     private LabPlan.Room room() {
         return new LabPlan.Room() {
             @Override
@@ -103,7 +86,6 @@ final class RocketLab extends RocketRoom {
         };
     }
 
-    /** The block a part of the plan is. */
     private BlockState state(LabPlan.Placed placed) {
         LabInstrumentBlock instruments = SkylinersRegistry.LAB_INSTRUMENT.get();
         HabitatFloorBlock patches = SkylinersRegistry.HABITAT_FLOOR.get();
@@ -142,7 +124,6 @@ final class RocketLab extends RocketRoom {
         };
     }
 
-    /** Glow lichen growing on her skin on the sides given. */
     private static BlockState lichen(Set<Direction> sides) {
         BlockState lichen = Blocks.GLOW_LICHEN.defaultBlockState();
         for (Direction side : sides) {
@@ -151,12 +132,10 @@ final class RocketLab extends RocketRoom {
         return lichen;
     }
 
-    /** The upper half of the two blocks tall machine or sink laid under a block, as its lower half is. */
     private BlockState upperHalf(BlockPos at) {
         return layout.stateAt(at.getX(), at.getY() - 1, at.getZ()).setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
     }
 
-    /** Which row of a partition a row of the room is. */
     private LabPartitionBlock.Row partitionRow(int y) {
         if (y == floor() + 1) {
             return LabPartitionBlock.Row.BOTTOM;
@@ -164,14 +143,12 @@ final class RocketLab extends RocketRoom {
         return y == floor() + LabBays.PARTITION_ROWS ? LabPartitionBlock.Row.TOP : LabPartitionBlock.Row.MIDDLE;
     }
 
-    /** The wet bench's first cabinet, stocked once it stands with moss to feed the tardigrade through its hatch. */
     private static void stockFeed(BlockEntity blockEntity, Rotation rotation) {
         if (blockEntity instanceof GalleyUnitBlockEntity cabinet) {
             cabinet.setItem(0, new ItemStack(Items.MOSS_CARPET, FEED));
         }
     }
 
-    /** Which row of the tank's glass a row of the room is. */
     private HabitatGlassBlock.Row row(int y) {
         if (y == floor() + 1) {
             return HabitatGlassBlock.Row.FLOOR;
@@ -179,9 +156,6 @@ final class RocketLab extends RocketRoom {
         return y == top() ? HabitatGlassBlock.Row.TOP : HabitatGlassBlock.Row.MIDDLE;
     }
 
-    /**
-     * Has the hatch keep the creature once she stands: its line and where it turns, as offsets from the hatch's middle.
-     */
     private void keep(BlockPos hatch, LabPlan.Track track) {
         Vec3 middle = Vec3.atCenterOf(hatch);
         Vec3 from = track.from().subtract(middle);

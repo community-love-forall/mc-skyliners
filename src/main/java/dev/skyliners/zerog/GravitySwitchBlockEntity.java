@@ -38,93 +38,45 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A gravity switch's block entity (see {@link GravitySwitchBlock}): the room it makes weightless, and, while its
- * gravity is off, everything floating there (see {@link ZeroGravity}). The freighter's switch in her club is told its
- * room as she is built, the club's wedge between her room walls out from her ring corridor, turned as she was placed;
- * a switch set by hand measures the room round it each time its gravity goes off, as far as the walls, floor and
- * ceiling reach from where it stands (see {@link #measure}), so it works wherever it is put. Only while its gravity is
- * off does it tick, and then it looks only in the box round its room: aboard a ship that box is among her blocks, and
- * whoever stands in her is in the world, so each is seen in her frame to be found in it.
- *
- * <p>Switched off, it whirrs down and her computer says "Gravity off. Try not to hit your head."; switched back on, it
- * thunks and her computer says "Gravity back on. Mind your landing.", everyone floating falling slowly for a few seconds.
- * Gravity comes back on by itself too as her ship lands hard or hits something, when the server config's
- * {@code freighter.zeroGravity} is switched off, and for whatever leaves the room. Aboard a ship moving along, only
- * players float: Sable carries them along with her in the air (see the client's {@code CarriedAboard}), but would leave
- * a floating mob or item behind to be thrown against her walls, so those keep their weight until she slows.
- *
- * <p>Kept track of on the clients too, which hum, sparkle and float rubber ducks in a weightless room (see the client's
- * {@code Weightless}). What floats is never saved: a switch loaded again starts afresh.
- */
 public class GravitySwitchBlockEntity extends BlockEntity {
     private static final Loaded<GravitySwitchBlockEntity> LOADED = new Loaded<>(GravitySwitchBlockEntity.class, true);
-    /**
-     * How far a switch set by hand measures its room out round it, in blocks: across, along the floor each way, and up
-     * from the floor to the ceiling and down from it to the floor.
-     */
     private static final int REACH_ACROSS = 10;
     private static final int REACH_UP = 8;
     private static final int REACH_DOWN = 4;
-    /**
-     * How fast her ship may move at the switch, in blocks a second, for mobs and items to float: slower, nothing leaves
-     * them behind.
-     */
     private static final double STILL_ENOUGH = 1;
-    /**
-     * The most her ship's speed may change at the switch in a tick, in blocks a second, beyond what gravity does, before
-     * gravity comes back on by itself: a hard landing, or running into something.
-     */
     private static final double JOLT = 5;
-    /** How long after the whirr down her computer speaks, in ticks, so its words are heard over it. */
     private static final int SAY_AFTER = 25;
-    /** How loud the switch's whirr and thunk are, and her computer's voice. */
     private static final float SWITCH_VOLUME = 1.0F;
     private static final float VOICE_VOLUME = 1.0F;
-    /** How loud the click is as it is pressed, and its buzz where gravity may not go off. */
     private static final float CLICK_VOLUME = 0.6F;
     private static final float BUZZ_VOLUME = 0.8F;
     private static final float BUZZ_PITCH = 0.5F;
-    /** When nothing is waiting to be said. */
     private static final long NEVER = Long.MAX_VALUE;
-    /** Set by the client: each tick of a weightless room's switch there, for its hum, its sparkles and its ducks. */
     public static Consumer<GravitySwitchBlockEntity> clientTicker = gravitySwitch -> { };
 
-    /** The box round its room, its two corners as offsets from the switch; null before it has one. */
     @Nullable
     private BlockPos from;
     @Nullable
     private BlockPos to;
-    /**
-     * For a room shaped as a wedge round a ship's axis, as the freighter's club is: the axis as an offset from the
-     * switch, the bearings the room lies between, in degrees clockwise from north, and how far out from the axis it
-     * starts, in blocks; a null axis for a room that is its whole box.
-     */
     @Nullable
     private BlockPos wedgeAxis;
     private float wedgeFrom;
     private float wedgeTo;
     private float inner;
-    /** Whether it was told its room as its ship was built, rather than measuring the room round it. */
     private boolean fitted;
-    /** What floats in its room now, on the server, each with the velocity it was left with last tick. */
     private Map<UUID, Vec3> floating = new HashMap<>();
-    /** How fast her ship moved at the switch last tick, in blocks a second; null before it has looked. */
     @Nullable
     private Vec3 lastVelocity;
-    /** The game time her computer says gravity is off at. */
     private long sayAt = NEVER;
 
     public GravitySwitchBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.GRAVITY_SWITCH_ENTITY.get(), pos, state);
     }
 
-    /** The switches loaded in a level, on the server or on this client. */
     public static List<GravitySwitchBlockEntity> loaded(Level level) {
         return LOADED.in(level);
     }
 
-    /** Whether a block lies in a room whose gravity is off, on the server or on this client. */
     public static boolean weightlessAt(Level level, BlockPos pos) {
         for (GravitySwitchBlockEntity gravitySwitch : loaded(level)) {
             WeightlessRoom room = gravitySwitch.weightless() ? gravitySwitch.room() : null;
@@ -135,12 +87,10 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         return false;
     }
 
-    /** Whether its room's gravity is off. */
     public boolean weightless() {
         return getBlockState().getValue(GravitySwitchBlock.WEIGHTLESS);
     }
 
-    /** The room it makes weightless, in the level as it stands; null before it has one. */
     @Nullable
     public WeightlessRoom room() {
         if (from == null || to == null) {
@@ -150,11 +100,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         return new WeightlessRoom(BoundingBox.fromCorners(worldPosition.offset(from), worldPosition.offset(to)), wedge, inner);
     }
 
-    /**
-     * Tells it its room, as the freighter is built: the corners of the box round it, from the switch, the axis it lies
-     * round, from the switch, the bearings it lies between and how far out from the axis it starts, in her frame, all
-     * turned as she was placed.
-     */
     public void room(BlockPos boxFrom, BlockPos boxTo, BlockPos axis, float bearingFrom, float bearingTo, float out) {
         from = boxFrom;
         to = boxTo;
@@ -166,17 +111,11 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** Pressed, by hand or by a redstone pulse: its gravity the other way, with a click. */
     void press(ServerLevel level) {
         level.playSound(null, worldPosition, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, CLICK_VOLUME, 1.0F);
         switchGravity(level, weightless());
     }
 
-    /**
-     * Switches its room's gravity on or off, on the server, with its sound. Off, a switch set by hand measures its room
-     * first, and her computer speaks a moment after; with the server config's {@code freighter.zeroGravity} switched off,
-     * it only buzzes. On, everything floating is let go of, and her computer says so.
-     */
     void switchGravity(ServerLevel level, boolean on) {
         if (on != weightless()) {
             return;
@@ -201,18 +140,12 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         }
     }
 
-    /** Her computer's voice, in the middle of the room, heard all through it. */
     private void say(ServerLevel level, SoundEvent line) {
         WeightlessRoom room = room();
         Vec3 at = room != null ? room.middle() : Vec3.atCenterOf(worldPosition);
         level.playSound(null, at.x, at.y, at.z, line, SoundSource.BLOCKS, VOICE_VOLUME, 1.0F);
     }
 
-    /**
-     * Measures the room round a switch set by hand, as far as REACH_ACROSS, REACH_UP and REACH_DOWN: from the open block
-     * before it on a wall, or its own on a floor, down to the floor, then out along it each way as far as the first
-     * thing in the way at either of the two rows over the floor, whichever reaches further, and up to the ceiling.
-     */
     private void measure(Level level) {
         BlockState state = getBlockState();
         boolean onWall = state.getValue(GravitySwitchBlock.MOUNT) == Mount.WALL;
@@ -234,7 +167,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** How many open blocks run from a block on one way, up to so many: those a player or a floating thing passes. */
     private static int run(Level level, BlockPos start, Direction way, int most) {
         BlockPos.MutableBlockPos at = start.mutable();
         for (int open = 0; open < most; open++) {
@@ -256,11 +188,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         clientTicker.accept(gravitySwitch);
     }
 
-    /**
-     * One tick of its room with gravity off: back on by itself if its ship was jolted or the server config says so;
-     * her computer's word once it is due; everything floating in the room kept floating, and whatever has gone from it
-     * let go of.
-     */
     private void keepWeightless(ServerLevel level) {
         long now = level.getGameTime();
         Vec3 velocity = SableFlight.velocity(level, Vec3.atCenterOf(worldPosition));
@@ -287,10 +214,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         floating = seen;
     }
 
-    /**
-     * Whether her ship's speed at the switch changed more this tick than gravity changes it, as she lands hard or hits
-     * something; never for a switch on the ground, which does not move.
-     */
     private boolean jolted(ServerLevel level, Vec3 velocity) {
         Vec3 was = lastVelocity;
         lastVelocity = velocity;
@@ -301,10 +224,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         return velocity.subtract(was).add(0, fall, 0).length() > JOLT;
     }
 
-    /**
-     * Whatever floats in its room: aboard a ship, both what lives among her blocks, as her loose things do, and what is
-     * in the world inside her, each seen in her frame; elsewhere, what is in the room's box.
-     */
     private List<Entity> inRoom(ServerLevel level, WeightlessRoom room) {
         AABB box = room.bounds();
         Set<Entity> near = new LinkedHashSet<>(level.getEntities((Entity) null, box, ZeroGravity::floats));
@@ -316,7 +235,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
             .toList();
     }
 
-    /** The box in the world round a box among her blocks, as her ship holds it now: round each of its corners. */
     private static AABB inWorld(Level level, AABB box) {
         AABB round = null;
         for (int corner = 0; corner < 8; corner++) {
@@ -327,7 +245,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         return round;
     }
 
-    /** Lets go of everything floating in its room, gently. */
     private void letGoOfAll(ServerLevel level) {
         floating.keySet().forEach(id -> ZeroGravity.letGo(level.getEntity(id)));
         floating = new HashMap<>();
@@ -339,7 +256,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         LOADED.add(this);
     }
 
-    /** Gone, or its chunk unloaded, with gravity off: everything floating is let go of first. */
     @Override
     public void setRemoved() {
         if (level instanceof ServerLevel server) {
@@ -372,7 +288,6 @@ public class GravitySwitchBlockEntity extends BlockEntity {
         tag.putBoolean("Fitted", fitted);
     }
 
-    /** Its room turned with its ship, if it faces another way than it was saved facing (see {@link Turning}). */
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);

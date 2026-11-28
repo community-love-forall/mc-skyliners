@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** A rack of basketballs by the court, never empty: using it hands one over. FACING is the way its front looks. */
 public class BallRackBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<BallRackBlock> CODEC = simpleCodec(BallRackBlock::new);
 

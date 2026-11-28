@@ -18,101 +18,50 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Boarding stairs as integral airstairs (see {@link AirstairFlight}), kept by a stairs button: a zeppelin's, the
- * airliner's flight two blocks wide hung in her belly, or a rocket's, three wide out of her front door. The sill is the
- * floor at the head of the stairs, a zeppelin's lower deck's or the rocket's entry story's at her door, and the flight
- * comes down along {@link #out} to the ground. A zeppelin's stowed flight lies folded level in the row under the deck's
- * floor, right over its hatch: the patch of her cover under it, the floor over it and whatever stands between, as the
- * airliner's hatch is its hull's skin; coming down, the hatch's blocks are taken away and the flight swings straight
- * down through the opening. A rocket's lies in a bay under her entry floor behind the mouth in her skin below the door
- * ({@link Bay}), as the airliner's does: its hatch is her skin over the mouth, and coming out the flight slides out of
- * the bay, rises to the sill and swings down. Either way it comes out with the clunk of its latch, its sections run out
- * to the ground and its handrails rise, to the hum of the motor; the steps it is walked on are laid under it as it runs
- * out (see {@link AirstairSteps}). Going away it waits, with a chime, until nobody is on it, runs back, and the hatch's
- * blocks come back last; out of a door, the door opens as it sets out and shuts once it is back off the sill (see
- * {@link Keeper#doorTo}). Its button keeps it and works it with the rest of her stairs (see {@link
- * BoardingStairsBlockEntity} and {@link RocketStairsBlockEntity}); the server runs it and tells every client where it
- * is going, each client running the same clock to draw it in between.
- */
 final class BoardingAirstairs {
     private static final float MOTOR_VOLUME = 0.9F;
     private static final float LATCH_VOLUME = 1.0F;
-    /** The latch clunks higher coming free than going home. */
     private static final float UNLATCH_PITCH = 1.25F;
-    /** The low note of stairs that cannot come down, or a button that does nothing now: how loud, and its pitch. */
     static final float REFUSED_VOLUME = 1.0F;
     static final float REFUSED_PITCH = 0.6F;
-    /** The feet's legs not measured yet. */
     private static final float UNMEASURED = -1;
 
-    /** The block entity that keeps a flight, where it is: its button. */
     interface Keeper {
         BlockPos getBlockPos();
 
         @Nullable
         Level getLevel();
 
-        /** Tells the clients where the flight is going, which draw it. */
         void sync();
 
-        /** Marks what is saved of it as changed, without telling the clients, which count the ticks themselves. */
         void setChanged();
 
-        /**
-         * Opens the door the flight comes out of as it sets out, or shuts it once it is back off the sill; a flight
-         * hung in a zeppelin's belly has none.
-         */
         default void doorTo(ServerLevel level, boolean open) {
         }
     }
 
-    /**
-     * The bay a flight out of a door stows in, behind the mouth in the skin below the door: how far in from the door's
-     * face the skin over the mouth lies, in blocks, where the hatch is drawn swinging, and how deep the mouth is, in
-     * blocks in from the door's face, the folded flight lying behind it.
-     */
     record Bay(float hatchInset, int mouth) {
     }
 
     private final Keeper button;
-    /**
-     * Where the stairs' frame stands, from their button: the block at their head whose bottom is the sill; the way out,
-     * down the flight, and the way to the right seen from outside.
-     */
     private final BlockPos head;
     private final Direction out;
     private final Direction right;
-    /**
-     * How many blocks the flight comes down from the sill to the ground she stands on, in how many sections, and how
-     * many blocks wide it is.
-     */
     private final int rise;
     private final int sections;
     private final int width;
-    /** The hatch, shut: where each block of it is from the button, and what it is. */
     private final Hatch hatch;
-    /** The bay it slides out of, out of a door; none hung in a zeppelin's belly. */
     @Nullable
     private final Bay bay;
-    /** Out or coming out; and how far through coming out, in ticks, now and a tick ago. */
     private boolean deploying;
     private int ticks;
     private int lastTicks;
-    /** How many blocks down the stairs reach this time. */
     private int length;
-    /**
-     * How far the flight's feet run down to the ground once it is out, in blocks, measured as it sets out; below 0 not
-     * measured yet, as for stairs built down or saved before they had feet, measured on the next tick.
-     */
     private float legs = UNMEASURED;
-    /** The wait while folding is held up by someone on the stairs, until they step off. */
     private final StandClear standClear = new StandClear(StandClear.CHIME_ONCE);
-    /** Whether the steps are laid, a foot below them, and the hatch's blocks taken away. */
     private boolean laid;
     private boolean foot;
     private boolean hatchOpen;
-    /** Going away, the door is still to be shut, once the flight is back off the sill (see {@link Keeper#doorTo}). */
     private boolean doorToShut;
 
     BoardingAirstairs(Keeper button, BlockPos head, Direction out, Direction right, int rise, int sections, int width,
@@ -128,17 +77,14 @@ final class BoardingAirstairs {
         this.bay = bay;
     }
 
-    /** Whether the stairs are down, or on their way down. */
     boolean down() {
         return deploying;
     }
 
-    /** Whether folding is held up by someone on the stairs. */
     boolean held() {
         return standClear.held();
     }
 
-    /** Whether the stairs are all away and staying that way: folded in, the hatch shut. */
     boolean stowed() {
         return !deploying && ticks == 0 && !hatchOpen;
     }
@@ -147,12 +93,10 @@ final class BoardingAirstairs {
         return new Airstairs.Frame(button.getBlockPos().offset(head), out, right);
     }
 
-    /** Where a step goes: so far down from the sill and as far out, in one of the flight's columns. */
     private BlockPos step(int down, int column) {
         return button.getBlockPos().offset(head).relative(right, column).relative(out, down).below(down);
     }
 
-    /** Where the stairs are between the last tick and this one, to draw them; null while stowed behind the shut hatch. */
     @Nullable
     AirstairFlight.Motion motion(float partialTick) {
         if (ticks == 0 && lastTicks == 0 && !hatchOpen) {
@@ -166,12 +110,6 @@ final class BoardingAirstairs {
             Math.max(0, legs));
     }
 
-    /**
-     * How far the floor's edge at the head of the stairs stands back from the door's face, in blocks, for the bridge
-     * plate to span: her skin at her sill is cut to her curve, and where the cut leaves the outer part of the block
-     * open, the top tread would stand off her floor. Read from the sill's shape in the door's middle column, as the
-     * client has it; none where nothing stands there to bridge to.
-     */
     private float sillGap() {
         Level level = button.getLevel();
         if (level == null) {
@@ -187,7 +125,6 @@ final class BoardingAirstairs {
         return (float) (1 - reach);
     }
 
-    /** Whether a block is one of the steps laid under the flight. */
     boolean holds(Level level, BlockPos pos) {
         return laid && level == button.getLevel() && AirstairSteps.holds(this::step, width, laidDown(), pos);
     }
@@ -196,7 +133,6 @@ final class BoardingAirstairs {
         return length + (foot ? 1 : 0);
     }
 
-    /** Sets the stairs off down or up, unless they are already going that way. */
     void go(ServerLevel level, boolean toDown) {
         if (toDown && !deploying) {
             deploy(level);
@@ -205,7 +141,6 @@ final class BoardingAirstairs {
         }
     }
 
-    /** Sets the stairs coming down, unless something stands in the way right under the hatch. */
     private void deploy(ServerLevel level) {
         if (ticks == 0) {
             int reach = AirstairSteps.reach(level, this::step, width, rise, cell -> hatch.covers(button.getBlockPos(), cell));
@@ -227,13 +162,11 @@ final class BoardingAirstairs {
         }
     }
 
-    /** Whether anyone who holds stairs still (see {@link AirstairControllerBlockEntity#holds}) is on the steps. */
     private boolean someoneOn(ServerLevel level) {
         return AirstairControllerBlockEntity.anyoneIn(level, button.getBlockPos(),
             AirstairSteps.spots(this::step, width, length), AirstairControllerBlockEntity::holds);
     }
 
-    /** Sets the stairs going away: at once, or once nobody is on them. */
     private void fold(ServerLevel level) {
         deploying = false;
         doorToShut = true;
@@ -245,7 +178,6 @@ final class BoardingAirstairs {
         sound(level, SkylinersRegistry.AIRSTAIR_MOTOR.get(), MOTOR_VOLUME, 1.0F);
     }
 
-    /** Once a tick, on the server: the stairs a tick further on their way, waiting while someone is on them. */
     void tick(ServerLevel level) {
         lastTicks = ticks;
         if (deploying && legs < 0) {
@@ -291,15 +223,10 @@ final class BoardingAirstairs {
         }
     }
 
-    /**
-     * Whether one of the steps of coming out (see {@link AirstairFlight}) ends at a tick, where the motor is heard
-     * again: the slide out of a bay only out of a door.
-     */
     private boolean stepEnds(int at) {
         return at == AirstairFlight.HATCH || at == AirstairFlight.SWING || at == AirstairFlight.EXTEND || bay != null && at == AirstairFlight.SLIDE;
     }
 
-    /** Held up by someone on the stairs: now and then a look whether they have stepped off, and then away. */
     private void waitForClear(ServerLevel level) {
         if (!standClear.looksAgain(level, button.getBlockPos())) {
             return;
@@ -312,7 +239,6 @@ final class BoardingAirstairs {
         }
     }
 
-    /** On a client, each tick: the same clock the server runs, toward where the stairs are going. */
     void clientTick() {
         lastTicks = ticks;
         if (!standClear.held()) {
@@ -320,7 +246,6 @@ final class BoardingAirstairs {
         }
     }
 
-    /** Takes the steps up, and any of them she left standing in the world as she was assembled with them down. */
     private void takeUp(ServerLevel level) {
         AirstairSteps.takeUp(level, this::step, width, laidDown());
         AirstairSteps.takeUpLeftBehind(level, this::step, width, laidDown());
@@ -328,24 +253,16 @@ final class BoardingAirstairs {
         foot = false;
     }
 
-    /** Takes the hatch's blocks away, as it opens. */
     private void openHatch(ServerLevel level) {
         hatch.open(level, button.getBlockPos());
         hatchOpen = true;
     }
 
-    /** Puts the hatch's blocks back as they were, where nothing else has taken their place. */
     private void closeHatch(ServerLevel level) {
         hatch.close(level, button.getBlockPos());
         hatchOpen = false;
     }
 
-    /**
-     * Whether she stands on the ground: something solid in the world anywhere along the flight's way down, where a step
-     * would go or just under it, from her sill to the foot of the whole flight, for it to come down onto. A rocket's
-     * flight reaches lower than her fins stand, for ground falling away under her door, and on a flat world the foot of
-     * the whole flight lies under the world's floor.
-     */
     boolean onGround(ServerLevel level) {
         for (int down = 1; down <= rise; down++) {
             if (groundAt(level, down)) {
@@ -355,7 +272,6 @@ final class BoardingAirstairs {
         return false;
     }
 
-    /** Whether the world has something solid where a row of steps so far down would go, or just under it. */
     private boolean groundAt(ServerLevel level, int down) {
         for (int column = 0; column < width; column++) {
             BlockPos step = step(down, column);
@@ -366,13 +282,11 @@ final class BoardingAirstairs {
         return false;
     }
 
-    /** Whether the world has something solid where a block of hers is, under her rather than among her blocks. */
     private static boolean solidInWorld(ServerLevel level, BlockPos pos) {
         Vec3 at = SableFlight.toWorld(level, Vec3.atCenterOf(pos));
         return AirstairSteps.IN_THE_WAY.test(level.getBlockState(BlockPos.containing(at)));
     }
 
-    /** A sound from the head of the stairs, where the hatch is. */
     private void sound(ServerLevel level, SoundEvent sound, float volume, float pitch) {
         level.playSound(null, step(1, 0), sound, SoundSource.BLOCKS, volume, pitch);
     }
@@ -402,10 +316,6 @@ final class BoardingAirstairs {
         tag.putBoolean("DoorToShut", doorToShut);
     }
 
-    /**
-     * The stairs as saved, turned by the quarter turn their button has turned since (see {@link Turning}). Saved
-     * before stairs had a width or a bay, they are a zeppelin's: two wide, hung in her belly.
-     */
     static BoardingAirstairs load(Keeper button, @Nullable BoardingAirstairs before, CompoundTag tag, Rotation turn, HolderLookup.Provider registries) {
         Direction out = Direction.byName(tag.getString("Out"));
         Direction right = Direction.byName(tag.getString("Right"));

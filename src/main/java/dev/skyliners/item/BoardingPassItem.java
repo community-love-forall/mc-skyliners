@@ -7,7 +7,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
-/** A boarding pass from the check-in desk; handing it over is up to {@link dev.skyliners.cabin.Passengers}. */
 public class BoardingPassItem extends Item {
     public BoardingPassItem(Properties properties) {
         super(properties);

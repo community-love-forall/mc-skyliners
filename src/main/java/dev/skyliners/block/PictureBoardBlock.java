@@ -35,31 +35,15 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The picture board on a zeppelin's upper deck, choosing what the glowing screens down her flanks show (see the
- * client's {@code FlankScreenRenderer}): over its buttons a little copy of the screens, as they cannot be seen from
- * inside; and its six buttons, each painted with what it shows. Posters, one travel poster or advert after another;
- * Colours, the ship's colours flown from her flagstaff; Map, a filled map handed to the board, so a player's own map
- * art is shown, handed back at a second press; Faces, the faces of everyone aboard; Flight, her height and speed in
- * huge figures; and Off. It is a touch panel (see {@link TouchPanel}), its buttons its tiles, lit over their paint by
- * the client's {@code FlankScreenRenderer}. FACING is the way its face looks.
- */
 public class PictureBoardBlock extends HorizontalDirectionalBlock implements EntityBlock, TouchPanelBlock {
     private static final MapCodec<PictureBoardBlock> CODEC = simpleCodec(PictureBoardBlock::new);
-    /** How thick the board is, in sixteenths of a block, standing at the back of its block. */
     public static final int THICKNESS = 3;
-    /** The buttons, in their two rows of three under the little screen, top row first, each from the left as seen. */
     public static final List<PictureBoardBlockEntity.Picture> BUTTONS = List.of(
         PictureBoardBlockEntity.Picture.POSTERS, PictureBoardBlockEntity.Picture.COLOURS, PictureBoardBlockEntity.Picture.MAP,
         PictureBoardBlockEntity.Picture.FACES, PictureBoardBlockEntity.Picture.FLIGHT, PictureBoardBlockEntity.Picture.OFF);
-    /**
-     * Where the buttons are painted on its face, in its texture's sixteen pixels to a block: their columns' left and
-     * right edges, and their rows' bottom and top edges, the top row first, a pixel shorter than the one under it.
-     */
     private static final double[][] BUTTON_COLUMNS = {{1, 5}, {6, 10}, {11, 15}};
     private static final double[][] BUTTON_ROWS = {{6, 9}, {1, 5}};
     private static final double PIXELS = 16;
-    /** The buttons as the tiles of a touch panel, in {@link #BUTTONS}' order (see {@link TouchPanel}). */
     public static final TouchPanel.Layout BUTTON_TILES = TouchPanel.Layout.crossings(BUTTON_COLUMNS, BUTTON_ROWS, PIXELS);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(0, 0, 16 - THICKNESS, 16, 16, 16),
@@ -83,7 +67,6 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING);
     }
 
-    /** Put down by hand, its face looks at whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -94,7 +77,6 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** A filled map handed to the board is hung in it and shown; the one it held before, handed back. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(Items.FILLED_MAP) || hit.getDirection() != state.getValue(FACING) || !(level.getBlockEntity(pos) instanceof PictureBoardBlockEntity board)) {
@@ -121,7 +103,6 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A button pressed: what it shows on the screens, unless there is nothing for it to show yet. */
     private static void press(Level level, BlockPos pos, PictureBoardBlockEntity board, PictureBoardBlockEntity.Picture button, Player player) {
         if (button == PictureBoardBlockEntity.Picture.MAP && board.map().isEmpty()) {
             player.displayClientMessage(Component.translatable("message.skyliners.picture_board.no_map"), true);
@@ -139,7 +120,6 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         click(level, pos);
     }
 
-    /** Whether the ship's colours fly from a flagstaff on the zeppelin a board is in. */
     private static boolean colours(Level level, BlockPos pos) {
         AutopilotBlockEntity zeppelin = AutopilotBlockEntity.zeppelinFraming(level, pos);
         BoundingBox frame = zeppelin == null ? null : zeppelin.frame();
@@ -164,17 +144,11 @@ public class PictureBoardBlock extends HorizontalDirectionalBlock implements Ent
         level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_ON, SoundSource.BLOCKS, 0.8F, 1.2F);
     }
 
-    /** The button a hit on the board's face lands on, by its place in {@link #BUTTONS}; -1 off them. */
     @Override
     public int tileAt(BlockGetter level, BlockState state, BlockPos pos, BlockHitResult hit, Vec3 look) {
         return BUTTON_TILES.at(TouchPanel.touched(state.getValue(FACING), pos, hit));
     }
 
-    /**
-     * Gone, however it goes, it drops the map it held and takes away the blocks its screens were solid with (see
-     * {@link FlankScreenBlock}), so none stays as an invisible wall. A ship assembled or put back down moves it, and
-     * what it takes away then stood where the ship is leaving.
-     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PictureBoardBlockEntity board) {

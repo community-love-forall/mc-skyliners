@@ -25,28 +25,15 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A lift panel: a slim digital panel on the wall by a lift's door, or on the wall of its cabin, for one of Create's
- * elevators. Across its top it shows the floor the cabin is at in big amber figures, with an arrow while it goes up or
- * down; under that it lists the lift's floors, the top one first, by the names their contacts were given, the floor the
- * cabin was last sent to lit up. Touching a floor's row sends the cabin there (see {@link Lift}). Beside a landing it
- * works the lift whose column of contacts is nearest it; aboard a cabin, Create carries it with the cabin and
- * {@link LiftPanelInteraction} takes the touch. Its renderer draws the screen live. FACING is the way the panel faces,
- * its back to whatever it is fixed to.
- */
 public class LiftPanelBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<LiftPanelBlock> CODEC = simpleCodec(LiftPanelBlock::new);
-    /** The panel's size in pixels of its block, across and up (centred on its face), and how thick it is. */
     public static final int WIDTH = 10;
     public static final int HEIGHT = 14;
     public static final int DEPTH = 1;
-    /** The glass inside its bezel: half its width and half its height, in blocks from the middle of the face. */
     public static final double HALF_WIDTH = (WIDTH - 1) / 32.0;
     public static final double HALF_HEIGHT = (HEIGHT - 1) / 32.0;
-    /** The indicator across the top of the glass, and the gap under it, in blocks. */
     public static final double INDICATOR = 0.3;
     private static final double GAP = 0.02;
-    /** Where the rows of floors start under the indicator, how tall each is at most, and the margin under the last. */
     public static final double ROWS_TOP = HALF_HEIGHT - INDICATOR - GAP;
     private static final double ROW = 0.11;
     private static final double MARGIN = 0.02;
@@ -74,7 +61,6 @@ public class LiftPanelBlock extends HorizontalDirectionalBlock implements Entity
         builder.add(FACING);
     }
 
-    /** Against the side of a block it faces out from it; put anywhere else it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction clicked = context.getClickedFace();
@@ -86,18 +72,15 @@ public class LiftPanelBlock extends HorizontalDirectionalBlock implements Entity
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** How tall each row of floors is, in blocks, for a lift with this many: as tall as they all fit, up to a most. */
     public static double rowHeight(int floors) {
         return Math.min(ROW, (ROWS_TOP + HALF_HEIGHT - MARGIN) / Math.max(1, floors));
     }
 
-    /** Which row of floors is at this height on the glass, up from its middle in blocks, counting from the top; or -1. */
     public static int row(double y, int floors) {
         int row = (int) Math.floor((ROWS_TOP - y) / rowHeight(floors));
         return row >= 0 && row < floors ? row : -1;
     }
 
-    /** Touching the face, beside a landing: on the server, the cabin is sent to the floor touched, if any. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (hit.getDirection() != state.getValue(FACING)) {
@@ -109,10 +92,6 @@ public class LiftPanelBlock extends HorizontalDirectionalBlock implements Entity
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * A touch on a panel's face this high up its block, wherever it is: the cabin, if there is one, is sent to the floor
-     * whose row is there, with a click from the panel where it stands in the level.
-     */
     static void touch(Level level, @Nullable AbstractContraptionEntity cabin, double up, Vec3 at) {
         if (cabin == null) {
             return;

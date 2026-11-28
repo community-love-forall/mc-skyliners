@@ -13,41 +13,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The engines heard and seen from the client. Each running engine plays a looping turbofan that swells and rises in
- * pitch as it spools up, played at the engine's block so that on a flying airliner Sable carries it along (Doppler
- * and all); inside the airliner it is muffled. High up, a running engine also lays a contrail behind it.
- */
 public final class EngineSounds {
-    /** The sound each engine is playing, until the engine goes quiet or away. */
     private static final Map<EngineCoreBlockEntity, EngineSound> PLAYING = new WeakHashMap<>();
-    /** Below this spool an engine is silent. */
     private static final float AUDIBLE = 0.02F;
-    /**
-     * How loud an engine is, as a share of full: idling, and heard from inside the airliner it is part of, muffled by
-     * the hull. Never above full, which only makes Minecraft cut it off there: how far it carries is set with the sound
-     * itself (see tools/generate_resources.mjs).
-     */
     private static final float IDLE_VOLUME = 0.3F;
     private static final float ABOARD_VOLUME = 0.35F;
-    /** Height in the world above which running engines leave contrails, at any thrust: even idling, they run hot. */
     private static final double CONTRAIL_HEIGHT = 120;
     private static final float CONTRAIL_SPOOL = 0.05F;
-    /**
-     * How far apart, at most, an engine's contrail puffs are laid along the way it came since the tick before, in
-     * blocks: a little less than a new puff is wide, so they touch. At the autopilot's default cruising speed (50
-     * blocks a second) that is two a tick.
-     */
     private static final double CONTRAIL_SPACING = 1.4;
-    /**
-     * The most contrail puffs an engine lays a tick, and how many each stands for (see {@link ContrailParticle}): an
-     * engine going slower lays fewer, each as opaque as that many over one another, so its trail is as thick and white
-     * with fewer puffs to tick and draw. Going faster than this many spacings a tick, they are laid further apart.
-     */
     private static final int CONTRAIL_PUFFS = 4;
-    /** How far behind the engine's middle the contrail starts, in blocks. */
     private static final double EXHAUST_BEHIND = 2.5;
-    /** Where each engine's exhaust was in the world last tick, to spread its contrail along. */
     private static final Map<EngineCoreBlockEntity, Vec3> LAST_EXHAUST = new WeakHashMap<>();
 
     private EngineSounds() {
@@ -59,7 +34,6 @@ public final class EngineSounds {
             EngineSound sound = PLAYING.get(engine);
             if (sound == null || sound.isStopped()) {
                 sound = new EngineSound(engine);
-                // Those stopped are let go of as a new one starts: each holds its engine, which would keep its level.
                 PLAYING.values().removeIf(EngineSound::isStopped);
                 PLAYING.put(engine, sound);
                 minecraft.getSoundManager().play(sound);
@@ -87,7 +61,6 @@ public final class EngineSounds {
         }
     }
 
-    /** One engine's running sound, following its spool from the block entity it plays at. */
     private static final class EngineSound extends AbstractTickableSoundInstance {
         private final EngineCoreBlockEntity engine;
 

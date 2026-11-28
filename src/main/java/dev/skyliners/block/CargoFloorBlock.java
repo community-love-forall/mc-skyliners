@@ -16,16 +16,9 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A hold's floor panel, laid on the floor like a carpet: dark anti-slip plating with a steel roller track down its
- * middle for cargo to roll along, and along one edge a yellow tie-down rail, the slotted seat track that nets and
- * straps lock into. FACING is the edge the rail runs along, and the rollers run the same way; put down, it is the
- * edge you face. See {@link BallMatBlock} for the ball-transfer panel a load turns on.
- */
 public class CargoFloorBlock extends CarpetBlock {
     private static final MapCodec<CargoFloorBlock> CODEC = simpleCodec(CargoFloorBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** A cargo floor panel's or a ball mat's shape: its plating and the rollers or balls standing proud of it. */
     static final VoxelShape SHAPE = Block.box(0, 0, 0, 16, 2, 16);
 
     public CargoFloorBlock(Properties properties) {

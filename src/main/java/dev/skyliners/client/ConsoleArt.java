@@ -29,34 +29,7 @@ import net.neoforged.neoforge.client.event.RegisterRenderBuffersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-/**
- * What a freighter console module shows and the controls standing on it (see {@link ConsoleRenderer}), each drawn on
- * its face in that face's own frame (see {@link ConsoleCasing.Surface}): x across from its middle, y up from its bottom
- * edge and z out of it, in blocks. The screens glow green and amber on dark glass, every reading with its own picture,
- * a bar or a needle beside its figure, so none needs reading: her speed, height, climb and heading; a scope whose beam
- * sweeps round over her pin and whoever is near; gauges of her lift, her mains and her boost; a grid of lit squares;
- * the boost's flame chevrons, green when it is ready, pulsing orange as it fires and ringed red while it rests; and the
- * hyperspace jump's starburst, dark with no pin to jump to, pulsing cyan while she can, and streaming streaks inside a
- * filling ring as her drive spools up, its big blue button lit the same; and the climb boost's arrow up over flames,
- * dark while she cannot climb so, pulsing orange while she can, flashing as dashes race up past it as
- * it fires and ringed red while it rests, its big orange button lit the same; the slam landing's arrow down onto the
- * ground, dark while she cannot slam down, pulsing red while she can and flashing as dashes race down past it as she
- * drives down, its big red button lit the same; the spin's round arrow about her saucer, dark while she cannot spin,
- * pulsing violet while she can and flashing inside a ring of segments chasing round it as she rolls, its big violet
- * button lit the same; and while something holds her take-off,
- * the scanner shows it in place of its scope, her ramp with someone on it flashing amber; and while one of her fault
- * spots is at fault, a red warning sign flashes on the scope at its bearing and another in the scope's corner, so a
- * fault can be tracked down from her cockpit; while space weather is told or blows round her, the scanner flashes its
- * picture in place of its scope, and a solar flare flickers every screen dark now and then. Along each desk stand chunky
- * controls of its kind and a row of small lamps; with no ship to read, the screens show the power sign pulsing slowly
- * and only one lamp blinks.
- */
 final class ConsoleArt {
-    /**
-     * The screens' shapes, as vanilla's text backgrounds, and the controls, as vanilla's cut-out quads on its white
-     * texture, every module's drawn together (see {@link BatchedBuffers}). The shapes are still sorted as vanilla's
-     * are, so each lies over the others as it did.
-     */
     private static final RenderType SHAPES = RenderType.create(Skyliners.MOD_ID + "_console_shapes", DefaultVertexFormat.POSITION_COLOR_LIGHTMAP,
         VertexFormat.Mode.QUADS, RenderType.TRANSIENT_BUFFER_SIZE, false, true, RenderType.CompositeState.builder()
             .setShaderState(RenderStateShard.RENDERTYPE_TEXT_BACKGROUND_SHADER)
@@ -73,12 +46,7 @@ final class ConsoleArt {
             .setLightmapState(RenderStateShard.LIGHTMAP)
             .setOverlayState(RenderStateShard.OVERLAY)
             .createCompositeState(true));
-    /** Each layer of a face drawn just off the one under it, in blocks. */
     private static final float LAYER = 0.002F;
-    /**
-     * How tall a reading's figure is, as a share of its square of the screen, and how tall the font's letters are, in
-     * the font's pixels.
-     */
     private static final double FIGURE_SHARE = 0.3;
     private static final double FONT_HEIGHT = 8;
     private static final int GLASS = 0xFF050D0A;
@@ -91,38 +59,26 @@ final class ConsoleArt {
     private static final int ORANGE = 0xFFFF8A1E;
     private static final int UNLIT = 0xFF20262B;
     private static final int[] LAMP_COLOURS = {GREEN, AMBER, CYAN, RED, GREEN, AMBER, CYAN};
-    /** The row of lamps along each desk: how many, how far in from its far edge, and each one's radius, in blocks. */
     private static final int LAMPS = 7;
     private static final double LAMP_IN = 0.05;
     private static final double LAMP = 0.018;
-    /** How often a lamp blinks, in ticks lit and as many dark, the standby lamp slower. */
     private static final int BLINK = 9;
     private static final int STANDBY_BLINK = 30;
-    /** How long what holds her take-off flashes bright on the scanner's screen, and as long dim, in ticks. */
     private static final int HELD_FLASH = 10;
-    /** How fast the power sign pulses on standby, in ticks a pulse. */
     private static final int STANDBY_PULSE = 60;
-    /** The scope's beam: how far it turns each tick, in degrees, and how far round its fading trail reaches. */
     private static final float SWEEP_PER_TICK = 6;
     private static final int TRAIL = 24;
     private static final float TRAIL_STEP = 3;
-    /** How far off the scope sees, in blocks: those near at its rim, the pin at its rim from as far as this or more. */
     static final double SCOPE_NEAR = 48;
-    /** How long a fault's warning sign on the scope stays lit, and as long dark, flashing, in ticks. */
     private static final float FAULT_FLASH = 6;
     private static final double SCOPE_FAR = 2000;
-    /** How long the scope's ping ring takes to reach the rim, and a lamp test lasts, in ticks. */
     private static final int PING_TICKS = 20;
-    /** How long a big button stays pressed in after a press, in ticks. */
     private static final int PRESSED_TICKS = 6;
-    /** The big buttons' push, how far in it goes pressed, in blocks. */
     private static final float PUSH = 0.03F;
-    /** The bars' full readings: speed and climb in blocks a second, height in blocks over the sea. */
     private static final double SPEED_FULL = 40;
     private static final double CLIMB_FULL = 6;
     private static final double HEIGHT_FULL = 320;
     private static final double SEA = 62;
-    /** Toggles: their bat's length and thickness, in blocks, and how far it leans up or down, in degrees. */
     private static final float BAT_LENGTH = 0.09F;
     private static final float BAT_HALF = 0.012F;
     private static final float BAT_LEAN = 32;
@@ -136,25 +92,14 @@ final class ConsoleArt {
     private static final int JUMP_WHITE = 0xFFEAF6FF;
     private static final int JUMP_BLUE = 0xFF1C4CA8;
     private static final int JUMP_DARK = 0xFF233040;
-    /** The streaks out of the jump's starburst as her drive spools up: how many, and how far each runs a tick, a share. */
     private static final int JUMP_STREAKS = 16;
     private static final float JUMP_STREAK_SPEED = 0.06F;
     private static final int CLIMB_DARK = 0xFF3A2C20;
-    /**
-     * The dashes racing up past the climb boost's arrow as it fires, and down past the slam landing's as she drives
-     * down: how many, and how far each runs a tick, a share.
-     */
     private static final int CLIMB_DASHES = 6;
     private static final float CLIMB_DASH_SPEED = 0.08F;
-    /** The slam landing's dull red while she cannot slam down. */
     private static final int SLAM_DARK = 0xFF3A2222;
-    /** The spin's violet, and its dull violet while she cannot spin. */
     private static final int VIOLET = 0xFFB46CF0;
     private static final int SPIN_DARK = 0xFF2E2440;
-    /**
-     * The ring round the spin's arrow as she rolls: how many segments, how many of them are lit in the run chasing
-     * round it, fading behind its lead, and how many segments the run moves on each tick.
-     */
     private static final int SPIN_SEGMENTS = 12;
     private static final int SPIN_LIT = 4;
     private static final float SPIN_CHASE_SPEED = 0.6F;
@@ -162,14 +107,6 @@ final class ConsoleArt {
     private ConsoleArt() {
     }
 
-    /**
-     * The readings a console draws from, read once a frame: whether there is a ship to read, her speed ahead, height,
-     * climb and heading as her instruments show them, her lift's and her mains' shares of full and where her boost
-     * stands, her hyperspace jump, her climb boost, her slam landing and her spin, and whether she is a freighter at
-     * all; the drawing clock's ticks for what only moves for show; how long ago the console was last touched, in
-     * ticks, negative for never; which of its toggles are up, a bit each; the blips its scope shows; and what holds
-     * her take-off, by its picture's word, if anything does.
-     */
     record Readings(boolean powered, double speed, double height, double climb, double heading, double lift, double mains,
                     FreighterFlight.BoostShown boost, FreighterFlight.JumpShown jump, FreighterClimbBoost.Shown climbBoost,
                     FreighterSlam.Stage slam, FreighterSpin.Stage spin, boolean freighter, float ticks,
@@ -177,16 +114,13 @@ final class ConsoleArt {
                     List<Blip> blips, @Nullable String heldBy) {
     }
 
-    /** One blip on the scope: its bearing off her heading, in degrees, its distance, in blocks, and what it marks. */
     record Blip(double bearing, double distance, Mark mark) {
     }
 
-    /** What a blip on the scope marks: someone near, her pin, or one of her fault spots at fault. */
     enum Mark {
         SOMEONE, PIN, FAULT
     }
 
-    /** A module's screen, on its face. */
     static void screen(ConsoleKind kind, PoseStack pose, MultiBufferSource buffers, double width, double height, Readings readings) {
         Matrix4f matrix = pose.last().pose();
         VertexConsumer shapes = shapes(buffers);
@@ -222,35 +156,22 @@ final class ConsoleArt {
         }
     }
 
-    /**
-     * Her take-off held on her legs: in place of the scope, what holds her, her ramp with someone standing on it, say,
-     * flashing big and amber in the middle, so whoever is to fly her sees why she waits.
-     */
     private static void held(MultiBufferSource buffers, Matrix4f matrix, double height, Readings readings) {
         boolean lit = (int) (readings.ticks() / HELD_FLASH) % 2 == 0;
         ScreenDrawing.picture(buffers, matrix, icon("held_" + readings.heldBy()), 0, height / 2, height * 0.4, 3 * LAYER, lit ? AMBER : fade(AMBER, 0.35F));
     }
 
-    /**
-     * Space weather told or blowing round her (see {@link SpaceWeatherSky}): in place of the scope, its picture flashing
-     * big in its colour in the middle, as on everyone's screen.
-     */
     private static void spaceWeather(MultiBufferSource buffers, Matrix4f matrix, double height, Readings readings, SpaceWeather.Kind weather) {
         boolean lit = (int) (readings.ticks() / HELD_FLASH) % 2 == 0;
         int colour = SpaceWeatherHud.colour(weather);
         ScreenDrawing.picture(buffers, matrix, icon(SpaceWeatherHud.picture(weather)), 0, height / 2, height * 0.4, 3 * LAYER, lit ? colour : fade(colour, 0.35F));
     }
 
-    /** With no ship to read: the power sign, pulsing slowly amber in the middle. */
     private static void standby(MultiBufferSource buffers, Matrix4f matrix, double height, Readings readings) {
         float pulse = 0.5F + 0.5F * Mth.sin(Mth.TWO_PI * (readings.ticks() % STANDBY_PULSE) / STANDBY_PULSE);
         ScreenDrawing.picture(buffers, matrix, icon("power"), 0, height / 2, height * 0.3, 3 * LAYER, fade(AMBER, 0.3F + 0.6F * pulse));
     }
 
-    /**
-     * Her flight readings in four squares: speed, height, climb and heading, each its picture over its figure and a bar
-     * under it, the climb's arrow turned up or down and green or amber, the heading a needle in a ring.
-     */
     private static void readouts(PoseStack pose, MultiBufferSource buffers, double width, double height, Readings readings) {
         Matrix4f matrix = pose.last().pose();
         VertexConsumer shapes = shapes(buffers);
@@ -273,7 +194,6 @@ final class ConsoleArt {
             ScreenDrawing.Align.RIGHT);
     }
 
-    /** A bar along the foot of a square of a screen, from its left corner, so wide, filled a share of the way. */
     private static void bar(VertexConsumer shapes, Matrix4f matrix, double left, double bottom, double cellW, double cellH, double share, int colour) {
         double inset = cellW * 0.12;
         double barBottom = bottom + cellH * 0.14;
@@ -284,7 +204,6 @@ final class ConsoleArt {
         ScreenDrawing.rect(shapes, matrix, left + inset, barBottom, left + inset + filled, barTop, 4 * LAYER, colour);
     }
 
-    /** The heading: a ring with a mark for north at its top turning against her heading, and a needle straight up. */
     private static void compass(VertexConsumer shapes, Matrix4f matrix, double x, double y, double radius, double heading) {
         ScreenDrawing.disc(shapes, matrix, x, y, radius, BUTTON_SIDES, 3 * LAYER, GREEN_DIM);
         ScreenDrawing.disc(shapes, matrix, x, y, radius * 0.82, BUTTON_SIDES, 4 * LAYER, GLASS);
@@ -293,7 +212,6 @@ final class ConsoleArt {
         ScreenDrawing.line(shapes, matrix, x, y, x, y + radius * 0.75, 5 * LAYER, (float) (radius * 0.14), GREEN);
     }
 
-    /** The climb's arrow, up and green climbing, down and amber sinking. */
     private static void climbArrow(MultiBufferSource buffers, PoseStack pose, double x, double y, double half, double climb) {
         pose.pushPose();
         pose.translate(x, y, 0);
@@ -304,16 +222,10 @@ final class ConsoleArt {
         pose.popPose();
     }
 
-    /** A reading as a whole figure. */
     private static Component figure(double value) {
         return Component.literal(String.format(Locale.ROOT, "%d", Math.round(value)));
     }
 
-    /**
-     * The scope: rings and a cross on dark green glass, the beam sweeping round with its fading trail, her pin an amber
-     * diamond and whoever is near a green dot, brightest just after the beam passes; the ping's ring going out when it
-     * is touched.
-     */
     private static void scope(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         double radius = Math.min(width, height) / 2 * 0.9;
@@ -343,7 +255,6 @@ final class ConsoleArt {
         ping(shapes, matrix, y, radius, readings.sinceTouched());
     }
 
-    /** A blip on the scope, brightest just after the beam passes over it, her pin's always lit and pulsing. */
     private static void blip(VertexConsumer shapes, Matrix4f matrix, double y, double radius, float beam, Blip blip, float ticks) {
         boolean pin = blip.mark() == Mark.PIN;
         double out = pin ? Math.min(1, Math.log1p(blip.distance()) / Math.log1p(SCOPE_FAR)) : Math.min(1, blip.distance() / SCOPE_NEAR);
@@ -365,12 +276,10 @@ final class ConsoleArt {
         ScreenDrawing.disc(shapes, matrix, x, up, radius * 0.05, 8, 11 * LAYER, fade(GREEN, 1 - since * 0.8F));
     }
 
-    /** Whether a fault's warning sign is lit now, flashing. */
     private static boolean faultLit(float ticks) {
         return (int) (ticks / FAULT_FLASH) % 2 == 0;
     }
 
-    /** A warning sign round a middle, so big: a red triangle, its tip up, with a yellow mark down its middle. */
     private static void warning(VertexConsumer shapes, Matrix4f matrix, double x, double y, double size) {
         double bottom = y - size * 0.8;
         ScreenDrawing.vertex(shapes, matrix, x - size, bottom, 14 * LAYER, RED);
@@ -381,7 +290,6 @@ final class ConsoleArt {
         ScreenDrawing.rect(shapes, matrix, x - size * 0.1, y - size * 0.6, x + size * 0.1, y - size * 0.4, 15 * LAYER, AMBER);
     }
 
-    /** The ping's ring going out from the middle after the scope is touched. */
     private static void ping(VertexConsumer shapes, Matrix4f matrix, double y, double radius, float since) {
         if (since < 0 || since > PING_TICKS) {
             return;
@@ -397,10 +305,6 @@ final class ConsoleArt {
         }
     }
 
-    /**
-     * Her engines as gauges standing side by side, each its picture under it: her lift thrusters' push in cyan, her
-     * mains' in amber, and her boost, full and pulsing orange as it fires, filling red as it rests, green when ready.
-     */
     private static void gauges(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         double slot = width / 3;
@@ -424,7 +328,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("boost"), slot, height * 0.15, icon, 3 * LAYER, boostColour);
     }
 
-    /** One gauge: a tall dim slot round a middle, filled from its foot a share of the way, ticked every quarter. */
     private static void gauge(VertexConsumer shapes, Matrix4f matrix, double x, double height, double slot, double share, int colour) {
         double half = slot * 0.18;
         double bottom = height * 0.32;
@@ -437,10 +340,6 @@ final class ConsoleArt {
         }
     }
 
-    /**
-     * A grid of lit squares, as on a freighter's systems board: the top row one for each toggle on the desk under it,
-     * lit in its lamp's colour while it is up, and the bottom row blinking to itself.
-     */
     private static void annunciators(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         int columns = ConsoleKind.SWITCHES.controls();
@@ -454,16 +353,11 @@ final class ConsoleArt {
         }
     }
 
-    /** A lit square in a cell of a grid, kept in from its edges. */
     private static void square(VertexConsumer shapes, Matrix4f matrix, double left, double bottom, double cellW, double cellH, int colour) {
         double inset = cellW * 0.12;
         ScreenDrawing.rect(shapes, matrix, left + inset, bottom, left + cellW - inset, bottom + cellH, 3 * LAYER, colour);
     }
 
-    /**
-     * The boost: its fat chevrons big in the middle, green and gently glowing when ready, flashing orange as it fires
-     * with a bar running down under them, red while it rests with a ring of segments lighting one by one round them.
-     */
     private static void boostScreen(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         FreighterFlight.BoostShown boost = readings.boost();
@@ -487,11 +381,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("boost"), 0, y, size, 5 * LAYER, colour);
     }
 
-    /**
-     * The hyperspace jump: its starburst big in the middle, dark with nothing to jump to, pulsing cyan while she can
-     * jump, and white as her drive spools up, streaks streaming out of it longer and longer and a ring of segments
-     * round it lighting one by one.
-     */
     private static void jumpScreen(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         FreighterFlight.JumpShown jump = readings.jump();
@@ -509,11 +398,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("jump"), 0, y, size, 5 * LAYER, colour);
     }
 
-    /**
-     * The climb boost: its arrow up over flames big in the middle, dark while she cannot climb so, gently glowing
-     * orange while she can climb, flashing orange and amber as it fires with dashes racing up either side, and red
-     * while it rests with a ring of segments lighting one by one round it.
-     */
     private static void climbScreen(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         FreighterClimbBoost.Shown climb = readings.climbBoost();
@@ -528,10 +412,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("climb_boost"), 0, y, size, 5 * LAYER, climbColour(readings));
     }
 
-    /**
-     * The slam landing: its arrow down onto the ground big in the middle, dark while she cannot slam down, pulsing red
-     * while she can, and flashing red and amber as she drives down, dashes racing down either side.
-     */
     private static void slamScreen(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         if (readings.slam() == FreighterSlam.Stage.FIRING) {
             dashes(ScreenDrawing.shapes(buffers), matrix, width, height, readings.ticks(), true);
@@ -540,10 +420,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("slam_landing"), 0, height * 0.55, size, 5 * LAYER, slamColour(readings));
     }
 
-    /**
-     * The spin: its round arrow about her saucer big in the middle, dark while she cannot spin, pulsing violet while
-     * she can, and flashing violet and white as she rolls, a run of lit segments chasing round it the way she rolls.
-     */
     private static void spinScreen(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         double size = Math.min(width, height) * 0.28;
         double y = height * 0.5;
@@ -553,7 +429,6 @@ final class ConsoleArt {
         ScreenDrawing.picture(buffers, matrix, icon("spin"), 0, y, size, 5 * LAYER, spinColour(readings));
     }
 
-    /** The colour the spin is lit in, on its screen and its button, as it stands (see {@link #spinScreen}). */
     private static int spinColour(Readings readings) {
         if (!readings.freighter()) {
             return UNLIT;
@@ -565,7 +440,6 @@ final class ConsoleArt {
         };
     }
 
-    /** A ring of segments round the spin's arrow as she rolls, a few lit in a run chasing round it clockwise. */
     private static void chaseRing(VertexConsumer shapes, Matrix4f matrix, double y, double radius, float ticks) {
         int lead = (int) (ticks * SPIN_CHASE_SPEED) % SPIN_SEGMENTS;
         for (int segment = 0; segment < SPIN_SEGMENTS; segment++) {
@@ -578,7 +452,6 @@ final class ConsoleArt {
         }
     }
 
-    /** The colour the slam landing is lit in, on its screen and its button, as it stands (see {@link #slamScreen}). */
     private static int slamColour(Readings readings) {
         if (!readings.freighter()) {
             return UNLIT;
@@ -590,10 +463,6 @@ final class ConsoleArt {
         };
     }
 
-    /**
-     * Dashes racing up either side of the climb boost's arrow as it fires, as the sky would past her, or down either
-     * side of the slam landing's as she drives down.
-     */
     private static void dashes(VertexConsumer shapes, Matrix4f matrix, double width, double height, float ticks, boolean down) {
         double length = height * 0.12;
         for (int dash = 0; dash < CLIMB_DASHES; dash++) {
@@ -604,7 +473,6 @@ final class ConsoleArt {
         }
     }
 
-    /** The colour the climb boost is lit in, on its screen and its button: by where it stands (see {@link #climbScreen}). */
     private static int climbColour(Readings readings) {
         if (!readings.freighter()) {
             return UNLIT;
@@ -617,7 +485,6 @@ final class ConsoleArt {
         };
     }
 
-    /** Streaks streaming out of the jump's starburst as her drive spools up, longer the further it has spooled. */
     private static void streaks(VertexConsumer shapes, Matrix4f matrix, double y, double size, double spooled, float ticks) {
         for (int streak = 0; streak < JUMP_STREAKS; streak++) {
             double angle = Mth.TWO_PI * streak / JUMP_STREAKS;
@@ -629,7 +496,6 @@ final class ConsoleArt {
         }
     }
 
-    /** The ring round the jump's starburst as her drive spools up, its segments lit one by one. */
     private static void spoolRing(VertexConsumer shapes, Matrix4f matrix, double y, double radius, double spooled) {
         int segments = 12;
         for (int segment = 0; segment < segments; segment++) {
@@ -641,7 +507,6 @@ final class ConsoleArt {
         }
     }
 
-    /** The ring of segments round the boost's chevrons while it rests, lit one by one as its rest runs out. */
     private static void restRing(VertexConsumer shapes, Matrix4f matrix, double y, double radius, double rested) {
         int segments = 8;
         for (int segment = 0; segment < segments; segment++) {
@@ -653,10 +518,6 @@ final class ConsoleArt {
         }
     }
 
-    /**
-     * A module's controls standing on its desk, in the desk's own frame, lit with the light where it stands: its kind's
-     * row of controls across the middle, and its row of small lamps along the far edge, glowing.
-     */
     static void controls(ConsoleKind kind, PoseStack pose, MultiBufferSource buffers, double width, double height, int light, Readings readings,
                          ConsoleBlockEntity console) {
         VertexConsumer solid = buffers.getBuffer(CONTROLS);
@@ -669,7 +530,6 @@ final class ConsoleArt {
         lamps(buffers, pose.last().pose(), width, height, readings);
     }
 
-    /** One control of a module's kind, standing round a point of its desk. */
     private static void control(ConsoleKind kind, VertexConsumer solid, PoseStack pose, double x, double y, double slot, int light, Readings readings,
                                 ConsoleBlockEntity console, int index) {
         switch (kind) {
@@ -691,7 +551,6 @@ final class ConsoleArt {
         }
     }
 
-    /** A chunky toggle: its dark plate and a chrome bat leaning up or down on it, toward the screen up. */
     private static void toggle(VertexConsumer solid, PoseStack pose, double x, double y, int light, boolean up) {
         FlatQuads.box(solid, pose.last(), light, PLATE, (float) x - 0.035F, (float) y - 0.05F, 0, (float) x + 0.035F, (float) y + 0.05F, 0.012F);
         pose.pushPose();
@@ -701,7 +560,6 @@ final class ConsoleArt {
         pose.popPose();
     }
 
-    /** A round knob, as a short prism, its white mark turned so far round from straight up, in degrees. */
     private static void knob(VertexConsumer solid, PoseStack pose, double x, double y, double slot, int light, float turned) {
         float radius = (float) Math.min(slot * 0.28, 0.05);
         prism(solid, pose, x, y, radius, 0.03F, light, KNOB);
@@ -712,7 +570,6 @@ final class ConsoleArt {
         pose.popPose();
     }
 
-    /** A lever in its slot, its handle so far up the slot, a share of the way. */
     private static void lever(VertexConsumer solid, PoseStack pose, double x, double y, double slot, int light, double share) {
         float half = (float) Math.min(slot * 0.08, 0.012);
         float bottom = (float) y - 0.07F;
@@ -722,7 +579,6 @@ final class ConsoleArt {
         FlatQuads.box(solid, pose.last(), light, CHROME, (float) x - half * 3, at - 0.012F, 0, (float) x + half * 3, at + 0.012F, 0.035F);
     }
 
-    /** A small square push button, its cap of a colour. */
     private static void pushButton(VertexConsumer solid, PoseStack pose, double x, double y, double slot, int light, int colour) {
         float half = (float) Math.min(slot * 0.25, 0.035);
         FlatQuads.box(solid, pose.last(), light, PLATE, (float) x - half * 1.3F, (float) y - half * 1.3F, 0, (float) x + half * 1.3F,
@@ -730,7 +586,6 @@ final class ConsoleArt {
         FlatQuads.box(solid, pose.last(), light, colour, (float) x - half, (float) y - half, 0.008F, (float) x + half, (float) y + half, 0.02F);
     }
 
-    /** The jump button's cap: lit cyan, pulsing, while she can jump, flashing white as she spools up, dark otherwise. */
     private static int jumpCap(Readings readings) {
         return switch (readings.jump().stage()) {
             case UNAVAILABLE -> JUMP_DARK;
@@ -739,10 +594,6 @@ final class ConsoleArt {
         };
     }
 
-    /**
-     * A big button in the middle of its desk: a ring of hazard stripes in two colours round a round cap standing proud,
-     * pressed in a moment after a press.
-     */
     private static void bigButton(VertexConsumer solid, PoseStack pose, double y, double slot, int light, boolean pressed, int colour, int stripes,
                                   int between) {
         float radius = (float) Math.min(slot * 0.22, 0.13);
@@ -753,7 +604,6 @@ final class ConsoleArt {
         prism(solid, pose, 0, y, radius, pressed ? 0.06F - PUSH : 0.06F, LightTexture.FULL_BRIGHT, colour);
     }
 
-    /** One stripe of a flat ring round a point on the desk's middle line, between two radii. */
     private static void wedge(VertexConsumer solid, PoseStack pose, double y, float inner, float outer, int stripe, int light, int colour) {
         double a = Mth.TWO_PI * stripe / BUTTON_SIDES;
         double b = Mth.TWO_PI * (stripe + 1) / BUTTON_SIDES;
@@ -762,7 +612,6 @@ final class ConsoleArt {
             (float) (Math.sin(b) * outer), (float) (y + Math.cos(b) * outer), 0.003F, (float) (Math.sin(b) * inner), (float) (y + Math.cos(b) * inner), 0.003F);
     }
 
-    /** A short round prism standing on the desk round a point, so tall: its top and its sides. */
     private static void prism(VertexConsumer solid, PoseStack pose, double x, double y, float radius, float tall, int light, int colour) {
         int darker = fade(colour, 0.7F) | 0xFF000000;
         for (int side = 0; side < BUTTON_SIDES; side++) {
@@ -779,10 +628,6 @@ final class ConsoleArt {
         }
     }
 
-    /**
-     * The row of small lamps along the desk's far edge, glowing: blinking each to its own beat with a ship to read, all
-     * lit a moment after a touch, as a lamp test; with none, all dark but one blinking slowly green.
-     */
     private static void lamps(MultiBufferSource buffers, Matrix4f matrix, double width, double height, Readings readings) {
         VertexConsumer shapes = shapes(buffers);
         double y = height - LAMP_IN;
@@ -805,22 +650,18 @@ final class ConsoleArt {
         return lit ? LAMP_COLOURS[lamp % LAMP_COLOURS.length] : UNLIT;
     }
 
-    /** The buffer the screens' shapes go into. */
     private static VertexConsumer shapes(MultiBufferSource buffers) {
         return buffers.getBuffer(SHAPES);
     }
 
-    /** Gives the screens' shapes and the controls buffers of their own, which every module adds to through a frame. */
     static void registerBuffers(RegisterRenderBuffersEvent event) {
         BatchedBuffers.register(event, SHAPES, CONTROLS);
     }
 
-    /** Draws every module's screens' shapes and controls together, once the level's block entities are drawn. */
     static void drawBatched(RenderLevelStageEvent event) {
         BatchedBuffers.draw(event, SHAPES, CONTROLS);
     }
 
-    /** A colour as bright as a share of itself, its alpha kept. */
     private static int fade(int colour, float share) {
         float kept = Mth.clamp(share, 0, 1);
         int r = Math.round((colour >> 16 & 0xFF) * kept);
@@ -829,7 +670,6 @@ final class ConsoleArt {
         return colour & 0xFF000000 | r << 16 | g << 8 | b;
     }
 
-    /** One of the console's pictures, white to be tinted (see tools/generate_textures.mjs). */
     private static ResourceLocation icon(String name) {
         return ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "textures/gui/console/" + name + ".png");
     }

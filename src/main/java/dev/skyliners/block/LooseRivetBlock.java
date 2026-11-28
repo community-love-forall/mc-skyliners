@@ -19,34 +19,22 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A loose rivet, a hidden switch: one brass rivet head on a wall, a floor or a ceiling, no bigger than a fingertip.
- * Pressed, it sinks in with a click and gives off a redstone pulse as a stone button does, so whatever stands beside
- * it opens, as the secret panel does (see {@link SecretPanelBlock}). Its brass gleams a little in the dark, the hint,
- * and while a player is near it glints now and then, with a faint chime.
- */
 public class LooseRivetBlock extends ButtonBlock {
-    /** How long it stays in once pressed, in ticks: a stone button's. */
     private static final int PRESS_TICKS = 20;
-    /** Half its head's width as it is clicked, in pixels, a little wider than drawn, and how far it stands out. */
     private static final double HALF = 2.5;
     private static final double OUT = 1.5;
     private static final double PRESSED_OUT = 0.5;
     private static final Map<Direction, VoxelShape> OUT_SHAPES = shapes(OUT);
     private static final Map<Direction, VoxelShape> PRESSED_SHAPES = shapes(PRESSED_OUT);
-    /** How near a player has to be for it to glint, in blocks. */
     private static final double HINT_RANGE = 6;
-    /** Of the client's random visits, the share that also chimes, and how loud. */
     private static final float CHIME_CHANCE = 0.15F;
     private static final float CHIME_VOLUME = 0.35F;
-    /** How far out of what it is on its glint shows, in blocks. */
     private static final double GLINT_OUT = 0.12;
 
     public LooseRivetBlock(Properties properties) {
         super(BlockSetType.IRON, PRESS_TICKS, properties);
     }
 
-    /** Its head standing so far out of what it is on, for each way it can look out from it. */
     private static Map<Direction, VoxelShape> shapes(double out) {
         double from = 8 - HALF;
         double to = 8 + HALF;
@@ -65,11 +53,6 @@ public class LooseRivetBlock extends ButtonBlock {
         return (state.getValue(POWERED) ? PRESSED_SHAPES : OUT_SHAPES).get(getConnectedDirection(state));
     }
 
-    /**
-     * The hint: while a player is near and it is out, a glint of gold on its head, and now and then a faint chime.
-     * Aboard a ship it stands in her plot, far from the players round her, so how near they are, and where the chime
-     * is heard, is where it is in the world.
-     */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         Vec3 there = SableFlight.toWorld(level, Vec3.atCenterOf(pos));

@@ -207,17 +207,6 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
-/**
- * The client side: the model of the skin cut to the hull's curve, the renderers for the airliner's exterior lights,
- * flight displays, autopilot screen, tail camera display, passenger screens, engine intakes, hull doors and
- * airstairs, its engines' sound and contrails, the camera shake aboard, the passenger screens' outside cameras and the
- * tail camera display's live picture, the cabin's blue light at night, the den's disco ball turning and its coloured
- * spots, the clouds kept out of the cabin, parachutes:
- * opening them by jumping, and the canopy over their wearers; the helmets' visors, the pilots' head-up display on the
- * pilot helmet's and the space helmet's air in space; the radio's headset on screen while air traffic control talks;
- * the self-destruct's countdown on screen, its button flashing and the blast, its puffs, flash and shake; the creative
- * tab's section banners; the curtains' dye colours; and the settings screen in the Mods menu.
- */
 @Mod(value = Skyliners.MOD_ID, dist = Dist.CLIENT)
 public final class SkylinersClient {
     public SkylinersClient(IEventBus modEventBus, ModContainer container) {
@@ -241,7 +230,6 @@ public final class SkylinersClient {
         NeoForge.EVENT_BUS.addListener(GunnerControls::tick);
         NeoForge.EVENT_BUS.addListener(ClubBand::tick);
         NeoForge.EVENT_BUS.addListener(GunnerControls::input);
-        // The view from the freighter's laser cannon's sight while its gunner sits at it.
         NeoForge.EVENT_BUS.addListener(GunnerView::tick);
         NeoForge.EVENT_BUS.addListener(GunnerView::frame);
         NeoForge.EVENT_BUS.addListener(GunnerView::angles);
@@ -283,7 +271,6 @@ public final class SkylinersClient {
         NeoForge.EVENT_BUS.addListener(SpaceSky::sky);
         NeoForge.EVENT_BUS.addListener(SpaceSky::fog);
         NeoForge.EVENT_BUS.addListener(SpaceSky::fogOut);
-        // The clouds' colour faded last of all before they are drawn, and put back first of all after the weather.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, SpaceSky::fadeClouds);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SpaceSky::cloudsFaded);
         NeoForge.EVENT_BUS.addListener(PilotHud::tick);
@@ -318,21 +305,15 @@ public final class SkylinersClient {
         modEventBus.addListener((RegisterColorHandlersEvent.Item event) -> event.register(ZeppelinPaint::itemTint, SkylinersRegistry.ZEPPELIN_FABRIC_ITEM.get(),
             SkylinersRegistry.FREIGHTER_COVER_ITEM.get()));
         NeoForge.EVENT_BUS.addListener(ZeppelinPaint::tick);
-        // A freighter's hyperspace jump: her computer's last word as she comes out, and the view widening as she goes.
         NeoForge.EVENT_BUS.addListener(HyperspaceOverlay::tick);
         NeoForge.EVENT_BUS.addListener(HyperspaceOverlay::widen);
         NeoForge.EVENT_BUS.addListener(HyperspaceOverlay::world);
         NeoForge.EVENT_BUS.addListener(BirthdayBanner::tick);
-        // A freighter's hyperspace jump as those outside her see it: the light gathering on her and rushing in to where
-        // she comes out.
         NeoForge.EVENT_BUS.addListener(HyperspaceWakes::tick);
-        // And she is drawn stretching into the jump and snapping back out of it.
         NeoForge.EVENT_BUS.addListener(HyperspaceStretch::tick);
         NeoForge.EVENT_BUS.addListener(HyperspaceStretch::stage);
         HyperspaceWake.clientStretched = HyperspaceStretch::stretched;
-        // The rocket's LED strips: their tint, their remeshing as their colour changes, and their panels' renderers.
         LedLights.register(modEventBus);
-        // A freighter's console: its screens' shapes and its controls drawn together, once a frame.
         ConsoleRenderer.register(modEventBus);
         CanopyLiningRenderer.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(SleighBells::tick);
@@ -361,19 +342,15 @@ public final class SkylinersClient {
         NeoForge.EVENT_BUS.addListener(LookoutView::loggingOut);
         NeoForge.EVENT_BUS.addListener(UpShipScene::tick);
         NeoForge.EVENT_BUS.addListener(SearchlightBeams::stage);
-        // Tractor beams lit: their columns of green light, seen and humming.
         NeoForge.EVENT_BUS.addListener(TractorBeams::stage);
         TractorBeamBlockEntity.clientTicker = TractorBeams::tick;
         GravitySwitchBlockEntity.clientTicker = Weightless::tick;
         NeoForge.EVENT_BUS.addListener(SkyTrails::tick);
         NeoForge.EVENT_BUS.addListener(SkyTrails::stage);
-        // A rocket's engines heard as they fire: her roar, its ignition and cut-off, and her touchdown.
         NeoForge.EVENT_BUS.addListener(RocketRoar::tick);
         NeoForge.EVENT_BUS.addListener(FreighterRoar::tick);
         NeoForge.EVENT_BUS.addListener(RocketExhaust::tick);
-        // The space helmet's air, breathed in it aboard a rocket in space.
         NeoForge.EVENT_BUS.addListener(HelmetBreathing::tick);
-        // Her greenhouse and her pool heard as one stands in them.
         NeoForge.EVENT_BUS.addListener(RoomAmbience::tick);
         modEventBus.addListener((RegisterColorHandlersEvent.Item event) -> event.register(CurtainBlock::itemTint, SkylinersRegistry.CABIN_CURTAIN_ITEM.get()));
         modEventBus.addListener((RegisterColorHandlersEvent.Block event) -> event.register(CabinSeatBlock::tint,
@@ -392,17 +369,14 @@ public final class SkylinersClient {
         PropellerBlockEntity.clientTicker = ZeppelinEngineSounds::tick;
         FogMachineBlockEntity.clientHiss = FogMachineSounds::hiss;
         LiftCar.clientTicker = LiftSounds::tick;
-        // The rocket's lab: her tardigrade's model and its renderer.
         modEventBus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) -> event.registerLayerDefinition(TardigradeModel.LAYER,
             TardigradeModel::createBodyLayer));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(SkylinersRegistry.TARDIGRADE.get(),
             TardigradeRenderer::new));
-        // The freighter's Spookie: its model and its renderer.
         modEventBus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) -> event.registerLayerDefinition(SpookieModel.LAYER,
             SpookieModel::createBodyLayer));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(SkylinersRegistry.SPOOKIE.get(),
             SpookieRenderer::new));
-        // The freighter's jump drive: its rings and core over its plinth; and her breaker board's switches.
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SkylinersRegistry.JUMP_DRIVE_ENTITY.get(),
             context -> new JumpDriveRenderer()));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(
@@ -446,15 +420,11 @@ public final class SkylinersClient {
             HyperspaceOverlay::overlay);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "hyperspace_wake"),
             HyperspaceWakes::overlay);
-        // Where the spyglass's own round is drawn, under the hotbar.
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "lookout_glass"), LookoutView::overlay);
-        // The gunner's sight, over the view from the freighter's laser cannon and under the hotbar and the chat.
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "gunner_sight"), GunnerSight::overlay);
-        // Under the chat, the titles and the player list, which go over it while they show.
         event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "pilot_hud"), PilotHud::overlay);
         event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "atc_headset"), AtcHeadset::overlay);
         event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "self_destruct_warning"), SelfDestructWarning::overlay);
-        // Over the view as a carved pumpkin's is, under the crosshair and the hotbar.
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "helmet_visor"), HelmetVisor::overlay);
     }
 
@@ -560,7 +530,6 @@ public final class SkylinersClient {
         event.registerEntityRenderer(SkylinersRegistry.PAPER_PLANE.get(), PaperPlaneRenderer::new);
         event.registerEntityRenderer(SkylinersRegistry.BLUE_ICE_CHUNK.get(), BlueIceChunkRenderer::new);
         event.registerEntityRenderer(SkylinersRegistry.CANNON_ROCKET.get(), CannonRocketRenderer::new);
-        // A ride down a slide is only seen in who rides it.
         event.registerEntityRenderer(SkylinersRegistry.SLIDE_RIDE.get(), NoopRenderer::new);
     }
 }

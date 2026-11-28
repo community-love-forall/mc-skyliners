@@ -22,10 +22,6 @@ import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A care package's contents: two rows of a chest's slots, kept on the crate's item when it is broken, so a packed
- * crate can be carried, loaded and dropped whole, and is the same crate wherever it lands.
- */
 public class CargoCrateBlockEntity extends RandomizableContainerBlockEntity {
     private static final int ROWS = 2;
 
@@ -35,17 +31,12 @@ public class CargoCrateBlockEntity extends RandomizableContainerBlockEntity {
         super(SkylinersRegistry.CARGO_CRATE_ENTITY.get(), pos, state);
     }
 
-    /**
-     * Shoves the crate off where it stands, the way given (blocks a tick), as a care package falling free, carried on
-     * at the speed of the airliner it was in, if any; the block itself is gone.
-     */
     public void launch(Vec3 push, @Nullable UUID dropper) {
         if (level == null) {
             return;
         }
         ItemStack crate = new ItemStack(getBlockState().getBlock());
         crate.applyComponents(collectComponents());
-        // Emptied first, so taking the block away drops nothing: the contents go with the package.
         clearContent();
         Vec3 at = SableFlight.toWorld(level, Vec3.atBottomCenterOf(worldPosition));
         Vec3 carried = SableFlight.velocity(level, Vec3.atCenterOf(worldPosition)).scale(1 / 20.0);

@@ -12,33 +12,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws a zeppelin's propeller behind its hub (see {@link PropellerBlock}): four long blades of varnished wood with
- * brass-yellow tips, as the Hindenburg's were, round a polished spinner, turning as far as the hub's block entity has
- * spun them. Flat colours on vanilla's white texture, lit by the light just behind the hub.
- */
 public class PropellerRenderer implements BlockEntityRenderer<PropellerBlockEntity> {
     private static final int BLADES = 4;
-    /** How far behind the hub's middle the blades turn, in blocks: just clear of its back face. */
     private static final float BLADE_BEHIND = 0.7F;
-    /**
-     * A blade: where it starts out from the middle, how wide it is at its root and at its tip, and how thick, in
-     * blocks.
-     */
     private static final float BLADE_ROOT = 0.5F;
     private static final float ROOT_WIDTH = 0.9F;
     private static final float TIP_WIDTH = 0.55F;
     private static final float BLADE_THICKNESS = 0.16F;
-    /** The brass tip's share of the blade's length. */
     private static final float TIP_SHARE = 0.12F;
-    /** The spinner: its radius and how far it sticks out behind the blades, in blocks. */
     private static final float SPINNER_RADIUS = 0.45F;
     private static final float SPINNER_LENGTH = 0.9F;
     private static final int WOOD = 0xFF8A5A33;
     private static final int WOOD_EDGE = 0xFF6B4426;
     private static final int BRASS = 0xFFE8C24A;
     private static final int SPINNER = 0xFFD8DDE2;
-    /** How far off it is still drawn, in blocks: from well along the hull, as an engine is. */
     private static final int VIEW_DISTANCE = 256;
 
     @Override
@@ -52,7 +39,6 @@ public class PropellerRenderer implements BlockEntityRenderer<PropellerBlockEnti
         int light = SableClient.light(level, propeller.getBlockPos().relative(behind));
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(FlatQuads.WHITE));
         pose.pushPose();
-        // Onto the hub's axis: z out behind it, the blades turning in x and y.
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-behind.toYRot()));
         pose.translate(0, 0, BLADE_BEHIND);
@@ -67,7 +53,6 @@ public class PropellerRenderer implements BlockEntityRenderer<PropellerBlockEnti
         pose.popPose();
     }
 
-    /** One blade, out along y as far as it reaches, in blocks: varnished wood, tapering to its brass tip. */
     private static void blade(VertexConsumer consumer, PoseStack.Pose pose, int light, float reach) {
         float tipStart = reach - TIP_SHARE * (reach - BLADE_ROOT);
         float tipWidth = ROOT_WIDTH + (TIP_WIDTH - ROOT_WIDTH) * (tipStart - BLADE_ROOT) / (reach - BLADE_ROOT);
@@ -75,10 +60,6 @@ public class PropellerRenderer implements BlockEntityRenderer<PropellerBlockEnti
         slab(consumer, pose, light, tipStart, reach, tipWidth, TIP_WIDTH, BRASS, BRASS);
     }
 
-    /**
-     * A flat tapering slab out along y from one distance to another, its width tapering from one to the other, the
-     * blade's thickness through z: its faces in the first colour, its edges in the second.
-     */
     private static void slab(VertexConsumer consumer, PoseStack.Pose pose, int light, float from, float to, float fromWidth, float toWidth,
                              int face, int edge) {
         float a = fromWidth / 2;
@@ -91,7 +72,6 @@ public class PropellerRenderer implements BlockEntityRenderer<PropellerBlockEnti
         FlatQuads.quad(consumer, pose, light, edge, 0, 1, 0, -b, to, t, b, to, t, b, to, -t, -b, to, -t);
     }
 
-    /** The spinner over the blades' roots: a polished square cone pointing out behind. */
     private static void spinner(VertexConsumer consumer, PoseStack.Pose pose, int light) {
         float r = SPINNER_RADIUS;
         float tip = SPINNER_LENGTH;

@@ -24,32 +24,15 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import org.joml.Vector3f;
 
-/**
- * A ride down an evacuation slide: what carries whoever steps onto a slide (see
- * {@code SlideControlBlockEntity}) down its lane and off its toe onto the ground, seated, quickly and smoothly, with no
- * fall to hurt them. It runs down the lane's middle line from where they stepped on, picking up speed down the slope and
- * slowing along the toe, and sets them down on the ground just past its end with a little push on. Sneaking does not
- * get anyone off halfway. It knows the slide as it lay in the world when they stepped on: the seat there, and the ways
- * out and up of the slide's door. Both sides run the same clock from the same start, so the ride is worked out alike on
- * the server and on every client, and nobody's view of it waits on the network.
- */
 public class SlideRide extends Entity {
-    /** How fast a ride sets off, picks up speed down the slope, how fast it may go, and how it slows along the toe. */
     private static final float SET_OFF = 0.15F;
     private static final float SPEED_UP = 0.03F;
     private static final float TOP_SPEED = 0.6F;
     private static final float SLOW_DOWN = 0.06F;
     private static final float LEAST_SPEED = 0.15F;
-    /** How far past the toe's end a rider is set down, and how hard they are pushed on, in blocks a tick. */
     private static final double SET_DOWN = 0.4;
     private static final double PUSH_ON = 0.2;
-    /** How far round a rider may look from straight down the slide, in degrees. */
     private static final float LOOK_ROUND = 105;
-    /**
-     * Where the seat was at the start, as a block and the offset into it, the ways out and up of the slide's door, the
-     * slide (its angle, the height of its toe and the toe's length), how far down the lane the ride started, and the game
-     * tick it did.
-     */
     private static final EntityDataAccessor<BlockPos> ANCHOR = SynchedEntityData.defineId(SlideRide.class, EntityDataSerializers.BLOCK_POS);
     private static final EntityDataAccessor<Vector3f> OFFSET = SynchedEntityData.defineId(SlideRide.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Vector3f> OUT = SynchedEntityData.defineId(SlideRide.class, EntityDataSerializers.VECTOR3);
@@ -60,18 +43,11 @@ public class SlideRide extends Entity {
     private static final EntityDataAccessor<Float> FROM = SynchedEntityData.defineId(SlideRide.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(SlideRide.class, EntityDataSerializers.LONG);
 
-    /** How far down the lane the ride is after each tick, worked out once. */
     @Nullable
     private float[] course;
     @Nullable
     private EvacuationSlide.Path path;
-    /** Set down at the end: the rider may get off. */
     private boolean arrived;
-    /**
-     * On a client: its own ticks since it came into being, which is as the ride sets off. The client's clock is set back
-     * to the server's every second, where it has run ahead; timed by it, the rider would jump back up the lane each
-     * time, and after a long stall of the server's start well down it.
-     */
     private long ownTicks;
 
     public SlideRide(EntityType<? extends SlideRide> type, Level level) {
@@ -79,10 +55,6 @@ public class SlideRide extends Entity {
         noPhysics = true;
     }
 
-    /**
-     * Seats the entity on the slide and sets it off: from the seat, a point on the lane's middle line this far down it,
-     * the ways out and up of the slide's door, all as they lie in the world.
-     */
     public static void carry(ServerLevel level, LivingEntity rider, Vec3 seat, Vec3 out, Vec3 up, EvacuationSlide.Plan plan, float from) {
         SlideRide ride = new SlideRide(SkylinersRegistry.SLIDE_RIDE.get(), level);
         BlockPos anchor = BlockPos.containing(seat);
@@ -115,7 +87,6 @@ public class SlideRide extends Entity {
         builder.define(START, 0L);
     }
 
-    /** A client hears of the ride after it is made: what it knew of the slide is worked out again from what it heard. */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
@@ -130,10 +101,6 @@ public class SlideRide extends Entity {
         return path;
     }
 
-    /**
-     * How far down the lane the ride is after each tick: setting off a little way, picking up speed down the slope and
-     * round onto the ground, slowing along the toe, until it is at the end.
-     */
     private float[] course() {
         if (course == null) {
             EvacuationSlide.Path slide = path();
@@ -154,7 +121,6 @@ public class SlideRide extends Entity {
         return course;
     }
 
-    /** Where the seat is in the world this far down the lane. */
     private Vec3 seatAt(float s) {
         EvacuationSlide.Path slide = path();
         EvacuationSlide.Point start = slide.at(entityData.get(FROM));
@@ -162,7 +128,6 @@ public class SlideRide extends Entity {
         return seatAt(at.u() - start.u(), at.y() - start.y());
     }
 
-    /** Where a point this far out and up from the seat at the start is in the world. */
     private Vec3 seatAt(float out, float up) {
         Vector3f offset = entityData.get(OFFSET);
         Vec3 origin = Vec3.atLowerCornerOf(entityData.get(ANCHOR)).add(offset.x, offset.y, offset.z);
@@ -190,7 +155,6 @@ public class SlideRide extends Entity {
         }
     }
 
-    /** At the end: the riders are set down on the ground just past the toe, pushed on a little, and the ride is over. */
     private void setDown() {
         arrived = true;
         Vec3 out = new Vec3(entityData.get(OUT)).multiply(1, 0, 1).normalize();
@@ -203,7 +167,6 @@ public class SlideRide extends Entity {
         discard();
     }
 
-    /** Just past the toe's end, on the ground. */
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         EvacuationSlide.Path slide = path();
@@ -211,7 +174,6 @@ public class SlideRide extends Entity {
         return seatAt(slide.rideEnd() + (float) SET_DOWN - start.u(), slide.groundY() - start.y());
     }
 
-    /** Seated right on the lane. */
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
         return Vec3.ZERO;
@@ -229,7 +191,6 @@ public class SlideRide extends Entity {
         faceDown(passenger);
     }
 
-    /** Feet first down the slide: the rider's body faces down it, and they may look round only so far. */
     private void faceDown(Entity passenger) {
         passenger.setYBodyRot(getYRot());
         float turned = Mth.wrapDegrees(passenger.getYRot() - getYRot());
@@ -239,10 +200,6 @@ public class SlideRide extends Entity {
         passenger.setYHeadRot(passenger.getYRot());
     }
 
-    /**
-     * Sneaking does not get anyone off a slide halfway down: they would only fall. Getting off any other way (a
-     * teleport, dying) still works, and so does the set-down at the end.
-     */
     public static void onMount(EntityMountEvent event) {
         if (event.isDismounting() && event.getEntityBeingMounted() instanceof SlideRide ride && !ride.arrived && ride.isAlive()
             && !event.getLevel().isClientSide && event.getEntityMounting().isAlive() && event.getEntityMounting().isShiftKeyDown()) {
@@ -250,7 +207,6 @@ public class SlideRide extends Entity {
         }
     }
 
-    /** The ride's clock and course are its own: the server's moves would only make it stutter. */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
     }

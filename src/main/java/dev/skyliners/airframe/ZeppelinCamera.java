@@ -6,31 +6,12 @@ import dev.skyliners.autopilot.Craft;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A zeppelin's outside cameras, which her passenger screens and her camera display look through (see
- * {@link CameraSpot}): one at her bow, one under her control car looking straight down at the land she flies over, and
- * the flyby camera, slowly circling the whole ship from well out and a little above her. Each has a colour of its own,
- * as the airliner's do: orange at the bow, as by the airliner's nose gear, green under the car, and sky blue for the
- * flyby camera, which sees the whole ship as the airliner's fin camera sees it.
- */
 public enum ZeppelinCamera implements CameraSpot {
-    /** A metre ahead of the tip of the nose, on her axis, looking ahead and a little down. */
     BOW(0, AXIS_HEIGHT, -1, 0, -10, 80, 0, 0, 0, 0xFFFF8A3C),
-    /** Half a metre under the floor of the control car's lounge, looking straight down. */
     BELOW(0, CAR_FLOOR - 0.5, (CAR_FRONT + CAR_BACK) / 2, 0, -89, 90, 0, 0, 0, 0xFF46E070),
-    /**
-     * Circling the middle of the ship once every two minutes, a hundred and twenty metres out from her axis and thirty
-     * above it, looking at her: most of her length in view, and not so far out that the land round it is not loaded.
-     */
     FLYBY(0, AXIS_HEIGHT, LENGTH / 2, 0, 0, 60, 120, 30, 120, 0xFF46C8F0);
 
-    /** The hull's side view is cut into slices this long, in metres. */
     private static final double SLICE = 5;
-    /**
-     * The zeppelin seen from her right side, to show where each camera is on her: quads of four corners, each a
-     * distance back from the nose and a height above the ground, in metres as the cameras are placed: the hull slice by
-     * slice, the upper and lower fins, and the control car under the bow.
-     */
     public static final List<double[][]> SIDE_VIEW = sideView();
 
     private final double across;

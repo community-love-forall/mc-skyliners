@@ -14,20 +14,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The weather screen's report (see {@link AtisScreenBlock}): which information it is on, a letter that steps on from
- * A to Z and round again each time the sky over it changes, as a real airfield's ATIS steps its letter with each new
- * report, so pilots can say which one they have heard. The server watches the sky and steps the letter; the client is
- * sent it to draw.
- */
 public class AtisScreenBlockEntity extends BlockEntity {
-    /** How often the server looks at the sky, in ticks. */
     private static final int LOOK_EVERY = 20;
     private static final int LETTERS = 26;
 
-    /** The information's letter, from 0 for A. */
     private int letter;
-    /** The sky the letter was last stepped for; none until the server has first looked. */
     @Nullable
     private Sky reported;
 
@@ -35,12 +26,10 @@ public class AtisScreenBlockEntity extends BlockEntity {
         super(SkylinersRegistry.ATIS_SCREEN_ENTITY.get(), pos, state);
     }
 
-    /** The information's letter: 'A' for the first report. */
     public char letter() {
         return (char) ('A' + letter);
     }
 
-    /** On the server, every so often: a new report, under the next letter, once the sky has changed. */
     public static void serverTick(Level level, BlockPos pos, BlockState state, AtisScreenBlockEntity screen) {
         if (level.getGameTime() % LOOK_EVERY != 0) {
             return;

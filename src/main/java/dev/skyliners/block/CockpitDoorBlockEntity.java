@@ -26,38 +26,22 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A cockpit door's swing, kept in its bottom left part: where the door is going, open or shut, and how far through its
- * swing it is, ticked alike on the server and on every client, which draws the panel from it. Opening, the doorway is
- * clear at once while the panel swings out; shutting, it swings back and only stops the doorway again once it is
- * shut, and it waits while anyone stands in the doorway. The heavy clunk of a reinforced door unlatching and shutting.
- * Locked from the flight deck, it does not open from the aisle: whoever tries it there hears it rattle against its
- * lock, and the lamp over its handles glows red rather than green.
- */
 public class CockpitDoorBlockEntity extends BlockEntity {
-    /** How long the door takes to open or shut, in ticks: a second. */
     private static final int SWING_TICKS = 20;
-    /** How far out past the doorway's outer face anyone still stands in the way of the door shutting, in blocks. */
     private static final double IN_THE_WAY = 0.4;
-    /** The pitch of the door's clunk, a heavy door's, and of its bolt's click, a small bolt's. */
     private static final float DOOR_PITCH = 0.9F;
     private static final float BOLT_PITCH = 1.4F;
 
-    /** Where it is going: open, or shut. */
     private boolean open;
-    /** How far through its swing it is, in ticks: 0 shut, {@link #SWING_TICKS} open; and where it was a tick ago. */
     private int ticks;
     private int lastTicks;
-    /** Shutting is held up by someone in the doorway. */
     private boolean held;
-    /** Locked from the flight deck, so it does not open from the aisle. */
     private boolean locked;
 
     public CockpitDoorBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.COCKPIT_DOOR_ENTITY.get(), pos, state);
     }
 
-    /** The door any part at this spot belongs to, or null where there is no door or its bottom left part is gone. */
     @Nullable
     public static CockpitDoorBlockEntity of(BlockGetter level, BlockPos part) {
         BlockState state = level.getBlockState(part);
@@ -67,27 +51,22 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         return level.getBlockEntity(CockpitDoorBlock.controller(state, part)) instanceof CockpitDoorBlockEntity door ? door : null;
     }
 
-    /** How far through its swing the door is, 0 shut to 1 open, between the last tick and this one. */
     public float progress(float partialTick) {
         return Mth.lerp(partialTick, lastTicks, ticks) / SWING_TICKS;
     }
 
-    /** How many rows tall the door is. */
     public int rows() {
         return level == null ? 0 : CockpitDoorBlock.rows(level, worldPosition);
     }
 
-    /** Whether it is locked from the flight deck, which its lamp shows. */
     public boolean locked() {
         return locked;
     }
 
-    /** Whether it is open or opening. */
     public boolean opening() {
         return open;
     }
 
-    /** Locked or unlocked from the flight deck, with the click of its bolt; whoever did it is told which. */
     public void toggleLock(Player player) {
         locked = !locked;
         sound(locked ? SoundEvents.IRON_TRAPDOOR_CLOSE : SoundEvents.IRON_TRAPDOOR_OPEN, BOLT_PITCH);
@@ -95,13 +74,11 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         sync();
     }
 
-    /** Tried from the aisle while locked: it rattles against its lock, and whoever tried it is told why. */
     public void rattle(Player player) {
         sound(SoundEvents.CHEST_LOCKED, 1.0F);
         player.displayClientMessage(Component.translatable("message.skyliners.cockpit_door.locked_out"), true);
     }
 
-    /** Someone used the door: it opens, or shuts. */
     public void use() {
         if (level == null) {
             return;
@@ -115,7 +92,6 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         sync();
     }
 
-    /** A sound from the middle of the doorway, at this pitch. */
     private void sound(SoundEvent sound, float pitch) {
         if (level != null) {
             Vec3 middle = doorway().getCenter();
@@ -123,7 +99,6 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         }
     }
 
-    /** Sets the doorway clear, or stops it: every part's OPEN. */
     private void clear(boolean clear) {
         if (level == null) {
             return;
@@ -152,7 +127,6 @@ public class CockpitDoorBlockEntity extends BlockEntity {
             return;
         }
         if (ticks == 0) {
-            // A door left half open by whatever put it there (a command, say) settles shut.
             if (getBlockState().getValue(CockpitDoorBlock.OPEN)) {
                 clear(false);
             }
@@ -180,13 +154,10 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether anyone stands in the doorway, or just outside it where the shut panel would be. */
     private boolean inTheWay(ServerLevel level) {
         AABB doorway = doorway();
         Direction out = getBlockState().getValue(CockpitDoorBlock.FACING);
         AABB way = doorway.expandTowards(out.getStepX() * IN_THE_WAY, 0, out.getStepZ() * IN_THE_WAY);
-        // Looked for in the world round the doorway, then seen in the door's own blocks: aboard an assembled airliner
-        // those are not where the world has them.
         Vec3 middle = SableFlight.toWorld(level, way.getCenter());
         AABB around = new AABB(middle, middle).inflate(CockpitDoorBlock.MOST_ROWS);
         for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, around, LivingEntity::isAlive)) {
@@ -198,7 +169,6 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         return false;
     }
 
-    /** The whole doorway, every block of it, frame and all, in the door's own blocks. */
     private AABB doorway() {
         BlockState state = getBlockState();
         Direction right = CockpitDoorBlock.right(state);
@@ -230,7 +200,6 @@ public class CockpitDoorBlockEntity extends BlockEntity {
         lastTicks = count == ticks ? lastTicks : count;
         ticks = count;
         held = tag.getBoolean("Held");
-        // Saved before it could be locked: unlocked.
         locked = tag.getBoolean("Locked");
     }
 

@@ -28,24 +28,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A ship's wheel in a zeppelin's control car, a big wooden wheel on a pedestal, as the Hindenburg had two: the rudder
- * wheel, facing forward, which turns the zeppelin, and the elevator wheel, facing to port, which tips its nose up or
- * down. Using it turns it a notch clockwise (to starboard, or nose down), using it while sneaking a notch the other
- * way; it stops at {@link #MOST} notches either way and turns back to the middle a notch at a time from there. TURN
- * is how far it is turned, {@link #MIDDLE} straight. The zeppelin's autopilot reads it while it is switched off and
- * flies as it says (see {@code ZeppelinPilot}), and turns it itself, for all to see, while it flies.
- *
- * <p>FACING is the way whoever steers with it looks: the wheel stands in front of them, its face toward them.
- */
 public class HelmBlock extends BaseEntityBlock {
     private static final MapCodec<HelmBlock> CODEC = simpleCodec(HelmBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
-    /** How many notches the wheel turns either way from the middle. */
     public static final int MOST = 4;
     public static final int MIDDLE = MOST;
     public static final IntegerProperty TURN = IntegerProperty.create("turn", 0, 2 * MOST);
-    /** The pedestal and the wheel on it, as solid as a post to walk against. */
     private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 16, 13);
 
     public HelmBlock(Properties properties) {
@@ -63,7 +51,6 @@ public class HelmBlock extends BaseEntityBlock {
         builder.add(FACING, TURN);
     }
 
-    /** Put down by hand, it faces whoever puts it down, to steer from where they stand. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -93,7 +80,6 @@ public class HelmBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** How far the wheel is turned, from -1 (all the way anticlockwise) to 1 (all the way clockwise). */
     public static double turn(BlockState state) {
         return (state.getValue(TURN) - MIDDLE) / (double) MOST;
     }

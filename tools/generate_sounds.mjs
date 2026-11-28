@@ -4,20 +4,6 @@ import { resolve, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 
-// Run from anywhere: node tools/generate_sounds.mjs [<name> ...]
-// Writes the airliner's sounds as Ogg Vorbis into assets/skyliners/sounds, with FFmpeg on PATH (and, where FFmpeg has
-// no libvorbis, as Homebrew's FFmpeg 9 has not, oggenc from vorbis-tools, the same encoder). Given sound names, it
-// writes only those and leaves the rest as they are:
-// - engine.ogg: a turbofan running, a seamless loop the engines play, pitched and swelled with thrust;
-// - the self-destruct's siren and bang, from recordings kept in tools/audio (see AUDIO), as Ultrasplosive makes its
-//   nuke's;
-// - the flight deck's voice, its callouts and cabin announcements, spoken by Kokoro, an open speech synthesis model,
-//   and played through the cabin's loudspeakers (see VOICE), on any system once kokoro-js is installed with npm
-//   install --prefix tools (the model itself is fetched on the first run);
-// - air traffic control over the radio, spoken by Windows' own speech synthesis (System.Speech) and then reworked (see
-//   RADIO), so that part runs on Windows only.
-// Deterministic apart from the voices: Windows' are whatever it ships, and Kokoro's may differ by a hair from one kind
-// of processor to another.
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const output = resolve(ROOT, "src/main/resources/assets/skyliners/sounds");
 mkdirSync(output, { recursive: true });
@@ -33,10 +19,6 @@ function random() {
   return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
 }
 
-/**
- * A random sequence of its own, from a seed, for a sound added after the others: drawing from the shared one would
- * change every sound after it in the file.
- */
 function ownRandom(start) {
   let own = start;
   return () => {
@@ -47,7 +29,6 @@ function ownRandom(start) {
   };
 }
 
-/** Writes samples, from -1 to 1, as a 16-bit mono PCM WAV at the generator's rate or the one given, in hertz. */
 function writeWav(path, samples, rate = RATE) {
   const data = Buffer.alloc(samples.length * 2);
   samples.forEach((s, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s)) * 32767), i * 2));
@@ -68,10 +49,7 @@ function writeWav(path, samples, rate = RATE) {
   writeFileSync(path, Buffer.concat([header, data]));
 }
 
-// The sounds named on the command line, to write only those; every sound is still worked out, in order, so each comes
-// out the same either way.
 const ONLY = new Set(process.argv.slice(2));
-// Whether this FFmpeg encodes Vorbis with libvorbis; if not, oggenc does, at the same quality.
 const LIBVORBIS = execFileSync("ffmpeg", ["-hide_banner", "-encoders"]).toString().includes("libvorbis");
 
 function toOgg(wav, name) {
@@ -86,8 +64,6 @@ function toOgg(wav, name) {
   }
 }
 
-// The engine: low-passed roar for the exhaust, a band of fan whine with the blades' harmonics wavering slightly, and a
-// low rumble. Rendered a little long and the tail crossfaded over the head, so the loop has no seam.
 {
   const seconds = 4;
   const fade = Math.round(0.5 * RATE);
@@ -123,7 +99,6 @@ function toOgg(wav, name) {
   toOgg(wav, "engine");
 }
 
-/** Peak-normalises samples to a little under full scale, or to the level given, and writes them as the named sound. */
 function writeSound(name, samples, level = 0.85) {
   let peak = 0;
   samples.forEach((s) => (peak = Math.max(peak, Math.abs(s))));
@@ -132,7 +107,6 @@ function writeSound(name, samples, level = 0.85) {
   toOgg(wav, name);
 }
 
-/** A resonance of a horn's throat or speaker: the samples through a two-pole band-pass round its centre, in hertz. */
 function resonance(input, centre, q) {
   const out = new Float64Array(input.length);
   const w = 2 * Math.PI * centre / RATE;
@@ -147,7 +121,6 @@ function resonance(input, centre, q) {
   return out;
 }
 
-/** A struck bell: a few decaying partials of the note, starting at the given time in seconds. */
 function bell(samples, start, frequency, decay) {
   const partials = [[1, 1], [2.01, 0.35], [3.02, 0.12]];
   for (let i = Math.round(start * RATE); i < samples.length; i++) {
@@ -159,13 +132,11 @@ function bell(samples, start, frequency, decay) {
   }
 }
 
-// The cabin chime before an announcement: two bell tones, high then low. The voice's announcements open with it too.
 const CHIME = new Float64Array(Math.round(2.2 * RATE));
 bell(CHIME, 0, 659.25, 0.55);
 bell(CHIME, 0.42, 523.25, 0.7);
 writeSound("pa_chime", CHIME);
 
-// A radio call's crackle: band-passed static that swells in and dies away, with the odd sharp click.
 {
   const samples = new Float64Array(Math.round(0.7 * RATE));
   let low = 0;
@@ -182,14 +153,12 @@ writeSound("pa_chime", CHIME);
   writeSound("radio_crackle", samples);
 }
 
-// The seatbelt signs coming on: a single soft bell tone.
 {
   const samples = new Float64Array(Math.round(1.6 * RATE));
   bell(samples, 0, 987.77, 0.5);
   writeSound("seatbelt_ding", samples);
 }
 
-// The window shades' motor: a small electric whirr, rising as it spins up and falling as it stops.
 {
   const samples = new Float64Array(Math.round(0.9 * RATE));
   let phase = 0;
@@ -203,7 +172,6 @@ writeSound("pa_chime", CHIME);
   writeSound("shade_motor", samples);
 }
 
-// A trolley's wheel squeaking: a thin wavering whistle.
 {
   const samples = new Float64Array(Math.round(0.35 * RATE));
   let phase = 0;
@@ -215,7 +183,6 @@ writeSound("pa_chime", CHIME);
   writeSound("trolley_squeak", samples);
 }
 
-// Basketball. A bounce: a deep thud, falling in pitch as it dies, with the slap of the leather on top.
 {
   const samples = new Float64Array(Math.round(0.3 * RATE));
   let phase = 0;
@@ -226,7 +193,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("ball_bounce", samples);
 }
-// A basket: the hiss of the net as the ball drops through it.
 {
   const samples = new Float64Array(Math.round(0.6 * RATE));
   let previous = 0;
@@ -239,7 +205,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("basket_swish", samples);
 }
-// The scoreboard's buzzer: two harsh square tones together.
 {
   const samples = new Float64Array(Math.round(0.9 * RATE));
   for (let i = 0; i < samples.length; i++) {
@@ -249,8 +214,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("scoreboard_buzzer", samples);
 }
-// A springboard's boing: a twanging tone, rich in overtones, its pitch wobbling wide at first and settling as it
-// sags and dies away, like a door stop's spring.
 {
   const samples = new Float64Array(Math.round(0.7 * RATE));
   let phase = 0;
@@ -264,8 +227,6 @@ writeSound("pa_chime", CHIME);
   writeSound("springboard_boing", samples);
 }
 
-// Duty free and the paper plane. A paper plane leaving the hand: a short airy whoosh, a band of noise swelling and
-// dying away as it rises a little.
 {
   const length = 0.5;
   const samples = new Float64Array(Math.round(length * RATE));
@@ -280,15 +241,12 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("paper_plane_whoosh", samples);
 }
-// The duty-free counter. Its shop's door bell as it opens: two quick bright dings, the second higher.
 {
   const samples = new Float64Array(Math.round(1.2 * RATE));
   bell(samples, 0, 1318.51, 0.3);
   bell(samples, 0.11, 1567.98, 0.4);
   writeSound("shop_bell", samples);
 }
-// Its till ringing up a sale: the clack of the keys and the drawer sliding out, then the bright "ching" of its bell
-// and a few coins jingling.
 {
   const samples = new Float64Array(Math.round(1.1 * RATE));
   let low = 0;
@@ -308,9 +266,6 @@ writeSound("pa_chime", CHIME);
   writeSound("cash_register", samples);
 }
 
-// The pilot's head-up display coming on as the pilot helmet goes on: the visor's soft click down over the eyes, then
-// two quick electronic beeps, the second higher. Each beep is a sine with a little of its third harmonic, so it sounds
-// like a cockpit's tone rather than a pure whistle, faded in and out over a few milliseconds so it does not click.
 {
   const samples = new Float64Array(Math.round(0.4 * RATE));
   let low = 0;
@@ -329,9 +284,6 @@ writeSound("pa_chime", CHIME);
   writeSound("hud_on", samples);
 }
 
-// The vacuum toilets. A flush: the vacuum snatching the bowl empty, a sharp, loud hiss of rushing air that starts
-// all at once, falling in pitch and fading as the pipe empties, over a short roar down the pipe; then the thunk of the
-// valve shutting, a low knock with the click of the valve seating.
 {
   const length = 0.85;
   const valve = 0.68;
@@ -343,7 +295,6 @@ writeSound("pa_chime", CHIME);
   for (let i = 0; i < samples.length; i++) {
     const t = i / RATE;
     const white = random() * 2 - 1;
-    // The hiss: white noise through a resonant band sweeping down from a shriek to a whoosh.
     const centre = 1100 + 5200 * Math.exp(-t / 0.22);
     const f = 2 * Math.sin((Math.PI * centre) / RATE);
     const high = white - low - 0.3 * band;
@@ -360,7 +311,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("toilet_flush", samples);
 }
-// Blue ice landing: the sharp crack of it breaking, a crackle of it splintering, and the tinkle of shards.
 {
   const samples = new Float64Array(Math.round(0.7 * RATE));
   let previous = 0;
@@ -378,7 +328,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("blue_ice_crack", samples);
 }
-// Blue ice landing on someone: a cartoon bonk, a hollow knock dropping in pitch, with a click as it hits.
 {
   const samples = new Float64Array(Math.round(0.35 * RATE));
   let phase = 0;
@@ -391,8 +340,6 @@ writeSound("pa_chime", CHIME);
   writeSound("blue_ice_bonk", samples);
 }
 
-// The plug doors. Their pneumatic assist as a door starts to move: a hiss of air, noise with its lows taken out,
-// bursting in and dying away as the pressure goes.
 {
   const length = 0.9;
   const samples = new Float64Array(Math.round(length * RATE));
@@ -405,7 +352,6 @@ writeSound("pa_chime", CHIME);
   }
   writeSound("plug_door_hiss", samples);
 }
-// Its latches: a dull thud of the door against its stops with a metallic knock on top, a few heavy partials dying fast.
 {
   const samples = new Float64Array(Math.round(0.4 * RATE));
   let phase = 0;
@@ -418,11 +364,6 @@ writeSound("pa_chime", CHIME);
   bell(samples, 0.004, 1290, 0.035);
   writeSound("plug_door_latch", samples);
 }
-// The door alarm while a door stands open in flight: a warning horn's whoop, twice in the clip, rising from a growl to
-// a shriek and cut off, as a ship's or a plant's alarm horn sounds. A full sawtooth and square, all their harmonics up
-// to where the horn speaker stops, through that speaker's two honking resonances and driven a little into clipping;
-// then the cabin's hard walls echo it back. The echoes wrap round the clip's end, so played again and again it loops
-// without a seam. No noise, so it never shifts the sounds after it.
 {
   const length = 2.0;
   const whoops = 2;
@@ -436,7 +377,6 @@ writeSound("pa_chime", CHIME);
     if (t >= whoop) {
       continue;
     }
-    // Rising fast at first and slowing toward the top, as a horn's rotor spins up.
     const rise = 1 - Math.pow(1 - t / whoop, 2.2);
     const frequency = from + (to - from) * rise;
     phase += 2 * Math.PI * frequency / RATE;
@@ -447,11 +387,9 @@ writeSound("pa_chime", CHIME);
     const envelope = Math.min(1, t / 0.015) * Math.min(1, (whoop - t) / 0.02);
     dry[i] = envelope * tone;
   }
-  // The horn speaker: its two resonances over some of the dry sound.
   const honk = resonance(dry, 1150, 3);
   const bite = resonance(dry, 2600, 4);
   const horn = dry.map((s, i) => Math.tanh(1.6 * (0.35 * s + 1.4 * honk[i] + 0.9 * bite[i])));
-  // The cabin: a few short echoes off its walls, wrapping round the clip's end.
   const samples = new Float64Array(horn.length);
   const echoes = [[0, 1], [0.019, 0.32], [0.031, 0.24], [0.047, 0.17], [0.071, 0.11], [0.103, 0.07]];
   for (const [delay, gain] of echoes) {
@@ -463,8 +401,6 @@ writeSound("pa_chime", CHIME);
   writeSound("door_alarm", samples, 0.8);
 }
 
-// Rubber ducks, with their own noise, so they never shift the sounds above. A squeak is air forced through the duck's
-// reed: a buzzy tone, its pitch swooping up and back down, rattling and breathy. squeak() adds one to the samples.
 const duckNoise = (() => {
   let duckSeed = 0x6475636b;
   return () => {
@@ -485,14 +421,12 @@ function squeak(samples, start, length, pitch, swoop) {
     samples[i] += envelope * (rattle * (0.6 * buzz + 0.5 * Math.sin(phase)) + 0.35 * breath);
   }
 }
-// The duck's squeak: squeezed and let go, two quick chirps, the second a little lower.
 {
   const samples = new Float64Array(Math.round(0.3 * RATE));
   squeak(samples, 0, 0.11, 820, 0.3);
   squeak(samples, 0.15, 0.09, 700, 0.25);
   writeSound("rubber_duck_squeak", samples);
 }
-// The giant duck's squeak: one long squeeze, deep and huge, a second reed a fifth below it for its size.
 {
   const samples = new Float64Array(Math.round(1.0 * RATE));
   squeak(samples, 0, 0.95, 300, 0.45);
@@ -500,8 +434,6 @@ function squeak(samples, start, length, pitch, swoop) {
   writeSound("giant_rubber_duck_squeak", samples);
 }
 
-// The coffee machine, with its own noise, so it never shifts the sounds above. Each sound lasts as long as its step of
-// the brew (CoffeeMachineBlock.Brew): 1.5 s grinding, 2.5 s pouring, 2.5 s steaming.
 const coffeeNoise = (() => {
   let coffeeSeed = 0x63616665;
   return () => {
@@ -509,9 +441,6 @@ const coffeeNoise = (() => {
     return ((coffeeSeed >>> 0) / 4294967296) * 2 - 1;
   };
 })();
-// The grinder: its motor spinning up to a buzzing whirr, a gear whine over it, and the crunch of the beans cracking,
-// thick at first and thinning out as they are ground, the motor running a little faster as its load goes; then it
-// spins down.
 {
   const length = 1.5;
   const stop = 1.25;
@@ -537,9 +466,6 @@ const coffeeNoise = (() => {
   }
   writeSound("coffee_grind", samples);
 }
-// The pump pouring: a vibratory pump's rattling 50 Hz buzz, hard at first as it primes and settling as the pressure
-// builds; the coffee trickling into the cup over it, gurgling, from a little way in; then the pump stops and a last
-// drop plinks into the cup.
 {
   const length = 2.5;
   const stop = 2.2;
@@ -554,12 +480,10 @@ const coffeeNoise = (() => {
     const white = coffeeNoise();
     const pulse = Math.sin(2 * Math.PI * 50 * t);
     buzz += 0.15 * (Math.sign(pulse) - buzz);
-    // The pump's rattle: noise kept low, rattling with each stroke.
     rattle += 0.12 * (white - rattle);
     const running = Math.min(1, t / 0.02) * (t < stop ? 1 : Math.exp(-(t - stop) / 0.02));
     const prime = 1 + 0.5 * Math.exp(-t / 0.3);
     const pump = running * prime * (0.5 * buzz + 1.2 * rattle * Math.abs(pulse));
-    // The trickle: noise through a band round 1.8 kHz, its loudness wandering as it gurgles.
     const f = 2 * Math.sin((Math.PI * 1800) / RATE);
     const high = white - low - 0.5 * band;
     band += f * high;
@@ -571,8 +495,6 @@ const coffeeNoise = (() => {
   bell(samples, stop + 0.12, 1250, 0.04);
   writeSound("coffee_pour", samples);
 }
-// The steam wand frothing the milk: a burst of steam, then a steady hiss with the milk's screech and chirp in it as air
-// is drawn in, and low bubbling under it; then the valve shuts and the hiss dies.
 {
   const length = 2.5;
   const stop = 2.3;
@@ -603,7 +525,6 @@ const coffeeNoise = (() => {
   }
   writeSound("coffee_steam", samples);
 }
-// A drink ready: three soft rising chimes.
 {
   const samples = new Float64Array(Math.round(0.9 * RATE));
   bell(samples, 0, 1046.5, 0.15);
@@ -612,9 +533,6 @@ const coffeeNoise = (() => {
   writeSound("coffee_ready", samples);
 }
 
-// The integral airstairs, with their own noise, so they never shift the sounds above. Their hydraulic power unit, as
-// each move starts: the electric motor's hum spinning up and running, the gear pump's whine riding on it at nine times
-// its speed, and the hiss of the oil through the valves; it spins down again at the end.
 const stairNoise = (() => {
   let stairSeed = 0x73746169;
   return () => {
@@ -642,8 +560,6 @@ const stairNoise = (() => {
   }
   writeSound("airstair_motor", samples);
 }
-// Their latches, as the hatch comes free and shuts and the stairs lock down: the spring-loaded bolt's sharp click, then
-// the heavier clunk of the part it holds coming against its stop, ringing a little.
 {
   const samples = new Float64Array(Math.round(0.45 * RATE));
   let previous = 0;
@@ -666,10 +582,6 @@ const stairNoise = (() => {
   writeSound("airstair_latch", samples);
 }
 
-// The evacuation slides, with their own noise, so they never shift the sounds above. Inflating, as long as the slide
-// takes to come out: the bang of the gas bottle's valve firing, a deep thump with a crack of noise on it, then the
-// roar of the aspirators gulping air into the slide, a loud rush that swells in at once and darkens as the slide fills,
-// the fabric flapping as it unrolls, until it is firm with a soft thud and the last of the rush dies away.
 const slideNoise = (() => {
   let slideSeed = 0x736c6964;
   return () => {
@@ -686,16 +598,12 @@ const slideNoise = (() => {
   for (let i = 0; i < samples.length; i++) {
     const t = i / RATE;
     const white = slideNoise() * 2 - 1;
-    // The rush: darker the fuller the slide gets, its band of noise narrowing down.
     const dark = 0.05 + 0.25 * Math.exp(-t / 0.7);
     low += 0.02 * (white - low);
     band += dark * (white - band);
     const swell = Math.min(1, t / 0.06) * Math.min(1, Math.max(0, (1.95 - t) / 0.55));
-    // The fabric flapping as it unrolls, between the bang and the slide coming down onto the ground: a quick
-    // irregular beat on the rush.
     const flapping = t > 0.1 && t < 1.3 ? 0.5 * Math.max(0, Math.sin(2 * Math.PI * 14 * t + 3 * Math.sin(2 * Math.PI * 2.3 * t))) ** 4 : 0;
     samples[i] = swell * (1.4 * band + 0.9 * low) * (1 + flapping);
-    // The valve's bang, and the thud as the slide comes firm.
     if (t < 0.25) {
       thump += (2 * Math.PI * (45 + 50 * Math.exp(-t / 0.03))) / RATE;
       samples[i] += 0.9 * Math.exp(-t / 0.07) * Math.sin(thump) + (t < 0.02 ? 1.0 * white * (1 - t / 0.02) : 0);
@@ -707,8 +615,6 @@ const slideNoise = (() => {
   }
   writeSound("slide_inflate", samples);
 }
-// Deflating: the gas let out, a strong hiss of air through the relief valves falling away as the pressure goes, the
-// slide sagging with a few soft flaps of fabric.
 {
   const length = 1.8;
   const samples = new Float64Array(Math.round(length * RATE));
@@ -726,8 +632,6 @@ const slideNoise = (() => {
   }
   writeSound("slide_deflate", samples);
 }
-// Someone setting off down a slide: the swish of them sliding over the fabric, a band of noise sweeping up as they
-// pick up speed and fading away down the lane.
 {
   const length = 0.8;
   const samples = new Float64Array(Math.round(length * RATE));
@@ -745,13 +649,6 @@ const slideNoise = (() => {
   writeSound("slide_whoosh", samples);
 }
 
-// The landing gear, with its own noise, so it never shifts the sounds above. Heard from the cabin as on a real
-// airliner. Going up: the uplocks' clunk as the doors open, the roar of the air past them, the hydraulic pumps moaning
-// as they lift the legs, the wheels braked to a stop in a rumble that flutters and dies, the legs thumping into their
-// bays and the doors shutting on them, and the airliner gone quiet. Coming down: the clunk of the uplocks letting go,
-// the air roaring in through the open doors and buffeting the legs, the dampers hissing as the legs drop, the heavy
-// thunk of the downlocks, the doors closing, and the rumble of the gear out in the airstream. Each is timed to the
-// legs' swing in GearBayBlockEntity and its renderer: the doors take the first and last 15% of it.
 const gearNoise = (() => {
   let gearSeed = 0x67656172;
   return () => {
@@ -759,7 +656,6 @@ const gearNoise = (() => {
     return (gearSeed >>> 0) / 4294967296;
   };
 })();
-/** A weight of metal striking home at a time in seconds: a low partial falling in pitch as it dies, cracking as it hits. */
 function gearThud(samples, start, weight) {
   let phase = 0;
   const begin = Math.round(start * RATE);
@@ -771,7 +667,6 @@ function gearThud(samples, start, weight) {
     samples[i] += weight * (Math.exp(-t / 0.12) * Math.sin(phase) + 0.6 * crack);
   }
 }
-/** The ring of the struck metal on top of a thud: a few partials of the note dying fast, this loud. */
 function gearRing(samples, start, frequency, gain) {
   const begin = Math.round(start * RATE);
   const end = Math.min(samples.length, begin + Math.round(0.4 * RATE));
@@ -781,10 +676,6 @@ function gearRing(samples, start, frequency, gain) {
     samples[i] += gain * envelope * (Math.sin(2 * Math.PI * frequency * t) + 0.4 * Math.sin(2 * Math.PI * frequency * 2.76 * t));
   }
 }
-/**
- * The roar of the air past the open doors and the legs out in it, as loud as level(t) says: low noise with a band of
- * it on top, gusting slowly as the air buffets the legs.
- */
 function gearAirflow(samples, level) {
   let low = 0;
   let band = 0;
@@ -801,11 +692,6 @@ function gearAirflow(samples, level) {
     samples[i] += level(i / RATE) * gust * (3 * low + 0.35 * (band - low));
   }
 }
-/**
- * The hydraulic pumps working the legs from one time to another, in seconds: a moaning tone rising from one pitch to
- * another as the pressure builds, with its harmonics and a slight waver, and the hiss of the oil through the valves,
- * from the gear's noise or the one given.
- */
 function gearHydraulics(samples, from, to, startHz, endHz, gain, noise = gearNoise) {
   let phase = 0;
   let previous = 0;
@@ -822,7 +708,6 @@ function gearHydraulics(samples, from, to, startHz, endHz, gain, noise = gearNoi
     samples[i] += gain * envelope * (0.5 * tone + 0.12 * hiss);
   }
 }
-/** The wheels braked to a stop as they go up: a low rumble fluttering with each turn of the tires, slowing and dying. */
 function gearWheelsBraked(samples, from, to, gain) {
   let low = 0;
   let turn = 0;
@@ -835,13 +720,11 @@ function gearWheelsBraked(samples, from, to, gain) {
     samples[i] += gain * spinning * spinning * Math.min(1, t / 0.1) * (0.6 + 0.4 * Math.sin(turn)) * 8 * low;
   }
 }
-/** Rises smoothly from 0 to 1 between two times, in seconds. */
 function gearRamp(t, from, to) {
   const k = Math.max(0, Math.min(1, (t - from) / (to - from)));
   return k * k * (3 - 2 * k);
 }
 {
-  // Going up, eight seconds as the legs swing, and a little after for the cabin to settle.
   const samples = new Float64Array(Math.round(8.6 * RATE));
   gearThud(samples, 0, 0.9);
   gearRing(samples, 0.004, 640, 0.25);
@@ -856,7 +739,6 @@ function gearRamp(t, from, to) {
   writeSound("gear_retract", samples);
 }
 {
-  // Coming down, six seconds as the legs swing, and the rumble of the gear out in the airstream fading after.
   const samples = new Float64Array(Math.round(6.8 * RATE));
   gearThud(samples, 0, 0.8);
   gearRing(samples, 0.004, 560, 0.25);
@@ -869,8 +751,6 @@ function gearRamp(t, from, to) {
   gearRing(samples, 6.004, 700, 0.2);
   writeSound("gear_extend", samples);
 }
-// The gear horn on the flight deck, coming down to land with the gear up: a harsh, buzzing beep, short enough to
-// sound again and again on the lever's beat (every half second), as a warning horn does.
 {
   const samples = new Float64Array(Math.round(0.4 * RATE));
   let phase = 0;
@@ -883,12 +763,6 @@ function gearRamp(t, from, to) {
   writeSound("gear_horn", samples, 0.7);
 }
 
-// The zeppelin's horn: a warship's menacing blast. Two low reeds a tritone apart, the most unsettled of intervals,
-// and another a hair off the lower one, beating against it in a slow throb; every harmonic up to where the trumpet
-// stops, through its throat's honking resonances and driven hard into clipping, so it snarls, with a reed's growl
-// fluttering through it; and an octave under them a rumble, felt more than heard. It swells in slowly on a rush of
-// air, holds, and ends in a foghorn's grunt, its pitch sagging away as the air runs out. Its echo off the ground far
-// below is the same blast muffled, softer and smeared, a tail on its end as from rolling country.
 {
   const hornRandom = ownRandom(0x486f726e);
   const length = 3.6;
@@ -898,7 +772,6 @@ function gearRamp(t, from, to) {
   const grunt = 2.75;
   const gruntLength = 0.85;
   const blast = (t) => Math.min(1, t / swell) ** 1.5 * (t < grunt ? 1 : Math.max(0, 1 - (t - grunt) / gruntLength) ** 2);
-  // Flat as it catches, up to pitch over the swell, then sagging a fifth by the end of the grunt.
   const pitch = (t) => (t < swell ? 0.95 + 0.05 * (t / swell) : 1) * (t < grunt ? 1 : 1 - 0.33 * Math.min(1, (t - grunt) / gruntLength));
   const dry = new Float64Array(Math.round(length * RATE));
   const rumble = new Float64Array(dry.length);
@@ -937,19 +810,12 @@ function gearRamp(t, from, to) {
   writeSound("zeppelin_horn_echo", echo, 0.6);
 }
 
-// Inside a zeppelin's hull (see the client's HullAmbience): the great hollow space's own sound, a seamless loop. Wind
-// over the cover booms low through the hull, swelling and easing in slow gusts; the air inside rings at a few deep
-// notes, as a cathedral's does; the cover's fabric flutters in the gusts; now and then, far off, a girder groans; and
-// all of it echoes long off the cover and the cells. Every part is worked round the loop twice and the second turn
-// kept, so its end runs on into its start without a seam. And the girders' groans heard on their own, nearer, from
-// somewhere round whoever is aboard: three of them, each a stick-slip of metal on metal ringing through the hull.
 {
   const hullRandom = ownRandom(0x48756c6c);
   const length = 24;
   const n = Math.round(length * RATE);
   const noise = Float64Array.from({ length: 2 * n }, (_, i) => (i < n ? hullRandom() * 2 - 1 : 0));
   noise.copyWithin(n, 0, n);
-  // The gusts: a slow swell made of whole turns round the loop, so it meets itself at the seam.
   const gust = (t) => 0.62 + 0.24 * Math.sin((2 * Math.PI * 2 * t) / length + 0.4) + 0.14 * Math.sin((2 * Math.PI * 5 * t) / length + 1.3);
   const lowPass = (signal, cutoff) => {
     const share = 1 - Math.exp((-2 * Math.PI * cutoff) / RATE);
@@ -978,10 +844,6 @@ function gearRamp(t, from, to) {
   }
 }
 
-/**
- * A girder groaning in a zeppelin's hull, from a time in seconds: metal slipping on metal in a quickening and then
- * slowing run of jerks, each ringing the girder at two of its notes, the run's length, rate and notes its own.
- */
 function girderGroan(samples, start, own, gain) {
   const length = 0.7 + own() * 0.6;
   const rateFrom = 9 + own() * 8;
@@ -1004,10 +866,6 @@ function girderGroan(samples, start, own, gain) {
   }
 }
 
-/**
- * The echo of a zeppelin's hull: four long, damped echoes off the cover and the cells, the high notes dying first,
- * smeared by two diffusers, mixed over so much of the dry sound. Some four seconds before it dies away.
- */
 function hullEcho(dry, wet) {
   const combs = [[0.113, 0.83], [0.137, 0.81], [0.161, 0.79], [0.187, 0.77]];
   const damping = 0.45;
@@ -1035,9 +893,6 @@ function hullEcho(dry, wet) {
   return dry.map((s, i) => s * (1 - wet) + diffused[i] * wet);
 }
 
-// A zeppelin's speed boost (see BoostButtonBlockEntity): her engines roaring up to full ahead. A whoosh of air sweeping
-// up as they take hold, a deep roar of rushing exhaust under it swelling in a second and easing off over three, and
-// the engines' own growl rising in pitch as they wind up, all of it echoing off the hull.
 {
   const boostRandom = ownRandom(0x426f6f73);
   const length = 4;
@@ -1052,7 +907,6 @@ function hullEcho(dry, wet) {
   for (let i = 0; i < n; i++) {
     const t = i / RATE;
     low += 0.02 * (noise[i] - low);
-    // A band of the noise sweeping up from 300 to 2,500 Hz over the first second, a two-pole state variable filter.
     const centre = 300 + 2200 * Math.min(1, t / 1.1) ** 0.7;
     const tune = 2 * Math.sin((Math.PI * centre) / RATE);
     sweepLow += tune * sweepBand;
@@ -1066,10 +920,6 @@ function hullEcho(dry, wet) {
   writeSound("speed_boost", hullEcho(dry, 0.25), 0.85);
 }
 
-// The sounds of the night's sound pass, each with a noise of its own so none shifts another's: the zeppelin's engine
-// cars, her telegraphs and wheels, the controls' end stops, the sky crane, the flight deck's clamps, a parachute
-// opening, the airliner's touchdown, the trim car, the overhead bins and the searchlights.
-/** A heavy strike at a time in seconds: a low partial falling in pitch as it dies, with a crack of noise as it hits. */
 function thunk(samples, start, low, weight, noise) {
   let phase = 0;
   const begin = Math.round(start * RATE);
@@ -1081,7 +931,6 @@ function thunk(samples, start, low, weight, noise) {
     samples[i] += weight * (Math.exp(-t / 0.1) * Math.sin(phase) + 0.5 * crack);
   }
 }
-/** A short metallic click at a time in seconds: a few milliseconds of noise through a resonance round its pitch. */
 function click(samples, start, pitch, gain, noise) {
   const burst = new Float64Array(Math.round(0.025 * RATE));
   for (let i = 0; i < Math.round(0.004 * RATE); i++) {
@@ -1093,7 +942,6 @@ function click(samples, start, pitch, gain, noise) {
     samples[begin + i] += gain * rung[i] * 6;
   }
 }
-/** A brass gong struck at a time in seconds: its note with a bell's inharmonic partials, dying away. */
 function gong(samples, start, frequency, decay, gain) {
   for (let i = Math.round(start * RATE); i < samples.length; i++) {
     const t = i / RATE - start;
@@ -1102,7 +950,6 @@ function gong(samples, start, frequency, decay, gain) {
       + 0.25 * Math.sin(2 * Math.PI * frequency * 5.4 * t) * Math.exp(-t / 0.06));
   }
 }
-/** Crossfades a sound rendered a little long, its tail over its head, into a seamless loop this many seconds long. */
 function seamless(samples, seconds, fadeSeconds) {
   const length = Math.round(seconds * RATE);
   const fade = Math.round(fadeSeconds * RATE);
@@ -1113,10 +960,6 @@ function seamless(samples, seconds, fadeSeconds) {
   }
   return loop;
 }
-// A zeppelin's engine car (see ZeppelinEngineSounds): a big Maybach diesel thrumming, its cylinders' firing a pulse
-// train at 75 a second through its exhaust stack's resonances, a deep sub of the crankshaft under it, and the
-// propeller's beat, a whup of air nine times a second over a hiss of propwash. Every part repeats a whole number of
-// times in its four seconds, so the loop has no seam.
 {
   const noise = ownRandom(0x4d617962);
   const seconds = 4;
@@ -1139,15 +982,12 @@ function seamless(samples, seconds, fadeSeconds) {
     wash += 0.05 * ((noise() * 2 - 1) - wash);
     const beat = 0.65 + 0.35 * Math.sin(2 * Math.PI * 9 * t);
     const sub = Math.sin(2 * Math.PI * 37.5 * t) + 0.4 * Math.sin(2 * Math.PI * 75 * t);
-    // Through two one-pole low-passes at some 1.2 kHz: a big diesel thrums, it does not hiss.
     warm += 0.16 * (Math.tanh(1.6 * stack[i] + 0.7 * bark[i]) + 1.8 * wash * beat - warm);
     warmer += 0.16 * (warm - warmer);
     samples[i] = warmer + 0.45 * sub;
   }
   writeSound("zeppelin_engine", seamless(samples, seconds, 0.5), 0.8);
 }
-// An engine-order telegraph rung (see TelegraphBlock): its handle's detents clacking over, then its brass gong struck
-// twice, ding-ding; and its answer from an engine car, the repeater's single lower ring.
 {
   const noise = ownRandom(0x54656c65);
   const samples = new Float64Array(Math.round(1.4 * RATE));
@@ -1161,8 +1001,6 @@ function seamless(samples, seconds, fadeSeconds) {
   gong(answer, 0.05, 940, 0.6, 1);
   writeSound("telegraph_answer", answer, 0.7);
 }
-// A ship's wheel turned a notch (see HelmBlock): two hollow knocks of its wooden spokes, and its steering chain's
-// rattle.
 {
   const noise = ownRandom(0x48656c6d);
   const samples = new Float64Array(Math.round(0.45 * RATE));
@@ -1181,7 +1019,6 @@ function seamless(samples, seconds, fadeSeconds) {
   }
   writeSound("helm_notch", samples, 0.7);
 }
-// A control pushed past its last notch, a wheel, telegraph, lever or winch at its stop: a dull wooden-and-iron thud.
 {
   const noise = ownRandom(0x53746f70);
   const samples = new Float64Array(Math.round(0.5 * RATE));
@@ -1189,9 +1026,6 @@ function seamless(samples, seconds, fadeSeconds) {
   click(samples, 0, 900, 0.3, noise);
   writeSound("control_stop", samples, 0.7);
 }
-// The sky crane's winch turning (see CraneWinchBlockEntity): a quarter second of its ratchet, three pawl clicks over
-// the drum's low rumble and the rope's creak, played over and over while it hoists or lowers; and its hook's latch,
-// catching or letting go, an iron clunk ringing, and a jingle of chain.
 {
   const noise = ownRandom(0x52617463);
   const samples = new Float64Array(Math.round(0.25 * RATE));
@@ -1215,8 +1049,6 @@ function seamless(samples, seconds, fadeSeconds) {
   }
   writeSound("crane_latch", latch, 0.8);
 }
-// The flight deck's docking clamps (see DeckClampBlockEntity): locking, a hydraulic hiss of their rams into the steel
-// thunk of their jaws closing; releasing, the jaws knocked open and the hiss letting the pressure go.
 {
   const noise = ownRandom(0x436c616d);
   const hiss = (samples, from, to, rising) => {
@@ -1241,8 +1073,6 @@ function seamless(samples, seconds, fadeSeconds) {
   hiss(release, 0.05, 0.75, false);
   writeSound("clamp_release", release, 0.8);
 }
-// A parachute's canopy opening (see Parachute): the rustle of it unpacking, sweeping up, then the whump of the air
-// filling it with a crack of cloth, and two flaps as it settles.
 {
   const noise = ownRandom(0x43616e6f);
   const samples = new Float64Array(Math.round(1.2 * RATE));
@@ -1270,8 +1100,6 @@ function seamless(samples, seconds, fadeSeconds) {
   }
   writeSound("canopy_open", samples, 0.8);
 }
-// The airliner's main gear touching down (see CameraShake): the thump of the legs taking her weight and the tyres'
-// chirp as they spin up, sweeping down from 2.4 to 1.2 kHz, with a short rumble of the runway after it.
 {
   const noise = ownRandom(0x546f7563);
   const samples = new Float64Array(Math.round(1.3 * RATE));
@@ -1289,16 +1117,11 @@ function seamless(samples, seconds, fadeSeconds) {
   }
   writeSound("touchdown", samples, 0.85);
 }
-/** A sound driven into saturation, so hard (1 barely, more harder): its peaks rounded off, its body brought up. */
 function saturate(samples, drive) {
   let peak = 0;
   samples.forEach((s) => (peak = Math.max(peak, Math.abs(s))));
   return samples.map((s) => Math.tanh((drive * s) / peak));
 }
-/**
- * Metal crumpling: from a time in seconds and for so long, a run of jerks, each a grain of the hull giving way, thick
- * at first and thinning out, every one ringing the plates at their notes, so loud.
- */
 function crumple(samples, start, length, noise, notes, gain) {
   const jerks = new Float64Array(samples.length);
   const begin = Math.round(start * RATE);
@@ -1315,10 +1138,6 @@ function crumple(samples, start, length, noise, notes, gain) {
     }
   }
 }
-// A ship running into something (see Impacts). A hard hit: the crack of her hull striking, a deep boom falling in pitch
-// as it dies, her plates crumpling in a thinning run of grinding jerks, the hull ringing at the inharmonic notes of
-// great plates struck, and the rumble of it all rolling on, with a little of the space round her, all of it driven hard
-// into saturation, as a crash overloads the ear. The server plays it louder and lower the harder she hit.
 {
   const noise = ownRandom(0x43727368);
   const length = 2.6;
@@ -1348,10 +1167,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("impact_crunch", saturate(hullEcho(dry, 0.18), 3), 0.9);
 }
-// The freighter slamming into the ground (see FreighterSlam), bigger than any hit: the crack of her feet striking, a
-// boom deeper and longer than a crash's, falling in pitch as it rolls on; her legs and hull thumping down a beat after,
-// twice; her plates crunching in a long run of grinding jerks, ringing low; stones and bits of metal rattling down round
-// her; and the ground's rumble rolling on a good while, all of it driven hard into saturation.
 {
   const noise = ownRandom(0x536c616d);
   const length = 4.2;
@@ -1384,9 +1199,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("freighter_slam", saturate(hullEcho(dry, 0.15), 3.5), 0.95);
 }
-// A meteor striking a freighter in space weather (see SpaceWeather): the hard crack of it landing, her plate ringing
-// high at a struck plate's inharmonic notes over a short knock of the hull, a fizz of sparks crackling off for a moment
-// after, and a little of the space round her.
 {
   const noise = ownRandom(0x4d657465);
   const length = 1.4;
@@ -1415,10 +1227,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("space_meteor_strike", saturate(hullEcho(dry, 0.14), 1.8), 0.85);
 }
-// An asteroid crashing into a freighter in space weather (see SpaceWeather), the heaviest hit she takes in the air: the
-// crack of rock on plate, a deep boom falling in pitch as it rolls through her, her plates crunching in a long run of
-// grinding jerks, ringing low, then her frame thumping as it takes the shove; shattered rock and bits of plating
-// rattling off her hull, and a long groaning rumble after, all of it driven hard into saturation.
 {
   const noise = ownRandom(0x41737472);
   const length = 3.6;
@@ -1451,10 +1259,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("space_asteroid_strike", saturate(hullEcho(dry, 0.18), 3.5), 0.95);
 }
-// Her space weather alarm (see SpaceWeather), whooping through her before her computer warns what is coming: a warning
-// horn's whoop three times, deeper and longer than the door alarm's, rising from a growl to a wail and cut off, through
-// the horn speaker's two honking resonances, driven a little into clipping, with her hull's echoes after each. No noise,
-// so it never shifts the sounds after it.
 {
   const length = 2.4;
   const whoops = 3;
@@ -1489,7 +1293,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("space_weather_alarm", samples, 0.8);
 }
-// A bump: a dull thump of the hull meeting something, a short clank of a plate, and a breath of rumble after it.
 {
   const noise = ownRandom(0x54687564);
   const samples = new Float64Array(Math.round(0.9 * RATE));
@@ -1504,10 +1307,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("impact_thud", samples, 0.85);
 }
-// Her hull grinding as she slides along: metal dragged over rock or another hull, a stick-slip of jerks at a wavering
-// rate ringing her plates, the grit of it, a squeal wandering in pitch and the low drone of the whole hull shaking.
-// The server plays it again every second while she slides, so each starts and ends in a fade of SCRAPE_FADE seconds,
-// equal in power, that the next is laid over: SCRAPE_SECONDS less SCRAPE_FADE is Impacts' SCRAPE_EVERY.
 {
   const SCRAPE_SECONDS = 1.2;
   const SCRAPE_FADE = 0.2;
@@ -1545,9 +1344,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("impact_scrape", samples, 0.75);
 }
-// A laser bolt striking a ship's hull (see ShipHits): the crack of it landing, a zap falling fast in pitch, her plate
-// pinging at a struck plate's inharmonic notes over a dull knock of the hull behind it, and the scorch sizzling a
-// moment after, with a little of the space round her.
 {
   const noise = ownRandom(0x426f6c74);
   const length = 1.2;
@@ -1574,8 +1370,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("impact_bolt", hullEcho(dry, 0.12), 0.8);
 }
-// The trim car rolling along its rail a block (see TrimWinchBlockEntity): a rumble of its wheels bumping over the
-// rail's joints, and the clink of its haul chain.
 {
   const noise = ownRandom(0x5472696d);
   const samples = new Float64Array(Math.round(0.6 * RATE));
@@ -1590,8 +1384,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("trim_car_roll", samples, 0.7);
 }
-// An overhead bin (see OverheadBinBlockEntity): opening, its plastic latch snapping and the lid swinging up on its
-// damped hinge; closing, the lid's hollow thunk shut and the latch catching.
 {
   const noise = ownRandom(0x42696e73);
   const open = new Float64Array(Math.round(0.6 * RATE));
@@ -1609,8 +1401,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   click(close, 0.02, 4200, 0.6, noise);
   writeSound("bin_close", close, 0.6);
 }
-// A searchlight switched on (see SearchlightHandleBlockEntity): its contactor's clunk, the arc striking up in a
-// crackle, settling into a hum at the mains' hundred hertz with its harmonics.
 {
   const noise = ownRandom(0x53656172);
   const samples = new Float64Array(Math.round(1.4 * RATE));
@@ -1623,8 +1413,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("searchlight_on", samples, 0.7);
 }
-// A zeppelin's boosters cutting out after a speed boost (see BoostButtonBlockEntity): their roar falling away in a
-// downward whoosh, a pop as the flames go out, and a hiss of the thrusters cooling.
 {
   const noise = ownRandom(0x43757420);
   const samples = new Float64Array(Math.round(2.2 * RATE));
@@ -1647,8 +1435,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("booster_cutout", samples, 0.75);
 }
 
-// A finger drawn across a misted window (see MistyWindows): the squeak of skin on wet glass, a stick-slip chirp
-// wavering round two kilohertz, with the softest hiss of the film it wipes.
 {
   const noise = ownRandom(0x47617373);
   const samples = new Float64Array(Math.round(0.22 * RATE));
@@ -1666,8 +1452,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   }
   writeSound("glass_squeak", samples, 0.5);
 }
-// The autopilot letting go (see AutopilotBlockEntity): its disconnect warning, three quick rising tones played twice, a
-// little reedy, as an airliner's flight deck sounds when its autopilot is switched off.
 {
   const samples = new Float64Array(Math.round(1.15 * RATE));
   const tones = [784, 988, 1175];
@@ -1685,8 +1469,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("autopilot_off", samples, 0.6);
 }
 
-// The airliner's landing gear lever thrown (see GearLeverBlockEntity): pulled out of its detent with a click, swung
-// through its gate and dropped home with a heavy clunk of the knob's stop.
 {
   const noise = ownRandom(0x4765616c);
   const samples = new Float64Array(Math.round(0.6 * RATE));
@@ -1702,8 +1484,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("gear_lever", samples, 0.75);
 }
 
-// Sleigh bells, rung from a festive zeppelin's engines as they turn: a strap of little round bells shaken twice, each
-// shake a quick scatter of bright high strikes, a few bells a little out of tune with each other.
 {
   const jingle = ownRandom(0x4a696e67);
   const samples = new Float64Array(Math.round(1.1 * RATE));
@@ -1717,8 +1497,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("sleigh_bells", samples, 0.7);
 }
 
-// The flag halyard's pulley as the colours run up the staff, hand over hand: each pull a rustle of rope through the
-// hands and a squeak of the sheave at the top of the staff, a little higher or lower each time.
 {
   const pulley = ownRandom(0x666c6167);
   const length = 2.1;
@@ -1745,12 +1523,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("flag_halyard", samples, 0.8);
 }
 
-// The secret techno room's track, a minute long at 128 beats a minute, looped while anyone is in the room: eight bars
-// of kick, hats and a rolling bass; eight bars of build, a snare roll quickening from eighths to thirty-seconds and a
-// noise sweep rising over it, the kick dropping out for the last two bars and half a beat of silence before the drop;
-// then the drop itself, on the downbeat of bar seventeen, half a minute in: a huge sub-bass boom falling from 90 to 32
-// hertz under a full kick, an offbeat saw bass through a minor progression, chord stabs on the offbeats, claps on two
-// and four and open hats, for sixteen bars, back round to the start.
 {
   const techno = ownRandom(0x7465636b);
   const beat = 60 / 128;
@@ -1782,7 +1554,6 @@ function crumple(samples, start, length, noise, notes, gain) {
     add(start, 0.16, (t) => level * (((techno() * 2 - 1) * 0.7 + Math.sin(2 * Math.PI * pitch * t) * 0.4) * Math.exp(-t * 26)));
   const clap = (start) =>
     add(start, 0.2, (t) => (techno() * 2 - 1) * 0.55 * (Math.exp(-((t % 0.012) * 300)) * (t < 0.036 ? 1 : 0) + Math.exp(-t * 18) * (t >= 0.036 ? 1 : 0)));
-  // A saw note through a one-pole low-pass filter, its cutoff opening and closing over the note.
   const sawNote = (start, duration, frequency, level, bright) => {
     let filtered = 0;
     add(start, duration, (t) => {
@@ -1792,7 +1563,6 @@ function crumple(samples, start, length, noise, notes, gain) {
       return filtered * level * Math.min(1, t * 300) * Math.min(1, (duration - t) * 200);
     });
   };
-  // A chord stab: five detuned saws for each note, opening bright and closing fast.
   const stab = (start, notes, level) => {
     for (const note of notes) {
       for (const detune of [-0.012, -0.005, 0, 0.005, 0.012]) {
@@ -1832,14 +1602,12 @@ function crumple(samples, start, length, noise, notes, gain) {
       }
     }
   }
-  // The rise into the drop: noise swelling over the last four bars of the build, a sine sweeping up under it.
   let phase = 0;
   add(12 * bar, 4 * bar - beat / 2, (t) => {
     const share = t / (4 * bar);
     phase += (2 * Math.PI * (200 + 1800 * share * share)) / RATE;
     return ((techno() * 2 - 1) * 0.25 + Math.sin(phase) * 0.15) * share * share;
   });
-  // The drop's boom: a sub-bass falling from 90 to 32 hertz, ringing on for three seconds.
   let boom = 0;
   add(16 * bar, 3.2, (t) => {
     boom += (2 * Math.PI * (32 + 58 * Math.exp(-t * 2.2))) / RATE;
@@ -1848,10 +1616,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("techno_track", samples.map((v) => Math.tanh(v * 1.4)), 0.9);
 }
 
-// The ship's bell struck twice as a lookout marks a spot through the Lookout's Glass, heard at the glass and in the
-// control car: a bronze bell's partials, a hum an octave down, the minor third and the fifth over the note and the
-// octave above, each dying away faster the higher it is, and the clapper's bright clack at each strike, ding-ding, as
-// a watch's bells are rung in pairs. Its own noise, so it never shifts the sounds above.
 {
   const shipsBell = ownRandom(0x62656c6c);
   const NOTE = 784;
@@ -1873,10 +1637,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("lookout_bell", samples);
 }
 
-// A zeppelin's take-off on her ground handlers' lines (see BallastValveBlockEntity), each with its own noise so it
-// never shifts the sounds above. The ground officer's pea whistle: a shrill note trilled by the pea rattling in it,
-// over a breath of air, a short blast to hold fast and a long one to let go. Her bow's water ballast: a heavy cascade
-// drumming down, swelling in and dying away over three seconds, a low roar under the splashing.
 {
   const whistle = (name, seconds, seed) => {
     const breath = ownRandom(seed);
@@ -1893,7 +1653,6 @@ function crumple(samples, start, length, noise, notes, gain) {
       airLow += 0.5 * (air - airLow);
       samples[i] = envelope * (trill * Math.sin(phase) + 0.12 * (air - airLow));
     }
-    // Written well under the others' peak: a pure, shrill note sounds far louder than a noise as high.
     writeSound(name, samples, 0.45);
   };
   whistle("handler_whistle_short", 0.35, 0x77687331);
@@ -1916,9 +1675,6 @@ function crumple(samples, start, length, noise, notes, gain) {
   writeSound("water_ballast", samples, 0.85);
 }
 
-// Dropping into an air pocket, with its own noise, so it never shifts the sounds above: the air rushing past as the
-// cabin falls away, everything loose in it rattling (the overhead bins, the trolleys, the galley's carts), then the
-// thud through the airframe as the air catches it again, and the rattle settling.
 const pocketNoise = (() => {
   let pocketSeed = 0x706f636b;
   return () => {
@@ -1938,10 +1694,8 @@ const pocketNoise = (() => {
     const white = pocketNoise() * 2 - 1;
     low += 0.04 * (white - low);
     band += 0.3 * (white - band);
-    // The rush of air, swelling as the cabin falls and dying once the air has caught it.
     const rush = Math.min(1, t / 0.15) * Math.exp(-Math.max(0, t - caught) / 0.25);
     samples[i] += rush * (1.8 * low + 0.5 * (band - low));
-    // The rattle: sharp knocks, thick while it falls, sparser as it settles, each ringing a moment.
     const rattleRate = t < caught ? 70 : 70 * Math.exp(-(t - caught) / 0.3);
     if (pocketNoise() < rattleRate / RATE) {
       ring = 0.5 + 0.5 * pocketNoise();
@@ -1955,10 +1709,6 @@ const pocketNoise = (() => {
   writeSound("air_pocket", samples);
 }
 
-// The laser path clearer, with its own noise, so it never shifts the sounds above. A bolt: a sharp zap, a bright tone
-// sweeping down fast with a buzz on it, over a hiss of noise that bursts in and dies away, short enough for five a
-// second to run together into a rattle of zaps. The turret charging as it is armed: a whine rising from low to high
-// over a second, buzzing, with a soft click at the top as it locks.
 const laserNoise = (() => {
   let laserSeed = 0x6c617372;
   return () => {
@@ -1995,12 +1745,6 @@ const laserNoise = (() => {
   writeSound("laser_charge", samples);
 }
 
-// The rocket's rover (see Rover and the client's RoverSounds), with its own noise, so it never shifts the sounds above.
-// Its motor: a seamless two-second loop of its drive motors' electric whine, a low hum with its second and third
-// harmonics wavering a little and a faint high servo note over it, on the crunch of gravel under its six wheels, grains
-// of band-passed noise at random, over a low rumble; every tone repeats a whole number of times in the loop. Its beeps
-// as its driver takes it over and lets it go: two short tones a fifth apart, rising, then falling. Its horn: two blips
-// of a buzzy two-tone note a minor third wide. The warning as it nears the edge of its range: a soft ping dying away.
 {
   const noise = ownRandom(0x526f7672);
   const seconds = 2;
@@ -2017,7 +1761,6 @@ const laserNoise = (() => {
     const servo = 0.06 * Math.sin(2 * Math.PI * 1900 * t);
     const white = noise() * 2 - 1;
     rumble += 0.01 * (white - rumble);
-    // A grain of gravel now and then, each dying away within a few milliseconds.
     if (noise() < 30 / RATE) {
       crunch = 0.4 + 0.6 * noise();
     }
@@ -2038,7 +1781,6 @@ const laserNoise = (() => {
       }
       at += length + 0.035;
     }
-    // Written well under the others' peak: a pure tone sounds far louder than a noise as high.
     writeSound(name, samples, 0.35);
   };
   beeps("rover_start", [[880, 0.08], [1318.5, 0.12]]);
@@ -2063,33 +1805,19 @@ const laserNoise = (() => {
   writeSound("rover_range", ping, 0.45);
 }
 
-// The self-destruct, the sounds of Ultrasplosive's nuke (the same author's mod), made the same way and with its own
-// noise, so it never shifts the sounds above. The siren and the bang are recordings, kept as they were in tools/audio:
-// - civil-defense-siren-waver.ogg: a civil defence siren in St. Paul, Minnesota, recorded in 2008 by Wikimedia Commons
-//   user Techtonic (https://commons.wikimedia.org/wiki/File:Civil-defense-siren-waver.ogg), in the public domain;
-// - red-library-R09-52-huge-explosion-with-long-decay.flac: "R09-52 Huge Explosion with Long Decay", from the Red
-//   Library sound effects tapes (https://archive.org/details/Red_Library_Explosions), under CC0 1.0.
-// The siren, while the button is armed: its spin-up from standstill and its first wail, the ten seconds the button
-// stays armed, the rumble of the wind taken out and its quiet start brought up. The bang: slowed a tenth for weight,
-// its lows lifted, its long decay evened out and its tape tail trimmed, fourteen seconds. The rumble after it,
-// synthesised: low brown noise and a wandering deep tone under it, swelling in over a second and a half and dying
-// away, the odd distant crack in it.
 const AUDIO = resolve(ROOT, "tools/audio");
 
-/** A recording in tools/audio through FFmpeg's filters, read back as samples at the generator's rate. */
 function recorded(file, filters) {
   const heard = join(scratch, `${file}.wav`);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", resolve(AUDIO, file), "-af", filters.join(","), "-ac", "1", "-ar", `${RATE}`, "-c:a", "pcm_s16le", heard]);
   return readWav(heard);
 }
 writeSound("self_destruct_siren", recorded("civil-defense-siren-waver.ogg", [
-  // The motor starts about 1.9 s in.
   "atrim=start=1.8:end=11.8", "asetpts=PTS-STARTPTS", "highpass=f=70",
   "acompressor=threshold=0.08:ratio=3:attack=15:release=400:makeup=9", "alimiter=limit=0.95:level=0",
   "afade=t=in:st=0:d=0.02", "afade=t=out:st=9.5:d=0.5",
 ]));
 writeSound("self_destruct_blast", recorded("red-library-R09-52-huge-explosion-with-long-decay.flac", [
-  // The 48 kHz tape played at 43.2 kHz: a tenth slower and a little over a semitone lower; the hit is about 0.38 s in.
   "asetrate=43200", `aresample=${RATE}`, "atrim=start=0.33:end=14.6", "asetpts=PTS-STARTPTS", "highpass=f=28", "bass=g=5:f=90:w=0.6",
   "acompressor=threshold=0.3:ratio=2:attack=10:release=400:makeup=4", "alimiter=limit=0.95:level=0",
   "afade=t=in:st=0:d=0.01", "afade=t=out:st=11.6:d=2.6",
@@ -2124,12 +1852,6 @@ const blastNoise = (() => {
   writeSound("self_destruct_rumble", samples, 0.9);
 }
 
-// The rocket's lift, with a random sequence of its own so the sounds above are unchanged. Its doors: a smooth slide,
-// a soft rush of air over the rumble of their rollers, ending in a soft thunk as they meet their stops. Its motor
-// setting off: the hum of its mains-fed motor coming up, with the whine of its drive rising as it gathers speed. Its
-// hum as the car rides: that motor running, a low 50, 100 and 150 hertz under a quiet whine, every part a whole number
-// of turns round the two-second loop so it plays on without a seam. Its chimes: one bright tone as the car comes in
-// going up, two falling as it comes in going down.
 {
   const liftRandom = ownRandom(0x4c696674);
   const door = new Float64Array(Math.round(0.9 * RATE));
@@ -2173,18 +1895,10 @@ const blastNoise = (() => {
   writeSound("lift_chime_down", down, 0.6);
 }
 
-// The rocket's rooms as one stands in them (see RoomAmbience), each from a random sequence of its own so the sounds
-// above are unchanged, and kept over 150 hertz, clear of her lift's hum and her hull's rumble. Her greenhouse: air
-// moving through the leaves, a soft hush swelling and easing, over a thin trickle of irrigation and now and then a drip
-// into a bed, a twelve-second loop; and a bee buzzing past, a sawtooth about 220 hertz throbbing as it flies, swelling,
-// and bending down in pitch as it goes by. Her pool: water lapping at its edge in small slaps and its filter gurgling
-// into the skimmer, in the short ringing echo of a tiled hall, a twelve-second loop; and now and then a bigger slap of
-// water against its side.
 {
   const ROOM_LOOP = 12;
   const ROOM_FADE = 1;
   const noiseOf = (own, n) => Float64Array.from({ length: n }, () => own() * 2 - 1);
-  // A smoothed random wobble between 0 and 1, changing about so many times a second.
   const wobbleOf = (own, n, rate) => {
     const out = new Float64Array(n);
     let level = own();
@@ -2197,7 +1911,6 @@ const blastNoise = (() => {
     }
     return out;
   };
-  // A small tiled hall: four short combs, damped, and the dry sound over them.
   const tiledEcho = (dry) => {
     const wet = new Float64Array(dry.length);
     for (const [delay, feedback] of [[0.029, 0.62], [0.037, 0.6], [0.043, 0.58], [0.053, 0.56]]) {
@@ -2280,11 +1993,6 @@ const blastNoise = (() => {
   writeSound("pool_slap", tiledEcho(slapBody.map((b, i) => b + 0.25 * slapSpray[i] * Math.exp(-i / (0.05 * RATE)))), 0.7);
 }
 
-// The greenhouse's irrigation (see IrrigationValveBlock and SprinklerBlockEntity), each from a random sequence of its
-// own so the sounds above are unchanged. The valve: its hand wheel squeaking round in three jerks, a rising, rasping
-// chirp each, then the pipe knocking as the water hits it and rushing, bubbling, up it. The sprinklers, as long as the
-// valve stays open: an impulse sprinkler's hiss, chopped as its arm ticks round through the jet some six times a
-// second, every few seconds the arm rattling quickly back, and drops pattering on the leaves, swelling in and easing off.
 {
   const VALVE_LENGTH = 1.4;
   const valve = ownRandom(0x56616c76);
@@ -2347,9 +2055,6 @@ const blastNoise = (() => {
   writeSound("sprinkler_spray", sprinkling, 0.6);
 }
 
-// Low gravity aboard a rocket in space (see SpaceGravity): coming on, a soft glide rising an octave over most of a
-// second, a sine with a quiet fifth over it shimmering; going, the same glide falling. No random sequence is drawn on,
-// so the sounds around it are unchanged.
 {
   const glide = (from, to) => {
     const samples = new Float64Array(Math.round(0.9 * RATE));
@@ -2369,28 +2074,15 @@ const blastNoise = (() => {
   writeSound("space_heavy", glide(880, 440), 0.5);
 }
 
-// The lift's music, played in the car as it rides (see the client's LiftSounds), with a random sequence of its own so
-// the sounds above are unchanged: sixteen seconds of bossa nova at 120 beats a minute in F, eight bars of Fmaj7, Dm9,
-// Gm7 and C9 played twice round, looped for as long as a ride lasts. An electric piano, each key a sine with the bell
-// partial of its struck tine ringing over it for a moment, comps the chords on the bossa's clave and plays the tune
-// over them, its hook in the first bar and a half, since a hop of one floor lasts under three seconds; a plucked sine
-// bass steps between each chord's root and fifth, long then short, as bossa basses do; and a soft shaker ticks the
-// eighths, the offbeats a little harder. The players lay back a few milliseconds behind the beat and never quite strike
-// two notes alike. Every note is written round the loop and has stopped before its end, and the piano's tremolo turns a
-// whole number of times in it, so it plays on without a seam, and each ride's music starts from silence on the hook.
 {
   const bossa = ownRandom(0x426f7373);
   const beat = 60 / 120;
   const length = Math.round(8 * 4 * beat * RATE);
   const piano = new Float64Array(length);
   const band = new Float64Array(length);
-  // How hard each part plays: a key of the tune, a key of a chord, a string of the bass and a shake of the shaker.
   const [tuneTouch, chordTouch, bassTouch, shakerTouch] = [0.3, 0.12, 0.36, 0.15];
-  // The piano's tremolo, in turns a second (72 round the loop) and as a share of its loudness.
   const [tremoloRate, tremoloDepth] = [4.5, 0.12];
-  // How hard the mix is driven into a soft tape-like saturation, which rounds off only its rare loudest peaks.
   const drive = 0.9;
-  // Writes a voice into a track from a beat on for so many seconds, wrapping round from the loop's end to its head.
   const add = (track, at, seconds, voice) => {
     const from = Math.round(at * beat * RATE);
     for (let i = 0; i < Math.round(seconds * RATE); i++) {
@@ -2398,14 +2090,8 @@ const blastNoise = (() => {
     }
   };
   const hertz = (note) => 440 * 2 ** ((note - 69) / 12);
-  // How late a player plays a note, in beats, up to so many: never early, so nothing struck on the loop's first beat
-  // sounds before it.
   const late = (beats) => bossa() * beats;
-  // How hard a player strikes a note, as a share of the part's touch: a little different every time.
   const touch = (part) => part * (0.88 + 0.24 * bossa());
-  // A key of the electric piano, a MIDI note held from a beat for so many beats and let go over 80 milliseconds: a
-  // sine dying slowly away, warmed by its pickup's octave for a moment, and the bell partial of its tine's second mode,
-  // 6.27 times its pitch, ringing over it for the first few hundredths of a second.
   const key = (at, beats, note, level) => {
     const frequency = hertz(note);
     const sounding = beats * beat + 0.08;
@@ -2416,8 +2102,6 @@ const blastNoise = (() => {
         + 0.3 * Math.exp(-t / 0.04) * Math.sin(2 * Math.PI * 6.27 * frequency * t));
     });
   };
-  // A string of the bass plucked at a beat and stopped just before the next note: a sine dying away, its octave there
-  // only in the pluck's first moment.
   const pluck = (at, beats, note) => {
     const frequency = hertz(note);
     const sounding = beats * beat - 0.01;
@@ -2428,7 +2112,6 @@ const blastNoise = (() => {
         + 0.35 * Math.exp(-t / 0.12) * Math.sin(4 * Math.PI * frequency * t));
     });
   };
-  // A shake of the shaker at a beat: the beads' hiss, high noise swelling in over 12 milliseconds and dying away.
   const shake = (at, level) => {
     let last = 0;
     add(band, at + late(0.01), 0.15, (t) => {
@@ -2438,20 +2121,14 @@ const blastNoise = (() => {
       return level * hiss * (t < 0.012 ? t / 0.012 : Math.exp(-(t - 0.012) / 0.035));
     });
   };
-  // Each bar's chord, as MIDI notes: the bass's root and the fifth it steps to, and the piano's voicing over them.
   const chords = [
-    { root: 41, fifth: 36, voicing: [53, 57, 60, 64] }, // Fmaj7: F A C E over F
-    { root: 38, fifth: 45, voicing: [50, 53, 60, 64] }, // Dm9: D F C E over D
-    { root: 43, fifth: 38, voicing: [53, 58, 62, 67] }, // Gm7: F Bb D G over G
-    { root: 36, fifth: 43, voicing: [52, 58, 62, 67] }, // C9: E Bb D G over C
+    { root: 41, fifth: 36, voicing: [53, 57, 60, 64] },
+    { root: 38, fifth: 45, voicing: [50, 53, 60, 64] },
+    { root: 43, fifth: 38, voicing: [53, 58, 62, 67] },
+    { root: 36, fifth: 43, voicing: [52, 58, 62, 67] },
   ];
-  // The bass's steps through each bar, as their beat, length in beats and whether it plays the root or the fifth.
   const bassSteps = [[0, 1.5, "root"], [1.5, 0.5, "fifth"], [2, 1.5, "fifth"], [3.5, 0.5, "root"]];
-  // The eighths of each two bars the piano strikes its chord on, each held a beat: the bossa's clave.
   const clave = [0, 3, 6, 10, 13];
-  // The tune, as each note's beat, length in beats and MIDI note: its hook falling from the major seventh over the
-  // first bar and a half, an answer down through Gm7 and C9, the hook again rising higher at its end, and a climb back
-  // up through C9 into the hook at the loop's head.
   const tune = [
     [0, 1.5, 76], [1.5, 0.5, 74], [2, 0.5, 72], [2.5, 1, 69], [3.5, 1.5, 72],
     [5, 0.5, 69], [5.5, 1, 74], [6.5, 1.5, 76],
@@ -2471,7 +2148,6 @@ const blastNoise = (() => {
       shake(bar * 4 + eighth / 2, touch(shakerTouch) * (eighth % 2 === 1 ? 1 : 0.65));
     }
   }
-  // A chord struck on the piano at a beat, its keys all struck alike and held a beat.
   const strike = (at, chord) => {
     const level = touch(chordTouch);
     chord.voicing.forEach((note) => key(at, 1, note, level));
@@ -2487,64 +2163,37 @@ const blastNoise = (() => {
   writeSound("lift_music", music, 0.8);
 }
 
-// The rocket's engines (see the client's RocketRoar and the autopilot's RocketSounds), each sound with a random
-// sequence of its own, so the sounds above are unchanged. Her roar, a seamless loop played while her bells fire: a deep
-// rumble of exhaust, brown noise low-passed near 700 hertz and slowly surging; the hiss of the gas, a band round 2.5
-// kilohertz twelve decibels under the rumble; the crackle of the shock waves in her plumes, some forty sharp pops a
-// second; and a 32 hertz sub, felt more than heard. Aboard, the same roar comes through her hull as a rumble, its hiss
-// and crackle gone. As her engines light at lift-off: the crack of them catching, a deep whoomp sweeping up from 30 to
-// 55 hertz, and the roar swelling in as its low-pass opens, handing over to the loop as the client fades it in. As
-// they stop: the roar falling away as its low-pass closes, a pop as the flames go out, and her hot bells ticking as
-// they cool. Each of these is written to the loop's own scale, so it is as loud beside the roar as it should be, and
-// heard aboard through her hull as the roar is. A side jet firing: a short pssht of gas round 3 kilohertz. Touching
-// down: a heavy thunk round 45 hertz as her fins take her weight, a clank of their feet, and the hiss and groan of
-// their dampers as she settles. Tune it all here.
 const ROCKET = {
-  // The loop, and how much longer it is rendered to crossfade its tail over its head, in seconds.
   loop: 4,
   crossfade: 0.5,
-  // The rumble's low-pass, the hiss's band and how far under the rumble the hiss is, in hertz and decibels; and how
-  // loud the crackle is beside the rumble, as a share of the rumble's root mean square.
   rumbleCutoff: 700,
   hissCentre: 2500,
   hissUnder: 12,
   crackleShare: 0.35,
-  // Crackles a second, and the sub's pitch, in hertz, and how loud it is beside the rumble, as a share.
   crackles: 40,
   sub: 32,
   subShare: 0.8,
-  // The surge: how far the rumble swells and eases, as a share, at a few whole turns round the loop.
   surge: [[3, 0.12, 0.7], [7, 0.08, 2.1]],
-  // The hull's low-pass on the roar heard aboard, in hertz, taken twice.
   aboardCutoff: 220,
-  // Past this, as a multiple of the rumble's root mean square, the peaks are rounded off, so the crackle and the crack
-  // do not leave the roar quiet once it is normalised.
   soft: 3,
-  // The peak the loop is written at; the ignition and the cut-off share its scale.
   level: 0.85,
-  // The client's handover at lift-off (RocketRoar's IGNITION_LEAD and IGNITION_RISE): the loop rises in so many
-  // seconds after the ignition starts, over so many more.
   handoverAt: 0.75,
   handover: 1.25,
-  // The client's fade of the loop at cut-off (RocketRoar's CUTOFF_FADE), in seconds.
   fadeOut: 0.2,
 };
 
-/** The highest any sample reaches either way. */
 function peakOf(samples) {
   let peak = 0;
   samples.forEach((s) => (peak = Math.max(peak, Math.abs(s))));
   return peak;
 }
 
-/** The root mean square of samples. */
 function rms(samples) {
   let sum = 0;
   samples.forEach((s) => (sum += s * s));
   return Math.sqrt(sum / samples.length);
 }
 
-/** The samples through a two-pole low-pass at the cutoff given, in hertz, its q a Butterworth's. */
 function lowPassed(input, cutoff) {
   const out = new Float64Array(input.length);
   const w = (2 * Math.PI * cutoff) / RATE;
@@ -2560,7 +2209,6 @@ function lowPassed(input, cutoff) {
   return out;
 }
 
-/** Crossfades noise rendered a little long, its tail over its head at an even power, into a seamless loop. */
 function seamlessNoise(samples, seconds, fadeSeconds) {
   const length = Math.round(seconds * RATE);
   const fade = Math.round(fadeSeconds * RATE);
@@ -2572,12 +2220,6 @@ function seamlessNoise(samples, seconds, fadeSeconds) {
   return loop;
 }
 
-/**
- * A rocket's roar for so many seconds, from a random sequence of its own, its three parts apart, none yet levelled:
- * the rumble, brown noise through a low-pass at cutoff(t) hertz, surging; the hiss, a band of noise round
- * ROCKET.hissCentre; and the crackle, pops coming at crackles(t) a second, each a sharp push of air and its smaller
- * pull back, mostly outward. Times t in seconds.
- */
 function rocketRoar(seconds, own, cutoff, crackles) {
   const n = Math.round(seconds * RATE);
   const rumble = new Float64Array(n);
@@ -2590,9 +2232,7 @@ function rocketRoar(seconds, own, cutoff, crackles) {
   for (let i = 0; i < n; i++) {
     const t = i / RATE;
     white[i] = own() * 2 - 1;
-    // Brown noise, its slow drift let leak away under some 35 hertz.
     brown = (brown + 0.02 * white[i]) * 0.995;
-    // A state variable low-pass, so its cutoff may move as it goes.
     const tune = 2 * Math.sin((Math.PI * cutoff(t)) / RATE);
     low += tune * band;
     band += tune * (brown - low - Math.SQRT2 * band);
@@ -2608,7 +2248,6 @@ function rocketRoar(seconds, own, cutoff, crackles) {
   return { rumble, hiss: resonance(white, ROCKET.hissCentre, 0.9), crackle };
 }
 
-/** Rounds off peaks past ROCKET.soft, a multiple of the rumble's root mean square. */
 function softened(samples) {
   return samples.map((s) => ROCKET.soft * Math.tanh(s / ROCKET.soft));
 }
@@ -2616,8 +2255,6 @@ function softened(samples) {
   const roarRandom = ownRandom(0x526f6172);
   const rendered = ROCKET.loop + ROCKET.crossfade;
   const steady = rocketRoar(rendered, roarRandom, () => ROCKET.rumbleCutoff, () => ROCKET.crackles);
-  // Levelled once from the steady roar, and the same levels for the ignition and the cut-off: the rumble's root mean
-  // square one, the hiss and the crackle set beside it.
   const gain = {
     rumble: 1 / rms(steady.rumble),
     hiss: 10 ** (-ROCKET.hissUnder / 20) / rms(steady.hiss),
@@ -2632,12 +2269,9 @@ function softened(samples) {
     return mixed;
   };
   const noise = seamlessNoise(mix(steady, () => 1, () => 1, () => 1), ROCKET.loop, ROCKET.crossfade);
-  // The sub, a whole number of turns round the loop, so it needs no crossfade.
   const loop = softened(noise.map((s, i) => s + ROCKET.subShare * (Math.sin((2 * Math.PI * ROCKET.sub * i) / RATE) + 0.3 * Math.sin((4 * Math.PI * ROCKET.sub * i) / RATE))));
   const scale = ROCKET.level / peakOf(loop);
   writeSound("rocket_roar", loop, ROCKET.level);
-  // Aboard: filtered round the loop twice and the second turn kept, so the filter carries over its seam. The ignition
-  // and the cut-off heard aboard go through the same hull, written to the muffled loop's scale.
   const hull = (samples) => lowPassed(lowPassed(samples, ROCKET.aboardCutoff), ROCKET.aboardCutoff);
   const twice = new Float64Array(2 * loop.length);
   twice.set(loop);
@@ -2646,7 +2280,6 @@ function softened(samples) {
   const aboardScale = ROCKET.level / peakOf(aboard);
   writeSound("rocket_roar_aboard", aboard, ROCKET.level);
 
-  // The ignition. The loop rises in over the handover: the ignition's roar falls away under it at an even power.
   const ignitionLength = ROCKET.handoverAt + ROCKET.handover + 0.2;
   const handedOver = (t) => Math.max(0, Math.min(1, (t - ROCKET.handoverAt) / ROCKET.handover));
   const swell = (t) => gearRamp(t, 0, 0.5) * Math.sqrt(1 - handedOver(t) ** 2);
@@ -2668,8 +2301,6 @@ function softened(samples) {
   const litAboard = hull(lit);
   writeSound("rocket_ignition_aboard", litAboard, peakOf(litAboard) * aboardScale);
 
-  // The cut-off. The loop fades out over its first moment: the cut-off's roar comes in under it at an even power, then
-  // falls away as its low-pass closes.
   const cutoffLength = 3.2;
   const fading = (t) => Math.max(0, 1 - t / ROCKET.fadeOut);
   const falling = (t) => Math.sqrt(1 - fading(t) ** 2) * Math.exp(-Math.max(0, t - ROCKET.fadeOut) / 0.35);
@@ -2693,7 +2324,6 @@ function softened(samples) {
   const outAboard = hull(out);
   writeSound("rocket_cutoff_aboard", outAboard, peakOf(outAboard) * aboardScale);
 
-  // A side jet firing: about 120 milliseconds of gas round 3 kilohertz, bursting in, and its valve's click.
   const puff = new Float64Array(Math.round(0.15 * RATE));
   const gas = resonance(Float64Array.from(puff, () => roarRandom() * 2 - 1), 3000, 1.3);
   let previous = 0;
@@ -2707,9 +2337,6 @@ function softened(samples) {
   click(puff, 0, 1800, 0.3, roarRandom);
   writeSound("rocket_jet_puff", puff, 0.8);
 
-  // Touching down: the thunk of her weight coming onto her fins, falling to some 45 hertz with a crack as they meet the
-  // ground; a clank of their feet; and their dampers taking it up, a hiss of oil through their valves, fluttering, and
-  // the groan of the struts as they sink.
   const touchdown = new Float64Array(Math.round(1.5 * RATE));
   let thump = 0;
   let grit = 0;
@@ -2732,11 +2359,6 @@ function softened(samples) {
   gearRing(touchdown, 0.003, 590, 0.08);
   writeSound("rocket_touchdown", touchdown, 0.9);
 
-  // A boost (see the client's RocketRoar and the autopilot's RocketControls), with a random sequence of its own so the
-  // sounds above are unchanged: her engines kicking up over the loop roaring on under it, as her ignition is built. A
-  // crack and a deep whump sweeping up from 28 to 68 hertz, and her roar surging in over a quarter of a second, its
-  // low-pass flung open past the loop's and its crackle two and a half times as thick, easing back into the loop over
-  // two seconds. Written to the loop's scale, and heard aboard through her hull as the rest are.
   const boostRandom = ownRandom(0x4b69636b);
   const kickLength = 2.6;
   const kickSwell = (t) => gearRamp(t, 0, 0.25) * Math.exp(-Math.max(0, t - 0.5) / 0.7) * Math.min(1, (kickLength - t) / 0.3);
@@ -2757,11 +2379,6 @@ function softened(samples) {
   writeSound("rocket_boost_aboard", kickedAboard, peakOf(kickedAboard) * aboardScale);
 }
 
-// The rocket's centre console (see the autopilot's RocketControls), pure tones, so no sound above shifts. The boost
-// button ready again: two bright beeps rising a fifth, each gliding up a little. Her countdown scrubbed: three reedy
-// notes falling, as the autopilot's disconnect rises. The alarm while her stability is off: a hard two-tone warble,
-// four quick turns between 960 and 720 hertz through a small horn, short enough to sound again and again, quicker the
-// further she tilts.
 {
   const tone = (samples, start, length, frequency, glide, reed) => {
     let phase = 0;
@@ -2787,16 +2404,7 @@ function softened(samples) {
   writeSound("rocket_stability_alarm", alarm.map((sample, i) => Math.tanh(1.4 * (sample + 1.2 * horn[i]))), 0.7);
 }
 
-// A rocket's lift-off heard close by, with a random sequence of its own so the sounds above are unchanged (the
-// client's RocketRoar and the autopilot's RocketLaunchBlast). Her roar's thunder near her: the same roar heavier and
-// rougher, its rumble lower, its crackle three times as thick and a deeper sub under it, looped to her roar's length,
-// played beside it round her feet while she is low over the ground. And, with a random sequence of its own, her
-// shockwave as it passes the listener: the crack of its front, the air shoved out and drawn back (an N-wave), a boom
-// falling from 110 to 40 hertz, the blast's body of low noise and its roar round 300 hertz, and its rumble rolling away
-// for seconds, crackling as it goes.
 const ROCKET_NEAR = {
-  // The thunder's low-pass, in hertz; its crackles a second and how loud they are beside its rumble, as a share of
-  // the rumble's root mean square; and its sub's pitch, a whole number of turns round the loop, and its share.
   rumbleCutoff: 380,
   crackles: 120,
   crackleShare: 0.6,
@@ -2804,14 +2412,9 @@ const ROCKET_NEAR = {
   subShare: 1.1,
 };
 const ROCKET_SHOCK = {
-  // How long the shockwave rings on, in seconds, and the middle of its blast's roar, in hertz: low enough to be heavy,
-  // high enough for small speakers to give it.
   seconds: 4.5,
   blastCentre: 300,
-  // Its parts' weights before it is levelled, measured to open with the crack and boom some 4 decibels under full and
-  // fall 25 under by its tail, and to be as loud above 150 hertz as her roar is (or louder).
   weights: { crack: 8, front: 5, sub: 5, blast: 20, roar: 45, rumble: 12, crackle: 1.2 },
-  // How hard it is driven into a soft saturation once levelled, which fattens the boom's harmonics.
   drive: 3,
 };
 {
@@ -2836,7 +2439,6 @@ const ROCKET_SHOCK = {
   for (let i = 0; i < shock.length; i++) {
     const t = i / RATE;
     const white = shockRandom() * 2 - 1;
-    // The front: a crack, and the air shoved out at once and drawn back over 70 milliseconds, its two edges sharp.
     const crack = t < 0.015 ? white * Math.exp(-t / 0.004) : 0;
     const front = t < 0.07 ? 1 - (2 * t) / 0.07 : 0;
     boom += (2 * Math.PI * (40 + 70 * Math.exp(-t / 0.25))) / RATE;
@@ -2857,16 +2459,6 @@ const ROCKET_SHOCK = {
   writeSound("rocket_shockwave", shock.map((sample) => Math.tanh((ROCKET_SHOCK.drive * sample) / peak)), 0.95);
 }
 
-// The rocket's tardigrade, with a random sequence of its own so the sounds above are unchanged. Its purr: a soft, low
-// "mrrp", a closed-mouth hum opening into a voice that rises from 380 to 620 hertz, rolled in its middle as a cat's
-// trill is, with a breath under it. Its bloop as it curls up into its tun: a round drop of a note falling from 500 to
-// 180 hertz, a little bubble at its start. Its snore asleep: a slow breath in, the soft palate fluttering low as it
-// goes, a hum at 95 hertz rattled 26 times a second, and out again in a long soft puff of breath through a warm
-// resonance, the two swelling and fading as a sleeper's breaths do. Its slurp sucking in what is thrown into its tank:
-// a rush of air through a narrowing mouth, its pitch sweeping up from 300 to 1500 hertz as it swells, ending in a
-// gulp. Its burp after a meal: a deep rough voice at about 80 hertz, wobbling and rattled, through a hollow resonance.
-// Its jump through the spore drive: a shimmering hum charging up from 200 to 900 hertz, then a deep whump; and its
-// return, the same played backwards, whooshing in.
 {
   const tardigradeRandom = ownRandom(0x54617264);
   const PURR_SECONDS = 0.45;
@@ -2919,7 +2511,6 @@ const ROCKET_SHOCK = {
   }
   const hush = resonance(snore, 420, 1.5);
   writeSound("tardigrade_snore", snore.map((sample, i) => sample + 0.6 * hush[i]), 0.45);
-  // A band of noise whose middle sweeps from one pitch to another over a sound, swelling as it goes.
   const sweptAir = (seconds, fromHz, toHz, q) => {
     const out = new Float64Array(Math.round(seconds * RATE));
     let [x1, x2, y1, y2] = [0, 0, 0, 0];
@@ -2981,12 +2572,6 @@ const ROCKET_SHOCK = {
   writeSound("tardigrade_return", jump.slice().reverse(), 0.6);
 }
 
-// The lab's food lab, with a random sequence of its own so the sounds above are unchanged. The bioreactor's harvest:
-// its cap's seal letting go in a bright hiss of steam, then the steak drawn out of the broth in a wet, wobbling squelch
-// falling from 320 to 110 hertz, and three bubbles blipping up after it. The sample centrifuge's spin, four seconds as
-// its block times it: a motor's whine climbing from 80 to 540 hertz over a second and a quarter with the rush of air
-// round its rotor, a faint wobble of an unbalanced tube on it, holding, then winding down to a hum. And its ding as it
-// stops: a small bell's note at G6 with its inharmonic partials, rung once and ringing away.
 {
   const lab = ownRandom(0x4c616221);
   const HARVEST_SECONDS = 1.4;
@@ -3051,10 +2636,6 @@ const ROCKET_SHOCK = {
   }
   writeSound("centrifuge_ding", ding, 0.6);
 }
-// The rocket's airlock panel (see AirlockPanelBlock), with a random sequence of its own so the sounds round it are
-// unchanged. Its cycle: the latches clunking home, then air hissing out of the vents, a bright jet over a broad rush,
-// swelling and easing off over a few seconds as the pressure falls, a pump droning low under it. Its chime as it
-// clears: two clean notes rising a fifth, a soft click before them.
 function airlockPanelSounds() {
   const own = ownRandom(0x4169726c);
   const CYCLE_SECONDS = 3.2;
@@ -3080,10 +2661,6 @@ function airlockPanelSounds() {
 }
 airlockPanelSounds();
 
-// The cargo bay's parcel scanner (see ParcelScannerBlock), with a random sequence of its own so the sounds round it are
-// unchanged. Its scan: a whine rising through an octave and a half, trembling as its laser sweeps, over the soft whirr
-// of its belt's servo. Its verdict on a packed crate: two bright beeps, the second higher, as a till's scanner gives;
-// on anything else, two low buzzes, a harsh square tone.
 function parcelScannerSounds() {
   const own = ownRandom(0x5363616e);
   const SWEEP_SECONDS = 1.4;
@@ -3100,7 +2677,6 @@ function parcelScannerSounds() {
   }
   writeSound("scanner_sweep", sweep, 0.5);
 
-  // A beep or a buzz at a time in seconds, so long, its tone a sine with odd harmonics over it, so much of each.
   const tone = (samples, start, seconds, frequency, harmonics) => {
     const begin = Math.round(start * RATE);
     for (let i = 0; i < Math.round(seconds * RATE) && begin + i < samples.length; i++) {
@@ -3122,9 +2698,6 @@ function parcelScannerSounds() {
 }
 parcelScannerSounds();
 
-// The galley's fridge (see GalleyFridgeBlock), with a random sequence of its own so the sounds round it are unchanged.
-// Opening: the soft pop of its seal letting go, a low thump with a breath of air drawn in, and the hum of its cooling
-// swelling up behind it and fading. Shutting: a padded thud, the bottles in its door clinking twice.
 function galleyFridgeSounds() {
   const own = ownRandom(0x46726467);
   const OPEN_SECONDS = 1.6;
@@ -3147,10 +2720,6 @@ function galleyFridgeSounds() {
 }
 galleyFridgeSounds();
 
-// The pool's wave machine (see WaveMachineBlock), with a random sequence of its own so the sounds round it are
-// unchanged: ten seconds, as long as its waves run. Its pumps start with a low whine rising and settling into a drone;
-// over it the water surges, a slow swell of low rushing noise every couple of seconds, each breaking in a wash of
-// spray, until the pumps wind down and the last wave dies away.
 function waveMachineSounds() {
   const own = ownRandom(0x57617665);
   const SECONDS = 10;
@@ -3174,9 +2743,6 @@ function waveMachineSounds() {
 }
 waveMachineSounds();
 
-// The club's fog machine (see FogMachineBlock), with a random sequence of its own so the sounds round it are unchanged:
-// five seconds, as long as it pumps. A burst of pressurised hiss as its valve opens, settling into a steady bright jet
-// over a broad rush, its pump sputtering under it several times a second, and a sigh as the valve closes.
 function fogMachineSounds() {
   const own = ownRandom(0x466f6767);
   const SECONDS = 5;
@@ -3199,10 +2765,6 @@ function fogMachineSounds() {
 }
 fogMachineSounds();
 
-// The DJ deck (see TechnoDeckBlock), with a random sequence of its own so the sounds round it are unchanged: a record
-// scratched under the DJ's hand, a quick "wikka-wikka". On the record a sung "ahh", a buzzing voice through the two
-// formants of the vowel; the hand rocks it forward and back over a quarter of a second of it, twice and then twice as
-// fast, and it is heard at the speed it moves, its pitch rising and falling with the hand and dying at each turn.
 function djDeckSounds() {
   const own = ownRandom(0x444a5363);
   const VOICE = 160;
@@ -3234,17 +2796,7 @@ function djDeckSounds() {
 }
 djDeckSounds();
 
-// The club's bar (see DrinkTapBlock and NeonSignBlock), each sound with a random sequence of its own so the sounds
-// round it are unchanged. The tap's pour, about as long as a pull pours (DrinkTapBlock.POUR_TICKS): the clack of its
-// handle, the stream running into the drip tray, a wash of noise with a bubbling gurgle in it, bubbles chirping as they
-// rise, and over it all the soda's fizz, a dense crackle of tiny pops that goes on a moment after the stream stops.
-// The neon sign switched on: its transformer's clink, then its tubes' buzz, the mains' hum and its harmonics,
-// flickering on and off as the tubes strike, each strike ticking, and settling into a steady, softer buzz that fades
-// out. Switched off: the clink, and the buzz dying away at once. Tune them here.
 const CLUB_BAR = {
-  // The pour: how long it runs, and when the stream starts and stops, in seconds; the stream's band, its centre in
-  // hertz and its q; how many bubbles a second chirp in it, from and to what pitch, in hertz; and the fizz's pops a
-  // second, their pitch, in hertz, and how long the fizz goes on after the stream, in seconds.
   pourSeconds: 1.4,
   streamFrom: 0.05,
   streamTo: 1.0,
@@ -3256,9 +2808,6 @@ const CLUB_BAR = {
   popsPerSecond: 900,
   popHz: 6500,
   fizzAfter: 0.35,
-  // The neon sign: how long its switching on and off run, in seconds; the mains' hum its tubes buzz at, in hertz, and
-  // how many harmonics are in it; how long they flicker as they strike, and the shortest and longest flicker, in
-  // seconds; and the clink's two pitches, in hertz.
   onSeconds: 1.2,
   offSeconds: 0.45,
   humHz: 100,
@@ -3268,7 +2817,6 @@ const CLUB_BAR = {
   flickerLongest: 0.06,
   clinkHz: [3200, 4700],
 };
-/** The tubes' buzz: the mains' hum with its harmonics, the odd ones strongest, as a choke's buzz is, t seconds in. */
 function neonBuzz(t) {
   let buzz = 0;
   for (let n = 1; n <= CLUB_BAR.harmonics; n++) {
@@ -3276,7 +2824,6 @@ function neonBuzz(t) {
   }
   return buzz;
 }
-/** The transformer's clink as the sign is switched: two short metallic clicks, a high one just after the first. */
 function neonClink(samples, own) {
   click(samples, 0, CLUB_BAR.clinkHz[0], 0.6, own);
   click(samples, 0.012, CLUB_BAR.clinkHz[1], 0.3, own);
@@ -3304,7 +2851,6 @@ function clubBarSounds() {
 
   const on = new Float64Array(Math.round(CLUB_BAR.onSeconds * RATE));
   neonClink(on, own);
-  // When the tubes flicker on and off again as they strike, on at the first, each strike ticking.
   const flickers = [];
   for (let at = 0.04; at < CLUB_BAR.strikeFor; at += CLUB_BAR.flickerShortest + own() * (CLUB_BAR.flickerLongest - CLUB_BAR.flickerShortest)) {
     flickers.push(at);
@@ -3328,10 +2874,6 @@ function clubBarSounds() {
   }
   writeSound("neon_off", lowPassed(off, 5000), 0.5);
 }
-/**
- * A bubble rising through a drink at a time in seconds: a short sine chirping up from its pitch, in hertz, as it
- * shrinks and pops, at the gain given.
- */
 function bubble(samples, start, pitch, gain) {
   const begin = Math.round(start * RATE);
   let phase = 0;
@@ -3343,34 +2885,21 @@ function bubble(samples, start, pitch, gain) {
 }
 clubBarSounds();
 
-// The space helmet's air, looped in the helmet aboard a rocket in space (see HelmetBreathing), with a random sequence
-// of its own so the sounds above are unchanged: a calm, slow breath, a few seconds round. The breath in is air drawn
-// through the helmet's valve, a soft hiss in a narrow band over a wider, lower rush, swelling and easing away; a
-// moment's rest; the breath out, lower and softer still, the valve's flap fluttering faintly as it lets the air go;
-// another rest. Under it all lies the faint, steady hiss of the suit's air supply, crossfaded into a seamless loop;
-// the breaths are silent at the loop's seam, so they need none. Each part is levelled by its root mean square, its
-// share given beside it. Tune it here.
 const BREATH = {
-  // The loop's length, and the crossfade the air supply's hiss is made seamless over, in seconds.
   seconds: 4,
   crossfade: 0.4,
-  // The breath in and the breath out: when each begins and how long it lasts, in seconds; and how far into it each
-  // is at its fullest, as a share of it, the breath in drawn quicker than the breath out is let go.
   inFrom: 0.15,
   inFor: 1.5,
   inPeak: 0.4,
   outFrom: 1.95,
   outFor: 1.8,
   outPeak: 0.3,
-  // The breath in: the valve's hiss, its centre in hertz, its q and its share; and the rush under it.
   valve: 2600,
   valveQ: 4,
   valveShare: 0.5,
   rush: 1100,
   rushQ: 0.8,
   rushShare: 1,
-  // The breath out, as loud as a share of the breath in: its rush and the valve's flap, a lower band, fluttering this
-  // many times a second, this deep.
   out: 620,
   outQ: 0.9,
   flap: 1500,
@@ -3379,15 +2908,11 @@ const BREATH = {
   outShare: 0.7,
   flutter: 19,
   flutterDepth: 0.25,
-  // The air supply's hiss: high-passed noise, from this many hertz up, its share; and every breath softened through a
-  // low-pass at this many hertz.
   supplyFrom: 3000,
   supplyShare: 0.06,
   soften: 6500,
-  // The peak the loop is written at: quiet, as a breath is.
   level: 0.5,
 };
-/** How full a breath is a share of the way through it: swelling to its fullest at the peak given, then easing off. */
 function breathSwell(along, peak) {
   if (along <= 0 || along >= 1) {
     return 0;
@@ -3424,24 +2949,14 @@ function breathSwell(along, peak) {
   writeSound("space_helmet_breath", soft.map((s, i) => s + BREATH.supplyShare * supply[i]), BREATH.level);
 }
 
-// The rocket's snack machine (see SnackMachineBlock), with a random sequence of its own so the sounds above are
-// unchanged. Its whirr, as long as its spiral turns (SnackMachineBlock.TURN_TICKS): a little geared motor spinning up
-// to a buzzing whine, the coil it turns ticking round a step at a time, and slowing to a stop as the packet tips off
-// its end. Its clunk as the snack drops: the packet's crinkle as it falls, a hollow thump as it lands in the bin behind
-// the flap, and the flap knocking twice after it. Tune them here.
 const SNACK = {
-  // How long the whirr runs and when its motor stops, in seconds; how fast it turns, in hertz, and how far the gear
-  // whine is over it, in harmonics.
   whirrSeconds: 1.4,
   motorStops: 1.2,
   motorHz: 210,
   gearHarmonic: 9,
-  // The coil's ticks: the first, the gap between, in seconds, and their pitch, in hertz.
   firstTick: 0.12,
   tickGap: 0.16,
   tickHz: 2400,
-  // How long the clunk runs and how long the packet falls before it lands, in seconds; the thump's pitch and the
-  // knocks' (the bin's, then the flap's two), in hertz, and when the flap knocks, in seconds.
   clunkSeconds: 0.6,
   falls: 0.08,
   thumpHz: 70,
@@ -3485,42 +3000,23 @@ const SNACK = {
   writeSound("snack_machine_clunk", clunk, 0.8);
 }
 
-// The flight deck's voice, for the callouts and the cabin announcements: a calm, warm British woman's, as an airline's
-// recorded announcements are. Kokoro (see say) says each stretch of a line between its pauses, and FFmpeg plays it
-// through the cabin's loudspeakers, their band and the bright middle they give a voice and the speakers further along
-// the cabin overlapping it softly, and evens its level as a broadcaster's. Tune it all here.
 const VOICE = {
-  // Kokoro's model on Hugging Face, fetched once into tools/node_modules.
   model: "onnx-community/Kokoro-82M-v1.0-ONNX",
-  // Kokoro's voice: Emma, its clearest British woman's.
   voice: "bf_emma",
-  // The pause a "|" in a line makes, in milliseconds.
   pause: 500,
-  // FFmpeg's filters for the cabin's loudspeakers, in order.
   loudspeakers: [
-    // The cabin loudspeakers' band.
     "highpass=f=220:poles=2",
     "lowpass=f=7500:poles=2",
-    // Their bright middle.
     "equalizer=f=2500:t=q:w=1.2:g=3",
-    // The speakers further along the cabin, each a little later and quieter.
     "aecho=0.85:0.8:19|38|61:0.22|0.13|0.07",
   ],
-  // How each kind of line is said: how fast, Kokoro's own pace being 1; FFmpeg's filters after the loudspeakers', for
-  // an even level; and the peak it is written at, under the other sounds' as levelled speech is denser, so that it
-  // sounds no louder beside them.
-  // A callout crisply, compressed hard and limited, loud and even as a warning: too short for the loudness normaliser,
-  // which levels only from three seconds long.
   callout: {
     pace: 1,
     levelling: ["acompressor=threshold=-30dB:ratio=3:attack=3:release=100:makeup=12dB", "alimiter=limit=0.4:attack=2:release=50:level=false"],
     level: 0.8,
   },
-  // An announcement unhurried, through FFmpeg's loudness normaliser, the same from one to the next, its peaks held
-  // well under.
   announcement: { pace: 0.92, levelling: ["loudnorm=I=-18:TP=-6:LRA=6"], level: 0.72 },
 };
-// The callouts: short and clear, the warnings with a word of manners. Each must be said within CALLOUT_LONGEST.
 const CALLOUTS = {
   callout_v1: "V one.",
   callout_rotate: "Rotate.",
@@ -3536,8 +3032,6 @@ const CALLOUTS = {
   callout_pull_up: "Pull up. This is not a test.",
   callout_touchdown: "Touchdown.",
 };
-// The cabin announcements (see Announcement), each opening with the cabin chime. A "|" is a pause. The ones only the
-// flight deck's announcement panel makes are for the youngest passengers: short, plain words, and nothing to worry about.
 const ANNOUNCEMENTS = {
   announcement_welcome: "Hello, and welcome aboard. | This is your captain speaking. | Please sit back, relax, and enjoy the flight.",
   announcement_takeoff: "Welcome aboard. | Cabin crew, please be seated for take-off.",
@@ -3549,38 +3043,16 @@ const ANNOUNCEMENTS = {
   announcement_landing: "Please return to your seats. | Cabin crew, please be seated for landing.",
   announcement_arrival: "Welcome to your destination. Please remain seated until the aircraft has come to a complete stop. | It has. | You may now leave.",
 };
-/**
- * The longest a callout may run, in seconds: half a second less than a warning takes to repeat
- * (Callouts.WARNING_REPEAT), for a breath between.
- */
 const CALLOUT_LONGEST = 3.5;
-/**
- * The longest an announcement may run, chime and all, in seconds: CabinAnnouncements.LONGEST gives each this long.
- * The take-off one has to be over sooner, before "V one" down the runway: at the default rotation speed the autopilot
- * gets to V1 some eight and a half seconds after it is set to take off.
- */
 const ANNOUNCEMENT_LONGEST = 15;
 const TAKEOFF_LONGEST = 8;
-/**
- * Quiet before an announcement's chime, in seconds, so the seatbelt signs switched on with it ding first; and how long
- * after the chime starts the voice comes in, as its second tone dies away.
- */
 const ANNOUNCEMENT_LEAD = 0.6;
 const ANNOUNCEMENT_VOICE_AT = 1.5;
-/**
- * The chime's peak under an announcement, as a share of the voice's, and how long it fades out for, in seconds, where
- * its last ring is cut off.
- */
 const ANNOUNCEMENT_CHIME = 0.5;
 const ANNOUNCEMENT_CHIME_FADE = 0.3;
-/**
- * A line's level, as a share of its peak, under which its start and end count as quiet; the quiet is trimmed off but
- * for this many seconds either side, the soft start of an "f" or "th" kept.
- */
 const QUIET = 0.003;
 const QUIET_KEPT = 0.05;
 
-/** Reads a 16-bit mono PCM WAV's samples, from -1 to 1, checking it is at the generator's rate. */
 function readWav(path) {
   const file = readFileSync(path);
   let samples = null;
@@ -3601,10 +3073,6 @@ function readWav(path) {
   return samples;
 }
 
-/**
- * The line, at the generator's rate or the one given in hertz, with the quiet before and after it cut away, but for a
- * moment either side, and its tail faded out.
- */
 function trim(samples, rate = RATE) {
   let peak = 0;
   samples.forEach((s) => (peak = Math.max(peak, Math.abs(s))));
@@ -3618,7 +3086,6 @@ function trim(samples, rate = RATE) {
   return kept;
 }
 
-/** An announcement: quiet, the chime, then the voice coming in as the chime dies away. */
 function announcement(voice) {
   let peak = 0;
   voice.forEach((s) => (peak = Math.max(peak, Math.abs(s))));
@@ -3633,10 +3100,6 @@ function announcement(voice) {
   return samples;
 }
 
-/**
- * Says every line with the speech synthesis in the given voice (its name, rate and pause, as in RADIO.voice), all in
- * one go, into WAVs in the scratch folder; false, saying what is left as it is, if the voice is not installed.
- */
 function speak(lines, voice, what) {
   const ssml = (text) => {
     const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -3672,7 +3135,6 @@ function speak(lines, voice, what) {
   }
 }
 
-/** Kokoro, ready to speak; null, saying what is left as it is, if kokoro-js is not installed. */
 async function kokoro() {
   let KokoroTTS;
   try {
@@ -3687,12 +3149,6 @@ async function kokoro() {
   return KokoroTTS.from_pretrained(VOICE.model, { dtype: "fp32", device: "cpu" });
 }
 
-/**
- * Says every line with Kokoro in VOICE, or the voice given (its Kokoro voice, pause and loudspeakers, as VOICE has
- * them), as the kind of line given (VOICE.callout or VOICE.announcement), each stretch between its pauses on its own
- * with the quiet round it trimmed and the pause put between, and plays it through the loudspeakers and that kind's
- * levelling into a WAV at the generator's rate in the scratch folder.
- */
 async function say(speaker, lines, kind, voice = VOICE) {
   for (const [name, text] of Object.entries(lines)) {
     let rate = RATE;
@@ -3717,10 +3173,6 @@ async function say(speaker, lines, kind, voice = VOICE) {
   }
 }
 
-/**
- * Writes a line said in VOICE as the named sound at the kind of line's level, refusing one that runs longer than the
- * seconds given.
- */
 function writeVoiced(name, samples, kind, longest) {
   if (samples.length > longest * RATE) {
     throw new Error(`${name} runs ${(samples.length / RATE).toFixed(1)} s, longer than ${longest} s: shorten it or speed the voice up`);
@@ -3741,10 +3193,6 @@ if (speaker) {
   }
 }
 
-// The rocket's flight deck welcoming everyone aboard to space as she climbs past its edge (see EdgeOfSpace): made as a
-// cabin announcement is, the chime and then the voice, but not one of the announcement panel's. Its second phrase also
-// makes it long enough for the loudness normaliser, which levels only from three seconds long, to bring it level with
-// the announcements.
 const SPACE_WELCOME = { announcement_space: "Welcome to space. | Enjoy the view." };
 if (speaker) {
   await say(speaker, SPACE_WELCOME, VOICE.announcement);
@@ -3752,7 +3200,6 @@ if (speaker) {
     ANNOUNCEMENT_LONGEST);
 }
 
-// The rocket's own arrival announcement, the cabin's with "spacecraft" for "aircraft" (see CabinAnnouncements).
 const ROCKET_ARRIVAL = {
   announcement_arrival_rocket: "Welcome to your destination. Please remain seated until the spacecraft has come to a complete stop. | It has. | You may now leave.",
 };
@@ -3762,8 +3209,6 @@ if (speaker) {
     VOICE.announcement, ANNOUNCEMENT_LONGEST);
 }
 
-// The rocket's flight deck announcing her artificial gravity once everyone aboard has been light a while in space
-// (see SpaceGravity), made as the welcome is; its second phrase, as the welcome's does, brings it level with the rest.
 const ARTIFICIAL_GRAVITY = { announcement_gravity: "Artificial gravity enabled. | Please mind your step." };
 if (speaker) {
   await say(speaker, ARTIFICIAL_GRAVITY, VOICE.announcement);
@@ -3771,9 +3216,6 @@ if (speaker) {
     ANNOUNCEMENT_LONGEST);
 }
 
-// The flight deck telling of space weather (see SpaceWeather), made as the welcome to space is, the chime and then the
-// voice: a meteor shower, an asteroid storm and a solar flare after the alarm, and the all-clear once each has passed.
-// The freighter's computer says them in words of its own (COMPUTER_WEATHER_LINES).
 const SPACE_WEATHER_ANNOUNCEMENTS = {
   announcement_meteors: "Meteor shower ahead. | Please hold on to something.",
   announcement_asteroids: "Asteroid storm ahead. | Please hold on tight.",
@@ -3787,9 +3229,6 @@ if (speaker) {
   }
 }
 
-// The ground officer's call as a zeppelin is let go from her handlers' lines (see BallastValveBlockEntity): a British
-// man's voice, Kokoro's George, shouted through a megaphone, its horn's narrow band and hard middle, and the field's
-// echo after it. Tune it here.
 const OFFICER = {
   voice: "bm_george",
   pace: 0.9,
@@ -3814,11 +3253,6 @@ if (speaker) {
   writeSound("up_ship_call", readWav(voiced), OFFICER.level);
 }
 
-// Launch control counting the rocket down over the radio (see RocketSounds): an American man's voice, Kokoro's
-// Michael, so it is never taken for the flight deck's own, one clip a word, each said on its second of her countdown,
-// "ten" to "one", and "lift-off" as her engines light. Heard as a space centre's loop is: the radio's narrow band,
-// compressed and driven a little, the whole count one transmission, opened by a Quindar tone before "ten" and closed by
-// its lower partner after "lift-off", as the keying tones of Apollo's ground stations were. Tune it here.
 const LAUNCH = {
   voice: "am_michael",
   pace: 1.2,
@@ -3831,13 +3265,9 @@ const LAUNCH = {
     "asoftclip=type=tanh:threshold=0.7",
     "equalizer=f=1700:t=q:w=1.2:g=3",
   ],
-  // The Quindar tones opening and closing the transmission, in hertz; how long each sounds and the gap between it and
-  // the word, in seconds; and how loud it is beside the voice's peak.
   quindar: { open: 2525, close: 2475, length: 0.15, gap: 0.04, level: 0.45 },
-  // The peak it is written at: under the flight deck's callouts', as the radio's compression makes it denser.
   level: 0.7,
 };
-// Her countdown's words, each a clip; the first opens the transmission and the last closes it.
 const LAUNCH_WORDS = {
   launch_10: "Ten.",
   launch_9: "Nine.",
@@ -3851,15 +3281,8 @@ const LAUNCH_WORDS = {
   launch_1: "One.",
   launch_liftoff: "Liftoff!",
 };
-/**
- * The longest a word of the count may run, its Quindar tone and all, in seconds, well within the second before the
- * next; and the longest "lift-off" may, which nothing follows.
- */
 const LAUNCH_LONGEST = 0.8;
 const LIFTOFF_LONGEST = 1.2;
-// Her flight's milestones, launch control calling each as she passes it (see LaunchCallouts), each a transmission of
-// its own, opened and closed by the Quindar pair as the whole count is; and its call as her boost button kicks her
-// engines up (see the autopilot's rocketControl).
 const LAUNCH_MILESTONES = {
   launch_tower_cleared: "Tower cleared.",
   launch_max_q: "Max Q.",
@@ -3867,20 +3290,14 @@ const LAUNCH_MILESTONES = {
   launch_landing_burn: "Landing burn.",
   launch_boost: "Boost!",
 };
-/** The longest a milestone's transmission may run, both its Quindar tones and all, in seconds (see LaunchCallouts). */
 const MILESTONE_LONGEST = 2.5;
 
-/** A Quindar tone of the pitch given, in hertz, as long as LAUNCH.quindar has it, at a peak of one. */
 function quindar(frequency) {
   const { length } = LAUNCH.quindar;
   return Float64Array.from({ length: Math.round(length * RATE) }, (_, i) => Math.min(1, i / (0.005 * RATE), (length * RATE - i) / (0.005 * RATE))
     * Math.sin((2 * Math.PI * frequency * i) / RATE));
 }
 
-/**
- * Says one of launch control's lines through the radio, the Quindar tone opening a transmission before it if it opens
- * one and the tone closing one after it if it closes one, refusing it if it runs longer than the seconds given.
- */
 async function launchLine(name, line, { opens, closes, longest }) {
   const spoken = await speaker.generate(line, { voice: LAUNCH.voice, speed: LAUNCH.pace });
   const trimmed = trim(Float64Array.from(spoken.audio), spoken.sampling_rate);
@@ -3912,21 +3329,12 @@ if (speaker) {
   }
 }
 
-// The robot bartender (see RobotBartenderBlock). Its servo as its head turns to a customer: a small motor's whirr,
-// spinning up and settling on its mark with a gear's whine over it, and the tick of it stopping. Its serve (see
-// RobotBartenderRenderer, whose steps it keeps time with): ice rattling in a steel shaker, two knocks a stroke at six
-// strokes a second, the ice's swish between them, for a second and a half; then the pour, a bubbling trickle; and the
-// glass set down on the bar, a soft knock and its ring. Tune them here.
 const BARTENDER = {
-  // The servo's whirr: how long, in seconds; its motor's pitch from and to and where it settles, in hertz; and how far
-  // up its harmonics the gear's whine is.
   servoSeconds: 0.45,
   servoFrom: 300,
   servoTop: 520,
   servoSettle: 380,
   gearHarmonic: 9,
-  // The serve: how long it runs, when the rattle starts and stops, the strokes a second, the ice's knocks each stroke
-  // and their pitches from and to, in hertz.
   serveSeconds: 3,
   rattleFrom: 0.05,
   rattleTo: 1.5,
@@ -3934,12 +3342,10 @@ const BARTENDER = {
   knocks: 6,
   knockLow: 2400,
   knockHigh: 4800,
-  // The pour, from and to, in seconds, and its bubbles' pitches from and to, in hertz.
   pourFrom: 1.8,
   pourTo: 2.2,
   bubbleLow: 600,
   bubbleHigh: 1300,
-  // The glass set down, in seconds, and its knock's and its ring's pitch, in hertz.
   setDown: 2.62,
   knockHz: 1800,
   ringHz: 3300,
@@ -3975,7 +3381,6 @@ const BARTENDER = {
     const fade = Math.min(1, (t - BARTENDER.rattleFrom) / 0.1, (BARTENDER.rattleTo - t) / 0.1);
     serve[i] += 0.25 * fade * swing * (band - low);
   }
-  // Two knocks a stroke, at each end of it, each the ice's few cubes striking the tin one after another.
   for (let stroke = BARTENDER.rattleFrom; stroke < BARTENDER.rattleTo - 0.05; stroke += 1 / (2 * BARTENDER.strokes)) {
     for (let knock = 0; knock < BARTENDER.knocks; knock++) {
       const pitch = BARTENDER.knockLow + bartenderRandom() * (BARTENDER.knockHigh - BARTENDER.knockLow);
@@ -4002,15 +3407,9 @@ const BARTENDER = {
   writeSound("bartender_shake", serve, 0.7);
 }
 
-// The robot bartender's voice, greeting a customer as its shop opens and answering each sale, a line of three at
-// random each time (see robotBartenderSounds in tools/generate_resources.mjs): a British man's, Kokoro's Fable, so it
-// is never taken for the flight deck's or launch control's, made a robot's without losing a word: a faint hum
-// modulating it, its metal chest's short comb of echoes, a slow flanger's synthetic sheen and a touch of digital
-// grit; and before each greeting its chirp, two quick tones rising. Tune it here.
 const BARTENDER_VOICE = {
   voice: "bm_fable",
   pace: 1,
-  // The hum it is modulated by, in hertz, and how deep, as a share of the voice.
   hum: 55,
   humDepth: 0.2,
   filters: [
@@ -4022,13 +3421,10 @@ const BARTENDER_VOICE = {
     "equalizer=f=2400:t=q:w=1.2:g=3",
     "acompressor=threshold=-26dB:ratio=3:attack=3:release=90:makeup=8dB",
   ],
-  // The chirp: its tones, in hertz, each so long and the gap after it, in seconds, and how loud beside the voice's
-  // peak.
   chirp: [1320, 1760],
   chirpLength: 0.06,
   chirpGap: 0.02,
   chirpLevel: 0.35,
-  // The peak it is written at, as the other voices'.
   level: 0.85,
 };
 const BARTENDER_LINES = {
@@ -4039,12 +3435,7 @@ const BARTENDER_LINES = {
   bartender_serve_2: "Shaken, not stirred.",
   bartender_serve_3: "Excellent choice.",
 };
-/** The longest a line may run, its chirp and all, in seconds: a quick word over the bar. */
 const BARTENDER_LONGEST = 2.5;
-/**
- * A chirp of quick tones at a peak of one, as the settings given have it (its tones, in hertz, each one's length and
- * the gap after it, in seconds): the bartender's before a greeting, the freighter's computer's before each line.
- */
 function toneChirp({ chirp, chirpLength, chirpGap }) {
   const tone = Math.round(chirpLength * RATE);
   const step = tone + Math.round(chirpGap * RATE);
@@ -4082,26 +3473,16 @@ if (speaker) {
   }
 }
 
-// The freighter's sounds, each from a random sequence of its own so no sound
-// above changes. All of them are synthesised here from scratch: nothing is recorded or resampled, and none imitates a
-// film's sounds, its music or its creatures' voices.
-
-/** A MIDI note's pitch, in hertz, middle C being 60. */
 function noteHertz(note) {
   return 440 * 2 ** ((note - 69) / 12);
 }
 
-/** A note's name, as "C#5" or "Bb4", as a MIDI note, middle C being C4 and 60. */
 function noteNumber(name) {
   const [, letter, accidental, octave] = name.match(/^([A-G])(#|b)?(-?\d)$/);
   const shift = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
   return 12 * (Number(octave) + 1) + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[letter] + shift;
 }
 
-/**
- * Adds a voice into a loop from a time for so many seconds, both in seconds, wrapping round from the loop's end to its
- * head, so a note struck near the end rings on into the start: voice(t) is its sample t seconds in.
- */
 function addRound(track, start, seconds, voice) {
   const from = Math.round(start * RATE);
   const count = Math.round(seconds * RATE);
@@ -4110,16 +3491,11 @@ function addRound(track, start, seconds, voice) {
   }
 }
 
-/** Adds samples into a loop from a time in seconds, wrapping round from its end to its head. */
 function mixRound(track, start, part) {
   const from = Math.round(start * RATE);
   part.forEach((sample, i) => (track[(from + i) % track.length] += sample));
 }
 
-/**
- * What a band-limited oscillator adds round a jump in its wave so the jump does not alias into a hiss of false notes:
- * phase is how far past the jump it is, in turns, and step how far it moves a sample, in turns.
- */
 function polyBlep(phase, step) {
   if (phase < step) {
     const x = phase / step;
@@ -4132,21 +3508,15 @@ function polyBlep(phase, step) {
   return 0;
 }
 
-/** A band-limited sawtooth, from -1 to 1, at a phase in turns moving step turns a sample. */
 function sawAt(phase, step) {
   return 2 * phase - 1 - polyBlep(phase, step);
 }
 
-/** A band-limited pulse wave at a phase in turns moving step turns a sample, high for the share of a turn given. */
 function pulseAt(phase, step, duty) {
   const high = phase < duty ? 1 : -1;
   return high + polyBlep(phase, step) - polyBlep((phase - duty + 1) % 1, step) - (2 * duty - 1);
 }
 
-/**
- * The samples through a two-pole band-pass whose middle moves as it goes, centreAt(t) hertz t seconds in, its peak's
- * gain one, as resonance()'s is: a wah pedal's, a mouth's formant or a whine's band.
- */
 function sweptResonance(input, centreAt, q) {
   const out = new Float64Array(input.length);
   let [x1, x2, y1, y2] = [0, 0, 0, 0];
@@ -4160,7 +3530,6 @@ function sweptResonance(input, centreAt, q) {
   return out;
 }
 
-/** The samples through a two-pole high-pass at the cutoff given, in hertz, its q a Butterworth's. */
 function highPassed(input, cutoff) {
   const out = new Float64Array(input.length);
   const w = (2 * Math.PI * cutoff) / RATE;
@@ -4176,35 +3545,17 @@ function highPassed(input, cutoff) {
   return out;
 }
 
-/** So many seconds of white noise, from -1 to 1, from the random sequence given. */
 function whiteNoise(seconds, own) {
   return Float64Array.from({ length: Math.round(seconds * RATE) }, () => own() * 2 - 1);
 }
 
-// The club's song, "Long Haul Swing" (the plan's appendix writes it out note by note), looped as the techno room's
-// track is while anyone is in the club: an up-tempo minor swing of our own at 160 beats a minute, its eighths swung to
-// 0.64 of the beat, in D minor with an F major bridge, a 32-bar AABA played twice, 64 bars and 96 seconds. A reedy horn
-// leads, doubled a fourth below, over a kalimba comping on two and four, a wah bass walking quarters, a glass bell on
-// each downbeat, a ride cymbal, brushes and a feathered kick. In the second chorus the kalimba takes the tune an octave
-// up while the horn holds the bell's notes an octave down under it, the horn comes back in the bridge in full fourths,
-// and in the last eight bars both play the tune in octaves, ending on a triplet fill of the brushes back into the top.
-// The players lay back a hair behind the beat and never strike two notes quite alike. Every note is written round the
-// loop, so nothing is cut at its seam. Tune it here.
 const CLUB_BAND = {
-  // Beats a minute, and where the swung "and" of each beat falls, as a share of the beat.
   tempo: 160,
   swing: 0.64,
-  // How hard each part plays: a note of the horn's lead, a key of a kalimba chord, a note of the kalimba's tune, a
-  // string of the bass, a strike of the bell, of the ride, of the brushes' slap and of the kick, and the brushes' swish.
   touch: { horn: 0.3, comp: 0.075, kalimba: 0.2, bass: 0.34, bell: 0.09, ride: 0.07, slap: 0.12, kick: 0.15, swish: 0.03 },
-  // The horn's double a fourth below, as a share of its lead, in the first chorus and in the second chorus's bridge;
-  // and the horn holding the bell's notes under the kalimba's tune, as a share of its lead.
   fourth: 0.3,
   fullFourth: 0.75,
   held: 0.6,
-  // The horn: its pulse's duty; how flat each note is scooped up from, in cents, and over how long, in seconds; its
-  // vibrato's rate, in hertz, and depth, in cents, and when it comes in and is full, in seconds into a note; and its
-  // breath, as a share.
   duty: 0.3,
   scoopCents: 40,
   scoopSeconds: 0.03,
@@ -4213,24 +3564,17 @@ const CLUB_BAND = {
   vibratoFrom: 0.18,
   vibratoFull: 0.4,
   breath: 0.05,
-  // The kalimba: how far sharp each key is struck, in cents, and its tine's inharmonic partial, as a multiple of its
-  // pitch, and how fast that dies, in seconds.
   kalimbaDropCents: 20,
   kalimbaPartial: 5.4,
   kalimbaPartialDies: 0.04,
-  // The wah bass's sweep over each note, in hertz: from, up to and back down to.
   wah: [300, 900, 400],
-  // The bell's modulator, as a multiple of its pitch; its index at the strike, falling to nothing over so many seconds;
-  // and how long it rings, in seconds.
   bellRatio: 3.5,
   bellIndex: 2,
   bellBrightFor: 0.6,
   bellRings: 1.2,
-  // How hard the mix is driven into a soft saturation, and the peak it is written at.
   drive: 0.9,
   level: 0.8,
 };
-// The chords, each with its bass's root, its tones above the root in semitones, and the kalimba's voicing, as MIDI.
 const CLUB_CHORDS = {
   Dm6: { root: 38, tones: [0, 3, 7, 9], voicing: [62, 65, 69, 71] },
   Bb7: { root: 34, tones: [0, 4, 7, 10], voicing: [62, 65, 68, 70] },
@@ -4244,8 +3588,6 @@ const CLUB_CHORDS = {
   C7: { root: 36, tones: [0, 4, 7, 10], voicing: [60, 64, 67, 70] },
   Bbmaj7: { root: 34, tones: [0, 4, 7, 11], voicing: [58, 62, 65, 69] },
 };
-// Each bar's chords of an A section and of the bridge, as the chord and the beat it comes in on, from 0; and the bell's
-// notes over them, as a note and its beat.
 const CLUB_A = {
   chords: [[["Dm6", 0]], [["Bb7", 0]], [["Gm6", 0]], [["A7", 0]], [["Dm6", 0]], [["Bb7", 0]], [["Em7b5", 0], ["A7b9", 2]], [["Dm6", 0]]],
   bell: [[["A5", 0]], [["Ab5", 0]], [["G5", 0]], [["G5", 0]], [["F5", 0]], [["D5", 0]], [["D5", 0], ["C#5", 2]], [["D5", 0]]],
@@ -4254,8 +3596,6 @@ const CLUB_BRIDGE = {
   chords: [[["F6", 0]], [["D7", 0]], [["Gm7", 0]], [["C7", 0]], [["F6", 0]], [["Bbmaj7", 0]], [["Em7b5", 0]], [["A7b9", 0]]],
   bell: [[["A5", 0]], [["C6", 0]], [["Bb5", 0]], [["Bb5", 0]], [["A5", 0]], [["A5", 0]], [["G5", 0]], [["G5", 0]]],
 };
-// The tune of a chorus, as the bars that play each line and its notes, each "name@beat/length" in beats from the bar's
-// start.
 const CLUB_TUNE = [
   [[1, 5, 9, 13, 25, 29], "A4@0.5/0.5 B4@1/0.5 D5@1.5/1 F5@2.5/0.5 E5@3/1"],
   [[2, 10, 26], "D5@0/0.5 C5@0.5/0.5 Ab4@1/1 F4@2/1"],
@@ -4282,17 +3622,13 @@ const CLUB_TUNE = [
   const bars = 64;
   const length = Math.round(bars * 4 * beat * RATE);
   const music = new Float64Array(length);
-  // Where a beat of the song falls once swung, in beats from its start: the "and" of each beat comes late.
   const swung = (at) => {
     const whole = Math.floor(at);
     const part = at - whole;
     return whole + (part < 0.5 ? (part * CLUB_BAND.swing) / 0.5 : CLUB_BAND.swing + ((part - 0.5) * (1 - CLUB_BAND.swing)) / 0.5);
   };
-  // How late a player plays, up to so many beats: never early, so nothing on the first beat sounds before it.
   const late = (beats) => band() * beats;
-  // How hard a player strikes a note, as a share of the part's touch: a little different every time.
   const struck = (part) => part * (0.88 + 0.24 * band());
-  // A bar of the song, from 0, as its section's bar: its chords and bell, and whether it is in the second chorus.
   const section = (bar) => {
     const inChorus = bar % 32;
     return { ...(inChorus >= 16 && inChorus < 24 ? CLUB_BRIDGE : CLUB_A), barOf: inChorus % 8, inChorus, second: bar >= 32 };
@@ -4302,8 +3638,6 @@ const CLUB_TUNE = [
     return CLUB_CHORDS[chords[barOf].findLast(([, from]) => from <= at)[0]];
   };
 
-  // A note of the horn from a beat for so many beats, at a MIDI note and level: a pulse through a low-pass opening as
-  // it is blown, scooped up into tune, its vibrato coming in late, over a breath of air.
   const hornNote = (at, beats, note, level) => {
     const frequency = noteHertz(note);
     const sounding = beats * beat * (beats < 1 ? 0.9 : 0.96) + 0.06;
@@ -4326,8 +3660,6 @@ const CLUB_TUNE = [
       return level * envelope * (filtered + breath);
     });
   };
-  // A key of the kalimba from a beat, at a MIDI note and level: a sine struck a little sharp and dropping into tune, the
-  // tine's inharmonic partial dying fast over it, and the click of the thumb.
   const kalimbaKey = (at, note, level) => {
     const frequency = noteHertz(note);
     let phase = 0;
@@ -4340,13 +3672,10 @@ const CLUB_TUNE = [
       return level * (envelope * (Math.sin(phase) + partial) + thumb);
     });
   };
-  // A chord of the kalimba from a beat, its keys a few milliseconds apart under the thumbs.
   const kalimbaChord = (at, chord) => {
     const level = struck(touch.comp);
     chord.voicing.forEach((note, k) => kalimbaKey(at + k * 0.012, note, level));
   };
-  // A string of the wah bass from a beat, a beat long, at a MIDI note: a sawtooth an octave over it through a wah
-  // swept up and back over the note, and a sine at the note itself, an octave under the saw.
   const bassNote = (at, note) => {
     const frequency = noteHertz(note);
     const sounding = beat * 0.92;
@@ -4366,8 +3695,6 @@ const CLUB_TUNE = [
     });
     mixRound(music, (at + late(0.012)) * beat, part);
   };
-  // A strike of the glass bell from a beat, at a MIDI note: a frequency-modulated tone, bright as it is struck and
-  // mellowing as it rings.
   const bellNote = (at, note) => {
     const frequency = noteHertz(note);
     const level = struck(touch.bell);
@@ -4377,8 +3704,6 @@ const CLUB_TUNE = [
       return level * envelope * Math.sin(2 * Math.PI * frequency * t + index * Math.sin(2 * Math.PI * CLUB_BAND.bellRatio * frequency * t));
     });
   };
-  // A strike of the ride cymbal from a beat: noise ringing at its two bright modes, its bell's two notes over them, a
-  // ping dying fast and a wash dying slowly.
   const rideHit = (at, level) => {
     const noise = whiteNoise(0.8, band);
     const low = resonance(noise, 5200, 8);
@@ -4392,7 +3717,6 @@ const CLUB_TUNE = [
     });
     mixRound(music, (at + late(0.01)) * beat, part);
   };
-  // The brushes slapped on the snare from a beat: 0.12 seconds of bright noise on the drum's 190 hertz body.
   const slap = (at, level) => {
     const noise = highPassed(whiteNoise(0.15, band), 1500);
     const part = noise.map((sample, i) => {
@@ -4401,14 +3725,12 @@ const CLUB_TUNE = [
     });
     mixRound(music, (at + late(0.01)) * beat, part);
   };
-  // The kick, feathered under every beat: a soft thunk at 50 hertz.
   const kick = (at) => {
     const part = new Float64Array(Math.round(0.5 * RATE));
     thunk(part, 0, 50, struck(touch.kick), band);
     mixRound(music, at * beat, part);
   };
 
-  // The tune's notes in each bar of a chorus, from 1, as written.
   const tuneBars = {};
   for (const [lines, notes] of CLUB_TUNE) {
     const parsed = notes.split(" ").map((written) => {
@@ -4417,13 +3739,9 @@ const CLUB_TUNE = [
     });
     lines.forEach((line) => (tuneBars[line] = parsed));
   }
-  // The tune of a bar, from 0: each note's swung start and length in beats from the song's start, and its MIDI note.
   const tuneOf = (bar) => tuneBars[(bar % 32) + 1].map(({ note, at, beats }) => ({
     note, at: bar * 4 + swung(at), beats: swung(at + beats) - swung(at),
   }));
-  // Who plays the tune and the bell's notes in a bar: the horn leads the first chorus; in the second the kalimba takes
-  // the A sections an octave up over the horn holding the bell's notes, the horn the bridge in full fourths, and both
-  // the last A in octaves.
   const playTune = (bar) => {
     const { inChorus, second, bell, barOf } = section(bar);
     const bridge = inChorus >= 16 && inChorus < 24;
@@ -4445,9 +3763,6 @@ const CLUB_TUNE = [
       held.forEach(([name, from], k) => hornNote(bar * 4 + from, until(k) - from, noteNumber(name) - 12, CLUB_BAND.held * touch.horn));
     }
   };
-  // The bass's walk through a bar, from the root it starts on, as four MIDI notes and the root the next bar starts on:
-  // the root on one, chord tones on two and three, climbing or falling whichever way ends nearer the next root, and a
-  // semitone from the next root on four. Roots are taken in whichever octave lies nearest, within the bass's range.
   const [lowestRoot, highestRoot, highestNote] = [31, 47, 50];
   const nearestRoot = (pitchClass, near) => [pitchClass % 12 + 24, pitchClass % 12 + 36, pitchClass % 12 + 48]
     .filter((root) => root >= lowestRoot && root <= highestRoot)
@@ -4474,7 +3789,6 @@ const CLUB_TUNE = [
     const next = nextFrom(line[2]);
     return { notes: [...line, approach(line[2], next)], next };
   };
-  // The band behind the tune in a bar: the kalimba comping, the bell on the downbeat and the drums.
   const playBand = (bar) => {
     const at = bar * 4;
     const { barOf, bell } = section(bar);
@@ -4495,11 +3809,9 @@ const CLUB_TUNE = [
     walk.notes.forEach((note, q) => bassNote(bar * 4 + q, note));
     root = walk.next;
   }
-  // The triplet fill of the brushes over the last two beats, swelling back into the top.
   for (let k = 0; k < 6; k++) {
     slap((bars - 1) * 4 + 2 + k / 3, touch.slap * (0.5 + 0.12 * k));
   }
-  // The brushes' swish, stirred round the drum once a beat: bright noise swelling and easing, crossfaded round the loop.
   const fade = 0.5;
   const swish = seamlessNoise(lowPassed(highPassed(whiteNoise(length / RATE + fade, band), 2000), 7000), length / RATE, fade);
   swish.forEach((sample, i) => {
@@ -4509,29 +3821,18 @@ const CLUB_TUNE = [
   writeSound("club_band", music.map((sample) => Math.tanh(CLUB_BAND.drive * sample)), CLUB_BAND.level);
 }
 
-// The freighter's boarding ramp (see the plan's "The boarding ramp"), each sound with a random sequence of its own,
-// some four seconds together as she lowers it, the airstairs' latch clunking first: a burst of steam as the latches
-// let go, hissing away; the plate swinging down on its rams, the hydraulic pump's whine rising as they take its
-// weight, its motor humming under it, the plate's mass rumbling and the hinge creaking twice; and the foot lip
-// unfolding onto the ground with a heavy thud and its latch clicking home, under her belly's echo. Raising it plays
-// them the other way round, the steam last as it seals. Tune them here.
 const RAMP = {
-  // The steam: how long it lasts and how long it takes to die away, in seconds, and its high-pass, in hertz.
   steamSeconds: 0.7,
   steamDies: 0.6,
   steamCutoff: 2000,
-  // The swing, as long as the plate takes (ticks 10 to 80), and the echo after it, in seconds; the pump's whine from
-  // and to, in hertz, and the motor's hum, as a share of its pitch.
   swingSeconds: 3.5,
   swingTail: 0.4,
   pumpFrom: 140,
   pumpTo: 210,
   motorShare: 1 / 3,
-  // The foot's thud, in hertz; its latch's click, in hertz, and when it clicks, in seconds after the thud.
   thudHz: 45,
   latchHz: 900,
   latchAt: 0.12,
-  // How much of the echo under her belly is mixed in.
   echo: 0.15,
 };
 {
@@ -4554,8 +3855,6 @@ const RAMP = {
   const swing = RAMP.swingSeconds;
   const dry = new Float64Array(Math.round((swing + RAMP.swingTail) * RATE));
   gearHydraulics(dry, 0, swing, RAMP.pumpFrom, RAMP.pumpTo, 1, ram);
-  // The pump's motor humming under the whine at a third of its pitch, and the plate's mass rumbling as it swings,
-  // most of all halfway down.
   let phase = 0;
   let motor = 0;
   let brown = 0;
@@ -4586,40 +3885,25 @@ const RAMP = {
   writeSound("ramp_thud", hullEcho(dry, RAMP.echo), 0.9);
 }
 
-// The freighter's landing legs (see LegBayBlockEntity and LegBayRenderer), each sound with a random sequence of its
-// own and timed to the legs' movement. Going up: the uplocks letting go with a clunk and a hiss of oil, the sleeves'
-// servos zipping as they draw in, the hydraulic pump's whine rising with the electric servos singing over it as the
-// struts telescope up, and the feet clunking home under her belly, latched with a clack. Coming down: the latches
-// letting go, the whine falling as the struts run out, the feet reaching the end of their travel with a thud, the
-// servos zipping as the sleeves widen, and the struts locking with a heavy thunk. Tune them here.
 const LEGS = {
-  // How long each takes, in seconds, as the leg bay has them (RAISE_TICKS and LOWER_TICKS), the share of it the
-  // sleeves take to draw in or widen, as its renderer has it, and the echo after, in seconds.
   upSeconds: 6,
   downSeconds: 5,
   unlockShare: 0.12,
   tail: 0.6,
-  // The pump's whine going up and coming down, from and to, in hertz, and the servos' song over it, as a multiple of
-  // its pitch and as loud as a share of it.
   upFrom: 150,
   upTo: 230,
   downFrom: 220,
   downTo: 150,
   servo: 4.2,
   servoGain: 0.12,
-  // The sleeves' servos zipping, from and to, in hertz.
   zipLow: 520,
   zipHigh: 880,
-  // The thunk of the feet and the struts striking home and the uplocks letting go, the ring over it and the latches'
-  // clack, in hertz.
   thudHz: 42,
   releaseHz: 60,
   ringHz: 300,
   latchHz: 950,
-  // How much of the echo under her belly is mixed in.
   echo: 0.12,
 };
-/** A servo's electric whine from one time to another, in seconds, gliding from one pitch to another, in hertz. */
 function legServo(samples, from, to, startHz, endHz, gain) {
   let phase = 0;
   const span = to - from;
@@ -4630,7 +3914,6 @@ function legServo(samples, from, to, startHz, endHz, gain) {
     samples[i] += gain * envelope * (Math.sin(phase) + 0.3 * Math.sin(2 * phase) + 0.15 * Math.sin(3 * phase));
   }
 }
-/** Oil hissing through a valve as it opens, at a time in seconds: bright noise dying away over so long. */
 function oilHiss(samples, start, seconds, gain, noise) {
   let previous = 0;
   for (let i = Math.round(start * RATE); i < Math.min(samples.length, Math.round((start + seconds) * RATE)); i++) {
@@ -4675,79 +3958,44 @@ function oilHiss(samples, start, seconds, gain, noise) {
   writeSound("freighter_legs_down", hullEcho(dry, LEGS.echo), 0.85);
 }
 
-// The freighter's engines (see the plan's "Her engines, impressive and loud"), her show piece outside, each sound with
-// a random sequence of its own. Under them all runs her drone, a deep 41 hertz thrum, its second and third harmonics
-// throbbing three times a second, driven into a growl; and over it her turbines' whine at 1.1 kilohertz. Her idle, a
-// seamless four-second loop heard inside her hull: the drone, a band of air round 400 hertz moving through her ducts,
-// and the whine faint over them. Her roar, the seamless six-second loop heard up to 160 blocks off, crossfaded over her
-// idle by her thrust and never pitched: the drone heavier, with a sub an octave under it; a deep rumble of exhaust,
-// brown noise low-passed near 320 hertz and slowly surging, crackling with her plasma; the roar's body round 420 hertz;
-// the exhaust's hiss, a band from 1.2 to 4 kilohertz; and two whines three hertz apart, beating. Every tone turns a
-// whole number of times round its loop and the noise is crossfaded round it, so neither loop has a seam. Her lift jets,
-// a seamless four-second loop as she lifts off and lands: the rocket's roar cut off at 900 hertz, some ten crackles a
-// second, fluttering nine times a second; and their lighting, a crack, a deep thump sweeping up from 25 to 50 hertz and
-// their roar surging in as its low-pass opens, her drone rising into tune under it, written to the loop's scale so it
-// hands over to it. Her mains spooling up: the whine climbing from 250 hertz to the roar's, its beat quickening, the
-// drone and the air's rush rising under it. And her pass at speed: her roar rushing in and going by, its whine falling
-// through the pass, the ground's reflection sweeping a comb through it, a gust of air as she goes over, then a long
-// rolling thunder dying away, echoing back off the land. Tune them here.
 const FREIGHTER_ENGINES = {
-  // The idle's, the roar's and the lift jets' loops, and how much longer their noise is rendered to crossfade, in
-  // seconds.
   idleLoop: 4,
   roarLoop: 6,
   jetLoop: 4,
   crossfade: 0.5,
-  // The drone and its harmonics' throb, the turbines' whine and the beat between the roar's two whines, in hertz; and
-  // how hard the drone is driven into its growl.
   drone: 41,
   throb: 3,
   whine: 1100,
   whineBeat: 3,
   growl: 1.8,
-  // The idle's band of air, in hertz, and its parts' shares, by root mean square.
   idleBand: 400,
   idleShares: { drone: 1, band: 0.6, whine: 0.06 },
-  // The roar: its rumble's low-pass, its body's band and its exhaust's band, in hertz; its crackles a second; and its
-  // parts' shares, by root mean square beside the rumble's.
   rumbleCutoff: 320,
   body: 420,
   exhaust: [1200, 4000],
   crackles: 25,
   roarShares: { body: 0.6, exhaust: 0.32, crackle: 0.22, drone: 0.75, sub: 0.4, whine: 0.1 },
-  // Past this, as a multiple of a sound's root mean square, its peaks are rounded off, so it stays loud once levelled:
-  // a little harder than the rocket's, for her to sound as loud as she is meant to from outside.
   soft: 2.5,
-  // The lift jets: their low-pass, in hertz; their crackles a second; their hiss, in decibels under the rumble, and
-  // their crackle's share; and their flutter's rate, in hertz, and depth, as a share.
   jetCutoff: 900,
   jetCrackles: 10,
   jetHissUnder: 14,
   jetCrackleShare: 0.5,
   jetFlutter: 9,
   jetFlutterDepth: 0.3,
-  // Her lift jets lighting: how long, and when their roar is full, in seconds.
   ignitionSeconds: 2.6,
   ignitionFull: 1.3,
-  // Her mains spooling up: how long, in seconds, and the whine's pitch it starts from, in hertz.
   spoolSeconds: 3,
   spoolFrom: 250,
-  // Her pass: how long, and when she is nearest, in seconds; how far her whine is raised coming and lowered going, as
-  // a share; the longest and shortest delay of the ground's reflection, in seconds; the land's echoes, each so many
-  // seconds late, so loud and so dull, in hertz; and how loud the rolling thunder after her is, beside her roar.
   flybySeconds: 3.8,
   flybyPass: 1.3,
   doppler: 0.07,
   reflection: [0.0006, 0.007],
   echoes: [[0.42, 0.35, 700], [0.95, 0.2, 400]],
   thunder: 10,
-  // The peak each is written at, and the highest the lighting may reach written to the lift jets' scale, short of
-  // what the encoder's ripple would clip.
   level: 0.85,
   loudest: 0.9,
 };
 
-/** Her drone at a phase of its fundamental and of its throb, in turns: driven into a growl, from -1 to 1. */
 function freighterDrone(phase, throbPhase) {
   const harmonic = (n) => Math.sin(2 * Math.PI * n * phase);
   const throb = Math.sin(2 * Math.PI * throbPhase);
@@ -4756,19 +4004,16 @@ function freighterDrone(phase, throbPhase) {
   return Math.tanh(FREIGHTER_ENGINES.growl * mixed) / Math.tanh(FREIGHTER_ENGINES.growl);
 }
 
-/** Her two turbines' whines at their phases, in turns, beating against each other, their octaves faint over them. */
 function freighterWhines(phase, otherPhase) {
   const turn = 2 * Math.PI;
   return Math.sin(turn * phase) + Math.sin(turn * otherPhase) + 0.25 * (Math.sin(2 * turn * phase) + Math.sin(2 * turn * otherPhase));
 }
 
-/** Samples scaled to a root mean square of one. */
 function levelled(samples) {
   const own = rms(samples);
   return samples.map((sample) => sample / own);
 }
 
-/** Rounds off peaks past FREIGHTER_ENGINES.soft, samples levelled to a root mean square of one. */
 function roundedOff(samples) {
   const { soft } = FREIGHTER_ENGINES;
   return samples.map((sample) => soft * Math.tanh(sample / soft));
@@ -4809,7 +4054,6 @@ function roundedOff(samples) {
   const E = FREIGHTER_ENGINES;
   const jetRandom = ownRandom(0x464a6574);
   const jets = rocketRoar(E.jetLoop + E.crossfade, jetRandom, () => E.jetCutoff, () => E.jetCrackles);
-  // Levelled once from the steady jets, and the same levels for their lighting: the rumble's root mean square one.
   const gain = {
     rumble: 1 / rms(jets.rumble),
     hiss: 10 ** (-E.jetHissUnder / 20) / rms(jets.hiss),
@@ -4823,7 +4067,6 @@ function roundedOff(samples) {
   const loop = roundedOff(steady.map((sample, i) => sample * (1 + E.jetFlutterDepth * Math.sin((2 * Math.PI * E.jetFlutter * i) / RATE))));
   writeSound("freighter_lift_jets", loop, E.level);
 
-  // Their lighting: the crack of them catching, the thump, and their roar swelling in under it as its low-pass opens.
   const lightRandom = ownRandom(0x46496769);
   const seconds = E.ignitionSeconds;
   const swell = (t) => gearRamp(t, 0.02, E.ignitionFull) * Math.min(1, (seconds - t) / 0.3);
@@ -4842,7 +4085,6 @@ function roundedOff(samples) {
     const whump = Math.min(1, t / 0.01) * Math.exp(-t / 0.45) * Math.tanh(1.5 * (Math.sin(2 * Math.PI * thump) + 0.4 * Math.sin(4 * Math.PI * thump)));
     fireball += 0.03 * (white - fireball);
     drone += (E.drone * (0.5 + 0.5 * gearRamp(t, 0, E.ignitionFull))) / RATE;
-    // The surge: a band of the noise sweeping up from 200 to 1,500 hertz as the jets take hold, a state variable filter.
     const tune = 2 * Math.sin((Math.PI * (200 + 1300 * gearRamp(t, 0.05, E.ignitionFull))) / RATE);
     rushLow += tune * rushBand;
     rushBand += tune * (white - rushLow - 0.7 * rushBand);
@@ -4859,7 +4101,6 @@ function roundedOff(samples) {
   let [phase, otherPhase, drone, airLow, airBand] = [0, 0, 0, 0, 0];
   for (let i = 0; i < spool.length; i++) {
     const t = i / RATE;
-    // How far it has spooled, from 0 to 1: quick at first and settling, as a turbine winds up.
     const spun = (1 - Math.exp(-t / 0.8)) / (1 - Math.exp(-seconds / 0.8));
     const pitch = E.spoolFrom * (E.whine / E.spoolFrom) ** spun;
     phase += pitch / RATE;
@@ -4878,9 +4119,7 @@ function roundedOff(samples) {
   const passRandom = ownRandom(0x46506173);
   const seconds = E.flybySeconds;
   const pass = E.flybyPass;
-  // How near she is, from nothing far off to one overhead, t seconds in: closing fast and going away slower.
   const nearness = (t) => 1 / (1 + ((t - pass) / (t < pass ? 0.35 : 0.6)) ** 2);
-  // How much her pitch is raised coming and lowered going, as she passes.
   const shift = (t) => 1 - E.doppler * Math.tanh((t - pass) / 0.25);
   const roar = rocketRoar(seconds, passRandom, (t) => 180 + 1000 * nearness(t), (t) => 30 * nearness(t));
   const [rumble, hiss, crackle] = [levelled(roar.rumble), levelled(roar.hiss), levelled(roar.crackle)];
@@ -4893,12 +4132,10 @@ function roundedOff(samples) {
     drone += (E.drone * shift(t)) / RATE;
     phase += (E.whine * shift(t)) / RATE;
     otherPhase += ((E.whine + E.whineBeat) * shift(t)) / RATE;
-    // The gust as she goes over: a band of noise falling from 2,500 to 400 hertz through the pass.
     const white = passRandom() * 2 - 1;
     const tune = 2 * Math.sin((Math.PI * (400 + 2100 * (1 - gearRamp(t, pass - 0.3, pass + 0.5)))) / RATE);
     gustLow += tune * gustBand;
     gustBand += tune * (white - gustLow - 0.6 * gustBand);
-    // The rolling thunder after she has gone: low brown noise swelling and easing at random, dying away.
     brown = (brown + 0.02 * white) * 0.997;
     thunder += 0.012 * (brown - thunder);
     if (i % Math.round(0.25 * RATE) === 0) {
@@ -4910,7 +4147,6 @@ function roundedOff(samples) {
       + near ** 1.6 * (0.35 * hiss[i] + 0.35 * exhaust[i] + 0.12 * freighterWhines(phase, otherPhase))
       + 1.2 * near * gustBand + E.thunder * rolling * thunder;
   }
-  // The ground's reflection, a little later than her sound and sweeping as she nears and goes: a comb through it.
   const [shortest, longest] = E.reflection;
   const reflected = dry.map((sample, i) => {
     const delay = (shortest + (longest - shortest) * (1 - nearness(i / RATE))) * RATE;
@@ -4918,7 +4154,6 @@ function roundedOff(samples) {
     const whole = Math.floor(back);
     return back < 0 ? sample : sample + 0.6 * (dry[whole] + (back - whole) * (dry[whole + 1] - dry[whole]));
   });
-  // The land's echoes, later, quieter and duller.
   const flyby = reflected.slice();
   for (const [late, loud, dull] of E.echoes) {
     const echo = lowPassed(reflected, dull);
@@ -4931,16 +4166,7 @@ function roundedOff(samples) {
   writeSound("freighter_flyby", roundedOff(levelled(faded)), E.level);
 }
 
-// The freighter's ball turrets (see the plan's "Turrets"), each sound with a random sequence of its own. A shot: both
-// barrels firing, 60 milliseconds apart, each a heavy thunk at 60 hertz, an electric crack of noise ringing at 3.2
-// kilohertz and crushed to a few bits, and the capacitor's buzz recharging at 110 hertz, its pitch rising: a
-// discharge's crack, never a falling "pew". Its servo, a seamless second-long loop played while the gunner swings it:
-// the robot bartender's servo an octave and a half down, its gear's whine over it, wobbling a little, over the rumble
-// of the turret's ring on its rollers ticking round. Tune them here.
 const BALL_TURRET = {
-  // The shot: when each barrel fires, in seconds, and how much higher the second is; the thunk's pitch, the crack's
-  // ring and the capacitor's buzz from and to, in hertz; how long it buzzes, in seconds; and the levels the crack is
-  // crushed to.
   barrels: [0, 0.06],
   secondPitch: 1.06,
   thunkHz: 60,
@@ -4950,9 +4176,6 @@ const BALL_TURRET = {
   buzzSeconds: 0.15,
   crushedTo: 12,
   shotSeconds: 0.45,
-  // The servo: its loop, in seconds; its motor's pitch, in hertz, the bartender's settling pitch an octave and a half
-  // down, a whole number of turns round the loop; the harmonic its gear whines at; its wobble and the ring's rollers
-  // ticking, in hertz, each a whole number of turns round it.
   servoLoop: 1,
   servoHz: 134,
   gearHarmonic: 9,
@@ -5006,9 +4229,6 @@ const BALL_TURRET = {
   });
   writeSound("ball_turret_servo", servo, 0.5);
 }
-// The laser cannon's hydraulics: as a swing starts, a valve hissing open, noise high-passed over 2.5 kilohertz swelling
-// in 15 milliseconds and dying away over a third of a second, a low push of pressure under it; and as the barrels lock
-// at the end of a swing, a clunk, a 70 hertz thump dying in a tenth of a second with a short metallic tick over it.
 {
   const hydraulicRandom = ownRandom(0x48797464);
   const hissLength = Math.round(0.4 * RATE);
@@ -5030,17 +4250,7 @@ const BALL_TURRET = {
   writeSound("ball_turret_lock", lock, 0.6);
 }
 
-// The laser cannon's rockets, each sound with a random sequence of its own. The launch: the motor lighting with a pop,
-// a 75 hertz thump under a crack of noise, and its whoosh, noise through a band swept up from 400 hertz to 2.6
-// kilohertz as it leaves the tube and down to 1.2 kilohertz as it flies off, swelling in 40 milliseconds and dying away
-// over a second, a low roar under it. The flight: a seamless loop of a small motor's roar, brown noise low-passed at
-// 700 hertz with a hiss round 3 kilohertz and its crackle over it, which the client pitches up and down as the rocket
-// comes and goes. The bang: a sharp crack, a boom falling from 90 hertz to 38, the rumble rolling on two seconds after
-// it and bits of debris pattering down in it. A pod loading: a rocket sliding into its tube, a band of noise swept down
-// from 2.2 kilohertz to 700 hertz, and its latch clacking home. Tune them here.
 const CANNON_ROCKET = {
-  // The launch: the thump's pitch, the whoosh's band at its start, its highest and its end, in hertz; when it is
-  // highest, how fast it falls after, and how long the launch lasts, in seconds.
   thumpHz: 75,
   whooshFrom: 400,
   whooshPeak: 2600,
@@ -5048,15 +4258,11 @@ const CANNON_ROCKET = {
   whooshPeakAt: 0.12,
   whooshFall: 0.35,
   launchSeconds: 1.4,
-  // The flight: its loop and the crossfade that hides its seam, in seconds; its rumble's cutoff and its hiss's
-  // centre, in hertz; and its crackles a second.
   flightLoop: 1.5,
   flightFade: 0.3,
   rumbleCutoff: 700,
   hissHz: 3000,
   crackles: 40,
-  // The bang: the boom from and to, in hertz, and how long it takes to fall most of the way, in seconds; the rumble's
-  // cutoff, in hertz, and how long it rolls on, in seconds; debris pops a second at first; how long it all lasts.
   boomFrom: 90,
   boomTo: 38,
   boomFall: 0.15,
@@ -5064,8 +4270,6 @@ const CANNON_ROCKET = {
   rumbleSeconds: 0.8,
   debris: 30,
   blastSeconds: 2.6,
-  // The pod loading: the slide's band from and to, in hertz, and how long it slides; when the latch clacks, and how
-  // long the sound lasts, in seconds.
   slideFrom: 2200,
   slideTo: 700,
   slideSeconds: 0.18,
@@ -5073,7 +4277,6 @@ const CANNON_ROCKET = {
   loadSeconds: 0.45,
 };
 
-/** Pops of a rocket's crackle over so many samples, each a sharp push of air and its smaller pull back, at a rate. */
 function rocketCrackle(length, perSecondAt, own) {
   const crackle = new Float64Array(length);
   const pop = Float64Array.from({ length: Math.round(0.003 * RATE) }, (_, i) => Math.exp(-i / (0.00025 * RATE)) - 0.45 * Math.exp(-i / (0.0009 * RATE)));
@@ -5089,7 +4292,6 @@ function rocketCrackle(length, perSecondAt, own) {
   return crackle;
 }
 
-/** So many seconds of brown noise low-passed at a cutoff in hertz, from the random sequence given. */
 function lowRoar(seconds, cutoff, own) {
   const step = 1 - Math.exp((-2 * Math.PI * cutoff) / RATE);
   let brown = 0;
@@ -5160,15 +4362,7 @@ function lowRoar(seconds, cutoff, own) {
   writeSound("cannon_rocket_load", load, 0.6);
 }
 
-// The laser crossbow (see LaserCrossbowItem), each sound with a random sequence of its own. Its shot, a punchy "pew"
-// short enough for five a second: a bright zap diving from 2.6 kilohertz to under 400 hertz in a few hundredths of a
-// second, a sine with a buzz of square on it, doubled an octave down for body, over a crack of noise as it leaves and
-// the soft thump of the stock in the shoulder; the game plays it a little higher or lower each time. Its bolt striking:
-// a smack, then a sizzle of crackling sparks dying away, high-passed noise popping at random, over a short electric
-// buzz. Tune them here.
 const LASER_CROSSBOW = {
-  // The shot: the zap's pitch from and to, in hertz, how fast it dives and dies away, in seconds, how much square
-  // buzz it carries and how loud its octave below is; the crack's length, in seconds; and how long it all is.
   zapFrom: 2600,
   zapTo: 380,
   dives: 0.045,
@@ -5177,8 +4371,6 @@ const LASER_CROSSBOW = {
   octaveBelow: 0.5,
   crackSeconds: 0.012,
   shotSeconds: 0.3,
-  // The strike: the sizzle's cut-off, in hertz, how fast it dies away, in seconds, and how many pops a second it
-  // crackles with; the buzz's pitch, in hertz, and how long it lasts, in seconds; and how long it all is.
   sizzleFrom: 2800,
   sizzleDies: 0.13,
   popsPerSecond: 90,
@@ -5220,7 +4412,6 @@ const LASER_CROSSBOW = {
   writeSound("laser_crossbow_hit", hit, 0.75);
 }
 
-/** The samples through a two-pole low-pass whose cutoff moves as it goes, cutoffAt(t) hertz t seconds in. */
 function sweptLowPassed(input, cutoffAt) {
   const out = new Float64Array(input.length);
   let low = 0;
@@ -5234,7 +4425,6 @@ function sweptLowPassed(input, cutoffAt) {
   return out;
 }
 
-/** A stack of band-limited sawtooths at a share apart from a middle pitch, pitchAt(t) hertz t seconds in, averaged. */
 function sawStack(seconds, pitchAt, tunings) {
   const samples = new Float64Array(Math.round(seconds * RATE));
   const phases = tunings.map(() => 0);
@@ -5249,28 +4439,13 @@ function sawStack(seconds, pitchAt, tunings) {
   return samples;
 }
 
-// The freighter's jump drive (see the plan's "Flight" and "Ideas of our own"), each sound with a random sequence of its
-// own. Its spool-up, three seconds: three sawtooths a little apart sweeping up from 80 hertz to 2.4 kilohertz, beating
-// faster as they rise, brightening, over a sub-bass swelling under them and a shimmer of air at the top. Its sputter as
-// it fails, two seconds: its whine cut in and out six to twelve times a second, dropping in jerks each time it comes
-// back, three backfires popping, sparks crackling off it and its motor's buzz sagging from 400 to 120 hertz under it:
-// an electrical fault stuttering, never a smooth wind-down. Its thump as someone punches its panel: a fist on the
-// plate, the panel ringing, a loose rattle, a clunk as something drops into place, and the whine catching and rising
-// from 200 to 900 hertz. And the jump itself: a rush of air swelling, the whine shooting from 300 hertz to 6
-// kilohertz in under half a second, 50 milliseconds of silence, then the techno room's falling boom from 90 to 30
-// hertz with a blast and a rush of air going away behind it. Tune them here.
 const JUMP_DRIVE = {
-  // The spool: how long, in seconds; the saws' sweep from and to, in hertz, and how far apart they are tuned, as a
-  // share; and the sub's pitch from and to, in hertz.
   spoolSeconds: 3,
   sweepFrom: 80,
   sweepTo: 2400,
   detune: 0.007,
   subFrom: 36,
   subTo: 48,
-  // The sputter: how long, in seconds; the whine's pitch from, in hertz, and what is left of it at each jerk, as a
-  // share; how many times a second it cuts in and out, least and most; when its backfires pop, in seconds; how many
-  // sparks fly; and its motor's glide from and to, in hertz.
   sputterSeconds: 2,
   sputterFrom: 1600,
   jerk: 0.85,
@@ -5280,8 +4455,6 @@ const JUMP_DRIVE = {
   sparks: 24,
   glideFrom: 400,
   glideTo: 120,
-  // The thump: how long, in seconds; the fist's thunk and the panel's ring, in hertz; when the rattle, the clunk and the
-  // whine catching come, in seconds; and the whine's pitch from and to, in hertz.
   thumpSeconds: 1.8,
   fistHz: 70,
   panelHz: 330,
@@ -5290,8 +4463,6 @@ const JUMP_DRIVE = {
   catchAt: 0.45,
   catchFrom: 200,
   catchTo: 900,
-  // The jump: how long; when the whine shoots up, how long it takes, and the silence after it, in seconds; and the
-  // whine's pitch from and to and the boom's, in hertz.
   jumpSeconds: 2.5,
   shootAt: 0.3,
   shooting: 0.4,
@@ -5321,8 +4492,6 @@ const JUMP_DRIVE = {
   const J = JUMP_DRIVE;
   const sputterRandom = ownRandom(0x4a445375);
   const n = Math.round(J.sputterSeconds * RATE);
-  // The whine's cuts: each stretch on or off a sixth to a twelfth of a second, its pitch dropping a jerk each time it
-  // comes back.
   const gate = new Float64Array(n);
   const stepped = new Float64Array(n);
   let [at, on, pitch] = [0, true, J.sputterFrom];
@@ -5364,7 +4533,6 @@ const JUMP_DRIVE = {
   }
   thunk(thump, J.clunkAt, 110, 0.6, thumpRandom);
   gearRing(thump, J.clunkAt + 0.002, 520, 0.2);
-  // The whine catching: flickering twice as it takes, then rising into tune and holding.
   const caught = J.thumpSeconds - J.catchAt;
   const pitchAt = (t) => J.catchFrom * (J.catchTo / J.catchFrom) ** Math.min(1, t / 0.8);
   const whine = lowPassed(sawStack(caught, pitchAt, [1, 1.006]), 3500);
@@ -5381,7 +4549,6 @@ const JUMP_DRIVE = {
   const jump = new Float64Array(Math.round(J.jumpSeconds * RATE));
   const shot = J.shootAt + J.shooting;
   const boomAt = shot + J.silence;
-  // The rush of air swelling up to the shot, a band of noise rising from 300 hertz to 3 kilohertz.
   const rush = sweptResonance(whiteNoise(J.jumpSeconds, jumpRandom), (t) => 300 + 2700 * Math.min(1, t / shot), 1.2);
   let phase = 0;
   let boom = 0;
@@ -5394,8 +4561,6 @@ const JUMP_DRIVE = {
     const whine = t >= J.shootAt ? (0.3 + 0.7 * shooting) * (Math.sin(2 * Math.PI * phase) + 0.3 * Math.sin(4 * Math.PI * phase)) : 0;
     jump[i] = (2.5 * (t / shot) ** 2 * rush[i] + 0.35 * whine) * Math.min(1, (shot - t) / 0.004);
   }
-  // The boom after the silence: a sub falling from 90 to 30 hertz as the techno room's drop does, a blast of low noise
-  // and a crack as it lands, and a rush of air going away behind it, falling from 2 kilohertz.
   const away = sweptResonance(whiteNoise(J.jumpSeconds, jumpRandom), (t) => 200 + 1800 * Math.exp(-Math.max(0, t - boomAt) / 0.4), 1);
   for (let i = Math.round(boomAt * RATE); i < jump.length; i++) {
     const t = i / RATE - boomAt;
@@ -5408,32 +4573,12 @@ const JUMP_DRIVE = {
     jump[i] = ending * (1.6 * Math.exp(-t * 0.9) * Math.min(1, t * 400) * Math.sin(2 * Math.PI * boom) + 12 * Math.exp(-t / 0.3) * blast
       + 0.6 * crack + 1.2 * Math.exp(-t / 0.5) * away[i]);
   }
-  // Driven a little into saturation for weight, and its sharpest edges smoothed, so the encoder does not ring past
-  // full scale.
   writeSound("jump_drive_jump", lowPassed(jump.map((sample) => Math.tanh(1.2 * sample)), 10000), 0.8);
 }
 
-// The freighter's hyperspace jump heard from outside (see the client's HyperspaceSounds), each sound with a random
-// sequence of its own, the bangs loud enough to carry hundreds of blocks: their bodies driven hard into saturation and
-// their sharp edges laid over them, so they stand among the loudest sounds there are (the slam, the self-destruct's
-// blast) and still cut through on a laptop's speakers. Going, played as she lets go: her charge, a whine climbing from
-// 160 to 1,400 hertz over a hum, throbbing faster and faster, energy crackling round it, until the air is sucked in
-// toward her, a swell of noise rising in pitch over the reverse of a boom; then, played as she goes, her whump, a sub
-// falling from 110 to 30 hertz with a blast of low noise, a sharp crack, the air ripping back in to fill where she was,
-// fluttering and falling from 6 kilohertz, the zing of her streaks falling away and a short rumble echoing off the land.
-// Coming out, played as the streaks start rushing in: a rush of air climbing from 250 hertz to 5 kilohertz under three
-// streaks whistling up a chord, held for a breath; then, as she is there, a thunderclap, close lightning's tearing crack
-// and its later strokes rolling off along the sky, a boom falling from 150 to 36 hertz, and thunder rolling on for
-// seconds in surges, echoing off the land. Far off (past HyperspaceSounds.FAR_FROM), each bang is heard as air carries
-// it there: its highs swallowed, its crack dulled and its rumble longer, louder and echoing more.
 const HYPERSPACE_HEARD = {
-  // How long each build-up runs before its bang, in seconds: her last moment before she goes (FreighterJump.GO_TICKS)
-  // and the moment later a client shows her (HyperspaceWakes.SHOWN_LATER), 29 ticks; and how long it rings on past
-  // that, so a bang a tick late still follows straight on.
   leadSeconds: 1.45,
   tailSeconds: 0.04,
-  // The charge: its whine from and to, in hertz; its throb, from and to, a second; its hum, from and to, in hertz; and
-  // how long before the whump the air is sucked in, in seconds.
   whineFrom: 160,
   whineTo: 1400,
   throbFrom: 5,
@@ -5441,8 +4586,6 @@ const HYPERSPACE_HEARD = {
   humFrom: 40,
   humTo: 85,
   suckSeconds: 0.35,
-  // The whump: its sub from and to, in hertz, and how fast it falls, a second; the rip of air rushing back in, from and
-  // to, in hertz; and the zing of her streaks falling away, from and to, in hertz.
   whumpFrom: 110,
   whumpTo: 30,
   whumpFall: 4,
@@ -5450,8 +4593,6 @@ const HYPERSPACE_HEARD = {
   ripTo: 220,
   zingFrom: 2600,
   zingTo: 600,
-  // The rush coming out, from and to, in hertz, and its streaks whistling up a chord, the lowest from and to, in hertz;
-  // the thunderclap's boom, from and to, in hertz, near and far, and how fast it falls, a second.
   rushFrom: 250,
   rushTo: 5000,
   streakFrom: 400,
@@ -5461,19 +4602,13 @@ const HYPERSPACE_HEARD = {
   boomFarFrom: 110,
   boomFarTo: 32,
   boomFall: 3,
-  // How long the whump and the thunderclap last, near and far, in seconds.
   outSeconds: 3.4,
   outFarSeconds: 4.4,
   inSeconds: 6.5,
   inFarSeconds: 8.5,
-  // Far off, what is left of each bang's highs: the cutoff, in hertz, of what the air lets through.
   farCutoff: 1500,
 };
 
-/**
- * Echoes off the land round: each [delay in seconds, gain, cutoff in hertz] a copy of the samples, low-passed, coming
- * back that much later.
- */
 function echoed(samples, echoes) {
   const out = Float64Array.from(samples);
   for (const [delay, gain, cutoff] of echoes) {
@@ -5482,11 +4617,6 @@ function echoed(samples, echoes) {
   return out;
 }
 
-/**
- * A tearing crack mixed in from a time in seconds, so long and so loud, as close lightning tears the air: the shock
- * front's N-wave, a push and a pull two milliseconds long, then noise in grains, thick at first and thinning out, rung
- * through the bands given, each [centre in hertz, q, weight].
- */
 function tear(samples, start, seconds, noise, bands, gain) {
   const n = Math.round((seconds + 0.03) * RATE);
   const grains = new Float64Array(n);
@@ -5512,11 +4642,6 @@ function tear(samples, start, seconds, noise, bands, gain) {
   mixInto(samples, start, rung, gain);
 }
 
-/**
- * Thunder rolling on for so many seconds in surges, each swell [at, how long, how big] in seconds, dying away over the
- * decay given, in seconds: its rumble, brown noise through a low-pass opening from 60 to 240 hertz as it swells, and its
- * grumble, a band of noise rising from 200 to 520 hertz with it.
- */
 function rolling(seconds, noise, swells, decay) {
   const n = Math.round(seconds * RATE);
   const rumble = new Float64Array(n);
@@ -5528,7 +4653,6 @@ function rolling(seconds, noise, swells, decay) {
     const t = i / RATE;
     brown = (brown + 0.03 * (noise() * 2 - 1)) * 0.997;
     surges[i] = swells.reduce((sum, [at, width, size]) => sum + size * Math.exp(-(((t - at) / width) ** 2)), 0);
-    // A state variable low-pass, so its cutoff may move as it goes.
     const tune = 2 * Math.sin((Math.PI * (60 + 180 * Math.min(1, surges[i]))) / RATE);
     low += tune * band;
     band += tune * (brown - low - 1.2 * band);
@@ -5540,7 +4664,6 @@ function rolling(seconds, noise, swells, decay) {
   return { rumble, grumble };
 }
 
-/** So many swells of thunder at random between two times in seconds, each [at, how long, how big], dwindling. */
 function swellsOver(from, to, count, noise) {
   return Array.from({ length: count }, (_, k) => {
     const at = from + ((to - from) * (k + noise() * 0.8)) / count;
@@ -5548,7 +4671,6 @@ function swellsOver(from, to, count, noise) {
   });
 }
 
-/** The samples with their last so many seconds faded out to nothing. */
 function fadedOut(samples, seconds) {
   const tail = Math.round(seconds * RATE);
   for (let i = Math.max(0, samples.length - tail); i < samples.length; i++) {
@@ -5557,29 +4679,21 @@ function fadedOut(samples, seconds) {
   return samples;
 }
 
-/** The level all but the loudest share of samples stay under: a peak that a click or two does not set. */
 function nearPeak(samples, share) {
   const sorted = Float64Array.from(samples, Math.abs).sort();
   return sorted[Math.floor((1 - share) * (sorted.length - 1))];
 }
 
-/**
- * A bang made loud: its body, cleared of what is too low to hear, driven into saturation so hard (1 barely), its sharp
- * edge laid over it so loud beside it, and the two driven together into saturation so hard again, its loudest grains
- * rounded off rather than setting its level.
- */
 function mastered(body, edge, drive, edgeLevel, together) {
   const driven = saturate(highPassed(body, 30), drive);
   const peak = nearPeak(edge, 0.002);
   return driven.map((s, i) => Math.tanh(together * (s + (edgeLevel * edge[i]) / peak)));
 }
 
-/** Samples heard far off: twice through a low-pass at the cutoff given, in hertz, as the air swallows their highs. */
 function carried(samples, cutoff) {
   return lowPassed(lowPassed(samples, cutoff), cutoff);
 }
 
-/** Her whump as she goes, heard near or far off. */
 function hyperspaceWhump(far) {
   const H = HYPERSPACE_HEARD;
   const noise = ownRandom(far ? 0x4857466d : 0x4857506d);
@@ -5614,7 +4728,6 @@ function hyperspaceWhump(far) {
   return fadedOut(far ? carried(heard, H.farCutoff * 1.6) : lowPassed(heard, 13000), 0.6);
 }
 
-/** Her thunderclap as she comes out, heard near or far off. */
 function hyperspaceThunder(far) {
   const H = HYPERSPACE_HEARD;
   const noise = ownRandom(far ? 0x4854466d : 0x4854506d);
@@ -5636,7 +4749,6 @@ function hyperspaceThunder(far) {
       * (Math.sin(2 * Math.PI * boom) + 0.7 * Math.sin(4 * Math.PI * boom) + 0.35 * Math.sin(6 * Math.PI * boom));
     body[i] = 2.4 * bang + 7 * Math.exp(-t / 0.4) * blast + (far ? 2.6 : 1.8) * rumble[i] + (far ? 1.2 : 1.4) * grumble[i];
   }
-  // The clap, and its later strokes rolling off along the sky, each [at, how long, how loud].
   const bands = [[1000, 1.2, 1], [2000, 1.6, 0.9], [3800, 2, 0.7], [6500, 2.5, 0.5]];
   tear(edge, 0, far ? 0.3 : 0.25, noise, bands, 1);
   for (const [at, length, gain] of [[0.07, 0.08, 0.7], [0.19, 0.1, 0.5], [0.45, 0.12, 0.4], [0.95, 0.15, 0.28], [1.7, 0.18, 0.2]]) {
@@ -5651,7 +4763,6 @@ function hyperspaceThunder(far) {
   const leadSeconds = H.leadSeconds + H.tailSeconds;
   const n = Math.round(leadSeconds * RATE);
 
-  // Her charge.
   const noise = ownRandom(0x48436867);
   const charge = new Float64Array(n);
   const suckFrom = H.leadSeconds - H.suckSeconds;
@@ -5674,7 +4785,6 @@ function hyperspaceThunder(far) {
     const rising = Math.min(1, t / H.leadSeconds);
     const sucking = Math.max(0, (t - suckFrom) / H.suckSeconds);
     const after = t - H.leadSeconds;
-    // The whine yanked higher still as she is sucked away.
     const pitch = H.whineFrom * (H.whineTo / H.whineFrom) ** (rising ** 1.4) * (1 + 0.6 * sucking ** 3);
     whine += pitch / RATE;
     detuned += (pitch * 1.006) / RATE;
@@ -5693,7 +4803,6 @@ function hyperspaceThunder(far) {
   writeSound("freighter_hyperspace_out", hyperspaceWhump(false), 0.95);
   writeSound("freighter_hyperspace_out_far", hyperspaceWhump(true), 0.95);
 
-  // The rush where she comes out.
   const rushNoise = ownRandom(0x48527368);
   const rush = new Float64Array(n);
   const rising = (t) => H.rushFrom * (H.rushTo / H.rushFrom) ** (Math.min(1, t / H.leadSeconds) ** 1.5);
@@ -5705,7 +4814,6 @@ function hyperspaceThunder(far) {
     const t = i / RATE;
     const coming = Math.min(1, t / H.leadSeconds);
     const after = t - H.leadSeconds;
-    // The air pulled tight for a breath before the clap.
     const held = after > 0 ? Math.exp(-after / 0.008) : Math.min(1, (H.leadSeconds - t) / 0.035 + 0.15);
     let tones = 0;
     for (let k = 0; k < streaks.length; k++) {
@@ -5719,40 +4827,22 @@ function hyperspaceThunder(far) {
   writeSound("freighter_hyperspace_in_far", hyperspaceThunder(true), 0.95);
 }
 
-// The Spookie's voice (see the plan's "The Spookie"), each sound with a random sequence of its own: a big creature's
-// throat, a pulse through the three formants of its mouth gliding between "oo" and "ah", wandering a little in pitch,
-// with a breath of air through them. Its greeting: a "hoo-HOO", the first hoot rising from 140 to 190 hertz and the
-// second, louder, from 190 to 240, and a chuff, two puffs of breath through its nose. Its happy purr: a low "uhh" at
-// 120 hertz rolled 24 times a second, rising into a hoot. Its alarm: three pairs of honks through its nose, each pair a
-// minor third apart and higher than the last. Its roar: a 65 hertz bellow with a subharmonic under it, its mouth
-// sweeping a didgeridoo's wah from 400 hertz up to 1,100 and back to 600, driven hard. Hoots, chuffs, a purr and a
-// bellow, its own, and never a growling moan. Tune them here.
 const SPOOKIE = {
-  // Its mouth's three formants for "oo" and for "ah", in hertz, and each one's sharpness and loudness.
   oo: [300, 870, 2240],
   ah: [730, 1090, 2440],
   formantQ: [5, 7, 9],
   formantGain: [1, 0.55, 0.3],
-  // Its throat's pulse, as the share of each turn it is open; the tilt of its spectrum, a low-pass in hertz; how far
-  // its pitch wanders, as a share; and its breath, as a share of its voice.
   pulseOpen: 0.25,
   tilt: 500,
   wander: 0.6,
   breath: 0.12,
-  // Its nose's resonance as it honks, in hertz, and how loud beside its mouth's.
   nasalHz: 1100,
   nasal: 1.4,
-  // The roar: its pitch, in hertz; its wah from, up to and back down to, in hertz; and how hard it is driven.
   roarHz: 65,
   wah: [400, 1100, 600],
   roarDrive: 2.5,
 };
 
-/**
- * The Spookie's voice for so many seconds, from a random sequence of its own: its throat's pulse at pitchAt(t) hertz,
- * wandering a little, through its mouth's formants gliding from "oo" to "ah" as openAt(t) goes from 0 to 1, as loud as
- * loudAt(t), with breath; and through its nose too, as loud as nasalAt(t).
- */
 function spookieVoice(seconds, own, pitchAt, openAt, loudAt, nasalAt = () => 0) {
   const S = SPOOKIE;
   const source = new Float64Array(Math.round(seconds * RATE));
@@ -5771,7 +4861,6 @@ function spookieVoice(seconds, own, pitchAt, openAt, loudAt, nasalAt = () => 0) 
   return throat.map((_, i) => mouth.reduce((sum, formant, k) => sum + S.formantGain[k] * formant[i], 0) + S.nasal * nasalAt(i / RATE) * nose[i]);
 }
 
-/** How loud a sound is t seconds in that sounds from one time to another, in seconds, swelling in and dying away. */
 function spoken(t, from, to) {
   return t < from || t > to ? 0 : Math.min(1, (t - from) / 0.04) * Math.min(1, (to - t) / 0.08);
 }
@@ -5787,7 +4876,6 @@ function spoken(t, from, to) {
     const [from, to, , , loud] = hootOf(t);
     return loud * spoken(t, from, to);
   });
-  // The chuff: two puffs of breath through its nose.
   const puffs = resonance(whiteNoise(seconds, greetRandom), 900, 2);
   greet.forEach((_, i) => {
     const t = i / RATE;
@@ -5809,7 +4897,6 @@ function spoken(t, from, to) {
   const alarmRandom = ownRandom(0x53706b41);
   const seconds = 1.45;
   const honk = 0.12;
-  // Each honk's start, in seconds, and pitch, in hertz: three pairs, each a minor third apart, each pair higher.
   const honks = [0, 1, 2].flatMap((pair) => {
     const high = 240 * 1.05 ** pair;
     const at = 0.03 + pair * 0.47;
@@ -5827,7 +4914,6 @@ function spoken(t, from, to) {
   const [from, top, to] = S.wah;
   const wahAt = (t) => (t < 0.8 ? from + (top - from) * gearRamp(t, 0.1, 0.8) : top + (to - top) * gearRamp(t, 0.8, 1.7));
   const loudAt = (t) => Math.min(1, t / 0.15) * Math.min(1, (seconds - t) / 0.5) * (1 + 0.08 * Math.sin(2 * Math.PI * 5 * t));
-  // Its throat: the bellow's pulse and, under it, a subharmonic an octave down, so every other pulse comes harder.
   const source = new Float64Array(Math.round(seconds * RATE));
   let phase = 0;
   for (let i = 0; i < source.length; i++) {
@@ -5844,34 +4930,20 @@ function spoken(t, from, to) {
   writeSound("spookie_roar", lowPassed(roar, 8000), 0.85);
 }
 
-// The freighter's robots (see the plan's "Robots aboard"), pure tones, so they draw on no random sequence: short,
-// bright electronic beeps of their own. Each beep is a blip of a sine and a soft square wave, struck in two
-// milliseconds and dying a little as it sounds, a touch of ring modulation at an uneven ratio giving it a metallic
-// edge, through a small speaker's band. The beeps step from note to note, never gliding: no whistles, swoops or
-// warbles. The deck bot's chirp as it passes someone: two blips stepping up a fourth. A robot's trill as it answers a
-// click: eight quick notes skipping up a pentatonic tune, and a high blip on top. Its alarm: three bursts of a hard,
-// buzzier tritone, two notes swapping fast. Its happy beep: a major arpeggio climbing in five blips and a double blip at
-// the top. Tune them here.
 const ROBOT = {
-  // The square wave's share of a blip, and the ring modulation's share and its ratio to the note, an uneven one.
   square: 0.25,
   ring: 0.2,
   ringRatio: 2.41,
-  // How long a blip rings on once let go, in seconds.
   release: 0.015,
-  // The small speaker's band, in hertz.
   speaker: [400, 7000],
-  // Each beep as its blips: a MIDI note, when it starts and how long it sounds, in seconds; and how loud.
   chirp: [[88, 0, 0.06], [93, 0.09, 0.09]],
   trill: [[84, 0], [88, 1], [86, 2], [91, 3], [88, 4], [93, 5], [91, 6], [96, 7]].map(([note, k]) => [note, k * 0.057, 0.045]).concat([[100, 0.5, 0.07]]),
   alarm: [0, 1, 2].flatMap((burst) => [0, 1, 2, 3].map((k) => [k % 2 === 0 ? 95 : 89, burst * 0.28 + k * 0.05, 0.05])),
   happy: [79, 83, 86, 91, 95].map((note, k) => [note, k * 0.07, 0.055]).concat([[98, 0.37, 0.04], [98, 0.43, 0.06]]),
-  // The alarm's harder ring and square.
   alarmRing: 0.4,
   alarmSquare: 0.6,
 };
 
-/** A robot's beep, its blips as ROBOT gives them, the ring modulation's and the square's shares as given. */
 function robotBeep(blips, ring = ROBOT.ring, square = ROBOT.square) {
   const seconds = Math.max(...blips.map(([, at, length]) => at + length)) + ROBOT.release + 0.02;
   const beep = new Float64Array(Math.round(seconds * RATE));
@@ -5893,22 +4965,14 @@ writeSound("robot_trill", robotBeep(ROBOT.trill), 0.6);
 writeSound("robot_alarm", robotBeep(ROBOT.alarm, ROBOT.alarmRing, ROBOT.alarmSquare), 0.65);
 writeSound("robot_happy", robotBeep(ROBOT.happy), 0.6);
 
-// The freighter's radar dish turning on her top (see the plan's "Ideas of our own"), with a random sequence of its own:
-// a seamless loop one turn of the dish long, played faster while her autopilot flies. Its 60 hertz motor humming with
-// a whine at its ninth harmonic, the rumble of its gear train, and once a turn its bearing squeaking and its mount
-// creaking. Every tone turns a whole number of times round the loop, and the noise and the creak are wrapped round it.
-// Tune it here.
 const RADAR_DISH = {
-  // One turn of the dish, in seconds; its motor, in hertz, and the harmonic its gears whine at.
   turn: 4,
   motorHz: 60,
   whineHarmonic: 9,
-  // The bearing's squeak: when in the turn, how long, in seconds, and its pitch and stick-slip, in hertz.
   squeakAt: 1.1,
   squeaking: 0.18,
   squeakHz: 1900,
   slipHz: 85,
-  // The mount's creak, when in the turn, in seconds.
   creakAt: 2.7,
 };
 {
@@ -5929,7 +4993,6 @@ const RADAR_DISH = {
     const whine = Math.sin(R.whineHarmonic * phase) * (0.8 + 0.2 * Math.sin((2 * Math.PI * 2 * t) / R.turn));
     return 0.35 * hum + 0.12 * whine + 0.25 * sample;
   });
-  // The squeak: a high note stuck and slipping some 85 times a second, wavering, swelling in and out.
   addRound(whirr, R.squeakAt, R.squeaking, (t) => {
     const slip = (0.5 + 0.5 * Math.sin(2 * Math.PI * R.slipHz * t)) ** 2;
     const pitch = R.squeakHz * (1 + 0.04 * Math.sin(2 * Math.PI * 7 * t));
@@ -5941,29 +5004,19 @@ const RADAR_DISH = {
   writeSound("radar_dish_whirr", whirr, 0.5);
 }
 
-// The hidden compartments under her grates (see the plan's "Ideas of our own"), each sound with a random sequence of
-// its own. Opening: two latch clicks at 2.2 kilohertz, 0.3 seconds of pneumatic hiss, the plate sliding away, a band of
-// noise round 600 hertz gritty with the dirt in its runners, and a soft thud as it seats. Closing: the other way round,
-// the plate sliding back and thudding home, the seal hissing and the latches clicking shut. Tune them here.
 const HIDDEN_HATCH = {
-  // The latches' pitch, in hertz, and the gap between them, in seconds.
   latchHz: 2200,
   latchGap: 0.06,
-  // The hiss, how long, in seconds, and its high-pass, in hertz.
   hissing: 0.3,
   hissCutoff: 2500,
-  // The slide, how long, in seconds, and its band, in hertz.
   sliding: 0.6,
   slideHz: 600,
-  // The thud as it seats, in hertz.
   seatHz: 90,
-  // When each part comes, opening and closing, in seconds; and how long each sound is.
   opening: { latches: 0, hiss: 0.1, slide: 0.42, seat: 1.02 },
   closing: { slide: 0, seat: 0.6, hiss: 0.68, latches: 1.02 },
   seconds: 1.3,
 };
 
-/** A hidden compartment's hatch opening or closing, its parts at the times given, from a random sequence of its own. */
 function hiddenHatch(times, own) {
   const H = HIDDEN_HATCH;
   const samples = new Float64Array(Math.round(H.seconds * RATE));
@@ -5989,56 +5042,35 @@ function hiddenHatch(times, own) {
 writeSound("hidden_hatch_open", hiddenHatch(HIDDEN_HATCH.opening, ownRandom(0x48486f70)), 0.7);
 writeSound("hidden_hatch_close", hiddenHatch(HIDDEN_HATCH.closing, ownRandom(0x4848636c)), 0.7);
 
-// The freighter's computer (see the plan's "Sound"): a gruff old cargo ship's computer, as worn and lived-in as she is,
-// dry but plain-spoken. An American man's voice, Kokoro's Onyx, its deepest, which no other voice in the mod uses, so
-// she is never taken for the flight deck, launch control or the bartender; heard through her tired intercom: a cheap
-// speaker's narrow band and boxy honk, its old amplifier driven into a little grit and a touch of an old digital link's
-// crushed bits, and the short ringing of her steel corridors, then compressed and limited so every word carries. Before
-// each line her blip, two tones falling, buzzing as the intercom does. She speaks for her flight deck too (see
-// FreighterFlight's COMPUTER_SAYS), and Magpie, the name she answers to on the radio, is spoken as her own. Any line
-// said through sayAsFreighterComputer is in this voice. Tune it here.
 const COMPUTER = {
   voice: "am_onyx",
   pace: 1,
-  // The pause a "|" in a line makes, in milliseconds: the beat of a countdown, and before her dry asides.
   pause: 380,
-  // FFmpeg's filters for her intercom, in order, and for levelling the line after them. A speech recogniser (Whisper)
-  // still heard every word of her lines through them.
   loudspeakers: [
-    // The intercom's narrow band, steep at both ends.
     "highpass=f=340:poles=2",
     "highpass=f=340:poles=2",
     "lowpass=f=3500:poles=2",
     "lowpass=f=3500:poles=2",
-    // Its small speaker's boxy honk.
     "equalizer=f=1300:t=q:w=1.1:g=5",
-    // Its worn amplifier driven into a little grit, a touch of crushed bits, and the band again for what they add.
     "acompressor=threshold=-28dB:ratio=5:attack=2:release=80:makeup=12dB",
     "asoftclip=type=atan:threshold=0.5:oversample=2",
     "acrusher=bits=9:mode=log:aa=1:mix=0.3",
     "highpass=f=320:poles=2",
     "lowpass=f=3900:poles=2",
-    // Her steel corridors' short ringing, each reflection later and quieter.
     "aecho=0.85:0.5:23|41|67:0.22|0.13|0.07",
   ],
   levelling: [
     "acompressor=threshold=-24dB:ratio=3:attack=3:release=90:makeup=6dB",
     "alimiter=limit=0.5:attack=2:release=50:level=false",
   ],
-  // Her blip: its tones, falling, in hertz, each so long and the gap after it, in seconds; how hard it is driven for
-  // its buzz, and the intercom's top it is cut at, in hertz; and how loud beside the voice's peak.
   chirp: [988, 740],
   chirpLength: 0.07,
   chirpGap: 0.03,
   chirpDrive: 4,
   chirpTop: 3500,
   chirpLevel: 0.35,
-  // The peak it is written at, as the other voices'.
   level: 0.85,
 };
-// What her computer says of her own: her jump drive, her ramp coming down, her turret taken by a gunner, her name, and
-// a gravity switch turned off (see GravitySwitchBlockEntity). Gruff and dry, but always saying first what is happening.
-// A "|" is a pause.
 const COMPUTER_LINES = {
   freighter_computer_jump_charged: "Jump drive charged.",
   freighter_computer_jump_fault: "Jump drive fault.",
@@ -6048,8 +5080,6 @@ const COMPUTER_LINES = {
   freighter_computer_magpie_ready: "Magpie's awake. | Barely.",
   freighter_computer_zero_gravity: "Gravity off. | Try not to hit your head.",
 };
-// Her computer's words in place of the flight deck's announcements (see FreighterFlight): set to take off, coming down
-// to land, down on her legs again, reaching space and her gravity coming back on there.
 const COMPUTER_ANNOUNCEMENTS = {
   freighter_computer_takeoff: "Lifting off. | Hold on to something bolted down.",
   freighter_computer_landing: "Coming down to land. | Expect a bump. | Or two.",
@@ -6058,10 +5088,6 @@ const COMPUTER_ANNOUNCEMENTS = {
   freighter_computer_gravity: "Gravity back on. | Mind your landing.",
   freighter_computer_birthday: "Happy birthday! | Welcome aboard, Captain.",
 };
-// Her computer through her hyperspace jump (see FreighterJump), our own lines in the voice of a worn old cargo hauler's
-// computer that has seen it all: spooling up as the button is pressed, letting go as she jumps, coming out of it at the
-// pin, and, the button pressed when she cannot jump, why not: no pin set, not flying, or the pin too near to bother.
-// Said in COMPUTER's voice, its blip first, as her other lines are.
 const COMPUTER_JUMP_LINES = {
   freighter_computer_jump_spooling: "Jump drive spooling up. | Hold on to something.",
   freighter_computer_jump_go: "Here goes nothing.",
@@ -6070,32 +5096,24 @@ const COMPUTER_JUMP_LINES = {
   freighter_computer_jump_grounded: "Not from down here. | Get her flying first.",
   freighter_computer_jump_too_near: "That is practically next door. | Just fly there.",
 };
-// Her computer as her climb boost fires (see FreighterClimbBoost), our own line in the same voice.
 const COMPUTER_CLIMB_LINES = {
   freighter_computer_climb_boost: "Climbing hard. | Hold on to your stomachs.",
 };
-// Her computer as she slams down (see FreighterSlam), our own line in the same voice.
 const COMPUTER_SLAM_LINES = {
   freighter_computer_slam: "Taking the quick way down. | Brace yourselves.",
 };
-// Her computer over a landing she cannot finish (see BalkedLanding), our own lines in the same voice: giving it up to
-// look for ground near by, and holding with nowhere to come down.
 const COMPUTER_BALKED_LINES = {
   freighter_computer_balked: "Can't set her down here. | Going around.",
   freighter_computer_blackout: "Everything's gone dark. | Hold on.",
   freighter_computer_systems_back: "Systems back online.",
   freighter_computer_holding: "Nowhere to put her down. | Beam's in the hold.",
 };
-// Her computer through space weather (see SpaceWeather), our own lines in the same voice: a meteor shower, an asteroid
-// storm and a solar flare told after the alarm, and the all-clear once each has passed.
 const COMPUTER_WEATHER_LINES = {
   freighter_computer_meteors: "Meteor shower ahead. | Hold on to something bolted down.",
   freighter_computer_asteroids: "Asteroid storm ahead. | Brace for impact.",
   freighter_computer_flare: "Solar flare. | Don't look at the sun.",
   freighter_computer_all_clear: "All clear. | You can let go now.",
 };
-// Her computer as her sticker map fills (see StickerMapBlockEntity), our own lines in the same voice: a sticker up, a
-// row of them filled, and the whole map, which is given an announcement's length.
 const COMPUTER_STICKER_LINES = {
   freighter_computer_sticker: "New sticker. | Another place I got dragged to.",
   freighter_computer_sticker_row: "That's a whole row. | Show-off.",
@@ -6103,8 +5121,6 @@ const COMPUTER_STICKER_LINES = {
 const COMPUTER_STICKER_BOARD = {
   freighter_computer_sticker_board: "Sticker map's full. | We've been everywhere. | Twice.",
 };
-// Her computer through her running repairs (see RepairBoardBlockEntity), our own lines in the same voice: a fault
-// fixed, one of three said at random; every fifth fixed; and, now and then, a fault left sparking a good while.
 const COMPUTER_REPAIR_LINES = {
   freighter_computer_repair_fixed: "Fixed. | For now.",
   freighter_computer_repair_holds: "That'll hold. | Probably.",
@@ -6112,17 +5128,9 @@ const COMPUTER_REPAIR_LINES = {
   freighter_computer_repair_five: "Five repairs. | I might keep you.",
   freighter_computer_repair_grumble: "Something's broken back there. | Again.",
 };
-/**
- * The longest a line may run, its blip and all, in seconds, a countdown's beats among them; and one of her
- * announcements, which CabinAnnouncements and EdgeOfSpace give at most 15 seconds, as the flight deck's.
- */
 const COMPUTER_LONGEST = 4.5;
 const COMPUTER_ANNOUNCEMENT_LONGEST = 6;
 
-/**
- * Says lines in the freighter's computer's voice (see COMPUTER), each after her blip, and writes each as the sound it
- * is named for, refusing one that runs longer than the seconds given.
- */
 async function sayAsFreighterComputer(speaker, lines, longest) {
   await say(speaker, lines, COMPUTER, COMPUTER);
   const drive = Math.tanh(COMPUTER.chirpDrive);
@@ -6152,18 +5160,8 @@ if (speaker) {
   await sayAsFreighterComputer(speaker, COMPUTER_WEATHER_LINES, COMPUTER_ANNOUNCEMENT_LONGEST);
 }
 
-// Air traffic control on the flight deck's radio (see AtcRadio), a man's voice, so it is never taken for the flight
-// deck's own, heard through a VHF receiver: each press of the transmit button opens with the squelch's click and a
-// breath of the carrier's hiss; the voice is squeezed into the radio's narrow band, compressed and clipped hard as a
-// transmitter's audio is and a little bit-crushed, over the hiss, with the odd crackle and the signal fading a touch in
-// and out; and as the button is let go the carrier drops, the squelch tail rushes in for a moment and it shuts with a
-// click. Other aircraft on the frequency are the same voice pitched up or down, further off: over more hiss and more
-// crackle. The carrier clips are presses of the button with nobody speaking. Tune it all here.
 const RADIO = {
-  // Windows PowerShell's System.Speech sees only the desktop voices; David is the man's. Controllers talk briskly.
   voice: { name: "Microsoft David Desktop", rate: "+12%", pause: 300 },
-  // The transmitter's filters on the voice: the radio's band, compression and clipping, a little bit crushing, the
-  // band again for what the clipping added, and a nasal honk in the middle of it.
   transmitter: [
     "highpass=f=330:poles=2",
     "highpass=f=330:poles=2",
@@ -6176,36 +5174,25 @@ const RADIO = {
     "lowpass=f=3100:poles=2",
     "equalizer=f=1600:t=q:w=1.3:g=4",
   ],
-  // The receiver's small speaker, over all of it, hiss, crackles and squelch too.
   receiver: ["highpass=f=260:poles=2", "highpass=f=260:poles=2", "lowpass=f=3400:poles=2", "lowpass=f=3400:poles=2"],
-  // Who talks: the pitch, in semitones; the carrier's hiss, as a share of the voice's peak; and crackles a second.
   speakers: {
     atc: { pitch: 0, hiss: 0.09, crackles: 2.5 },
     skyhopper: { pitch: 2.5, hiss: 0.15, crackles: 5 },
     cargo: { pitch: -3, hiss: 0.14, crackles: 5 },
     nobody: { pitch: 0, hiss: 0.25, crackles: 12 },
   },
-  // A press of the button, in seconds: the squelch opening, the hiss before the voice and after it, and the squelch
-  // tail; and a quick click of it, as a pilot acknowledges with.
   timing: {
     press: { open: 0.05, lead: 0.15, after: 0.08, tail: 0.22 },
     click: { open: 0.03, lead: 0.03, after: 0.02, tail: 0.12 },
   },
-  // How loud the squelch's clicks and the tail are, as a share of the voice's peak.
   squelch: 0.9,
   tail: 0.75,
-  // How far the signal fades in and out, and the quiet between one press and the next, in seconds.
   fading: 0.1,
   gap: 0.45,
   clickGap: 0.12,
-  // The peak each clip is written at: the voices as the flight deck's, the carrier clips well under them.
   level: 0.85,
   carrierLevel: 0.4,
 };
-/**
- * What is said, each clip one or more presses of the button: who talks and what they say (see AtcRadio for when each is
- * said). The call sign is spelt for the voice to say it right.
- */
 const ATC = {
   atc_cleared_for_takeoff: [["atc", "Aero large three eight zero, runway two seven, cleared for takeoff."]],
   atc_contact_departure: [["atc", "Aero large three eight zero, contact departure, one two four decimal five. Good day."]],
@@ -6230,17 +5217,11 @@ const ATC = {
     ["atc", "Cargo seven seven, climb and maintain flight level three niner zero."],
   ],
 };
-/**
- * The longest each kind of clip may run, in seconds, AtcRadio giving each this long: the take-off clearance, which the
- * autopilot holds the brakes for (so the shorter the better), any other one press, a press and its answer, and a
- * carrier clip.
- */
 const ATC_CLEARANCE_LONGEST = 5;
 const ATC_LONGEST = 8;
 const ATC_EXCHANGE_LONGEST = 13;
 const ATC_CARRIER_LONGEST = 2;
 
-// The radio's own noise, so it never shifts the sounds above.
 const radioNoise = (() => {
   let radioSeed = 0x76686672;
   return () => {
@@ -6249,7 +5230,6 @@ const radioNoise = (() => {
   };
 })();
 
-/** A burst of noise dying away over the given seconds, added to the samples from the given sample on. */
 function noiseBurst(samples, start, seconds, level) {
   const length = Math.round(seconds * RATE);
   for (let i = 0; i < length && start + i < samples.length; i++) {
@@ -6257,7 +5237,6 @@ function noiseBurst(samples, start, seconds, level) {
   }
 }
 
-/** One press of the transmit button as the receiver hears it, timed as given, around the voice (its peak 1), if any. */
 function press(voice, speaker, timing) {
   const open = Math.round(timing.open * RATE);
   const voiceAt = open + Math.round(timing.lead * RATE);
@@ -6270,7 +5249,6 @@ function press(voice, speaker, timing) {
     const said = i >= voiceAt && i < voiceAt + voice.length ? voice[i - voiceAt] : 0;
     samples[i] = (1 + RADIO.fading * fade * 30) * (said + speaker.hiss * radioNoise());
   }
-  // The squelch opening: its click, and a breath of noise settling into the hiss.
   samples[0] += RADIO.squelch;
   samples[1] -= RADIO.squelch * 0.7;
   noiseBurst(samples, 0, timing.open, RADIO.squelch * 0.6);
@@ -6279,7 +5257,6 @@ function press(voice, speaker, timing) {
       noiseBurst(samples, i, 0.002 + 0.006 * Math.abs(radioNoise()), 0.15 + 0.6 * Math.abs(radioNoise()) ** 3);
     }
   }
-  // Let go: the squelch tail rushing in as the carrier drops, then the squelch shutting.
   for (let i = 0; i < tail; i++) {
     const t = i / tail;
     samples[carrier + i] += RADIO.tail * Math.min(1, t * 40) * (1 - t ** 3) * radioNoise();
@@ -6288,10 +5265,6 @@ function press(voice, speaker, timing) {
   return samples;
 }
 
-/**
- * Presses of the button one after another, the gap given between, through the receiver's speaker, written as the
- * named sound at the level given; fails if it runs longer than it may.
- */
 function receive(name, presses, gap, level, longest) {
   const quiet = Math.round(gap * RATE);
   const joined = new Float64Array(presses.reduce((sum, p) => sum + p.length, 0) + quiet * (presses.length - 1));
@@ -6312,7 +5285,6 @@ function receive(name, presses, gap, level, longest) {
   writeSound(name, readWav(heard), level);
 }
 
-/** A line said, through the transmitter, pitched first for another aircraft's pilot; its peak 1. */
 function transmit(name, pitch) {
   const said = trim(readWav(join(scratch, `${name}.said.wav`)));
   let peak = 0;
@@ -6329,48 +5301,30 @@ function transmit(name, pitch) {
   return voice.map((s) => s / voicePeak);
 }
 
-// The freighter's tractor beam (see TractorBeamBlockEntity), a theremin's warble through it all, as flying saucers have
-// sounded since the old films, each sound with a random sequence of its own. Switched on, a hum swelling up from deep
-// and a whistle rising over it, sparkles round it; switched off, the hum sinking away under a falling whistle. Its hum
-// while lit, a seamless loop: a low tone throbbing, its octave over it and a high whistle wavering, every part turning
-// a whole number of times round the loop. Whatever it lifts goes up with a warbling whoop and a rising rush of air;
-// let down, the whoop falls. Arriving on its pad, a soft pop and four bell notes climbing. And a beam that will not
-// shine, a low double buzz. Tune it here.
 const TRACTOR_BEAM = {
-  // Switching on and off: how long, in seconds; the hum's pitch from and to, and the whistle's, in hertz.
   onSeconds: 1.6,
   offSeconds: 1.1,
   humLow: 55,
   humHigh: 110,
   whistleLow: 440,
   whistleHigh: 880,
-  // The hum: how long its loop is, and how long its rush of air is crossfaded over its seam, in seconds; its throb a
-  // second, and its whistle's wavering, each a whole number of times round the loop; how far the whistle wavers, a
-  // share of its pitch.
   loopSeconds: 4,
   loopFade: 0.5,
   throb: 4,
   waver: 6,
   waverDepth: 0.025,
-  // Lifting and letting down: how long, in seconds; the whoop's pitch at its low end and its high, in hertz; its
-  // warble a second and how deep, a share of its pitch.
   rideSeconds: 1.3,
   whoopLow: 260,
   whoopHigh: 1100,
   warble: 9,
   warbleDepth: 0.06,
-  // Arriving: the pop's pitch, in hertz, and the bell notes climbing after it, as MIDI notes, so far apart, in seconds.
   popHz: 180,
   chimes: [84, 88, 91, 96],
   chimeApart: 0.07,
-  // Refused: the buzz's pitch, in hertz, each buzz's length and the gap between them, in seconds.
   buzzHz: 90,
   buzzSeconds: 0.16,
   buzzGap: 0.08,
 };
-/**
- * A sine whose pitch follows pitchAt(t), in hertz, t seconds in, so long, wavering by vibrato so many times a second.
- */
 function theremin(seconds, pitchAt, vibrato, depth) {
   let phase = 0;
   return Float64Array.from({ length: Math.round(seconds * RATE) }, (_, i) => {
@@ -6379,7 +5333,6 @@ function theremin(seconds, pitchAt, vibrato, depth) {
     return Math.sin(2 * Math.PI * phase) + 0.25 * Math.sin(4 * Math.PI * phase);
   });
 }
-/** The beam's rising or falling sweep, from a share of the way to another: the hum and the whistle swept together. */
 function beamSweep(seconds, from, to) {
   const T = TRACTOR_BEAM;
   const along = (t) => from + (to - from) * Math.min(1, t / seconds);
@@ -6458,37 +5411,24 @@ function beamSweep(seconds, from, to) {
   writeSound("tractor_beam_refused", lowPassed(buzz, 1800), 0.6);
 }
 
-// The sticker map's fanfares (see StickerMapBlockEntity), each bigger than the one before, all synthesised here, bright
-// and brassy so they read as a prize won: a sticker going up, four quick bell notes leaping up an arpeggio over a soft
-// brass swell and a sprinkle of high sparkles; a row filled, a brass "ta-da-da-daaa" landing on a held major chord with
-// bells ringing over it; and the whole board filled, a snare roll swelling under a rising run into a long triumphant
-// chord, a cymbal crashing on it, bells and sparkles over it all. Noise comes from each sound's own random sequence, so
-// none of them shifts any other sound.
 const STICKER_FANFARE = {
-  // A brass note: its three sawtooths' tunings, its filter's cutoff opening from and to, in hertz, over its attack, in
-  // seconds, and how long it takes to die away at its end.
   brassTunings: [0.996, 1, 1.005],
   brassCutoffLow: 500,
   brassCutoffHigh: 4200,
   brassAttack: 0.04,
   brassRelease: 0.12,
-  // The sparkles: how many, over how long, in seconds, and the notes they are picked from, as MIDI notes.
   sparkleNotes: [91, 96, 100, 103, 108],
-  // A sticker: its bell notes, so far apart, in seconds, under a brass chord held so long; its sparkles.
   newNotes: ["G5", "C6", "E6", "G6"],
   newApart: 0.075,
   newChord: ["C5", "E5", "G5"],
   newChordSeconds: 0.7,
   newSparkles: 10,
   newSparkleSeconds: 0.9,
-  // A row: the brass's notes and how long each is, in seconds, then the chord it lands on and how long that is held.
   rowRun: [["G4", 0.13], ["G4", 0.13], ["C5", 0.13]],
   rowChord: ["C4", "G4", "C5", "E5", "G5"],
   rowChordSeconds: 1.4,
   rowSparkles: 18,
   rowSparkleSeconds: 1.6,
-  // The board: the snare roll's length, in seconds, and its strokes a second; the run up over it, each note so long;
-  // the chord it lands on, held so long; the cymbal's decay, in seconds; its sparkles.
   rollSeconds: 1.1,
   rollStrokes: 28,
   boardRun: [["C5", 0.11], ["E5", 0.11], ["G5", 0.11], ["C6", 0.11], ["E6", 0.11]],
@@ -6499,7 +5439,6 @@ const STICKER_FANFARE = {
   boardSparkleSeconds: 2.6,
 };
 
-/** A brass note of a pitch, in hertz, so long, in seconds: sawtooths a hair apart through a filter opening as it swells. */
 function stickerBrass(frequency, seconds) {
   const F = STICKER_FANFARE;
   const raw = sawStack(seconds + F.brassRelease, () => frequency, F.brassTunings);
@@ -6510,7 +5449,6 @@ function stickerBrass(frequency, seconds) {
   });
 }
 
-/** Mixes samples into a track from a time, in seconds, so loud. */
 function mixInto(track, start, part, gain) {
   const from = Math.round(start * RATE);
   for (let i = 0; i < part.length && from + i < track.length; i++) {
@@ -6518,7 +5456,6 @@ function mixInto(track, start, part, gain) {
   }
 }
 
-/** So many sparkles, little high bells at random notes and times from a time on for so long, in seconds. */
 function sparkles(track, start, seconds, count, own) {
   for (let k = 0; k < count; k++) {
     const note = STICKER_FANFARE.sparkleNotes[Math.floor(own() * STICKER_FANFARE.sparkleNotes.length)];
@@ -6528,7 +5465,6 @@ function sparkles(track, start, seconds, count, own) {
   }
 }
 
-/** A chord of notes held so long, in seconds, mixed into a track from a time, each note so loud. */
 function brassChord(track, start, notes, seconds, gain) {
   notes.forEach((name) => mixInto(track, start, stickerBrass(noteHertz(noteNumber(name)), seconds), gain));
 }
@@ -6560,7 +5496,6 @@ function brassChord(track, start, notes, seconds, gain) {
   const F = STICKER_FANFARE;
   const own = ownRandom(0x53544b33);
   const track = new Float64Array(Math.round(4.6 * RATE));
-  // The snare roll, swelling: short bursts of band-passed noise, each louder than the last.
   for (let k = 0; k < F.rollSeconds * F.rollStrokes; k++) {
     const hit = resonance(whiteNoise(0.05, own), 2200, 0.9).map((sample, i) => sample * Math.exp(-i / RATE / 0.018));
     mixInto(track, k / F.rollStrokes, hit, 0.25 + 0.75 * (k / (F.rollSeconds * F.rollStrokes)));
@@ -6577,13 +5512,7 @@ function brassChord(track, start, notes, seconds, gain) {
   sparkles(track, at, F.boardSparkleSeconds, F.boardSparkles, own);
   writeSound("sticker_map_full", track, 0.8);
 }
-// A gravity switch (see GravitySwitchBlockEntity): gravity going off, a motor whirring down and sinking away under a
-// rising airy shimmer and a few twinkles; coming back on, a whine rising into a heavy thunk and a clank; the soft, airy
-// hum of a weightless room, a slow breathing wash of air over a quiet open chord, a seamless loop; and someone floating
-// bumping off a wall, a soft padded thud with a springy boing. Each from a random sequence of its own.
 const ZERO_GRAVITY = {
-  // Off: how long, the click's pitch, the motor's pitch from and to, in hertz, and the shimmer's band from and to, in
-  // hertz, rising in from so many seconds; the twinkles' times, in seconds, and pitches, in hertz.
   offSeconds: 1.8,
   clickHz: 1400,
   motorFrom: 520,
@@ -6592,22 +5521,18 @@ const ZERO_GRAVITY = {
   shimmerTo: 2600,
   shimmerIn: 0.35,
   twinkles: [[0.7, 2350], [0.95, 2800], [1.2, 3150], [1.45, 2650]],
-  // On: how long, the whine's pitch from and to, in hertz, over so many seconds, and the thunk's pitch, in hertz.
   onSeconds: 1.4,
   whineFrom: 110,
   whineTo: 640,
   whineSeconds: 0.7,
   thunkHz: 52,
   clankHz: 820,
-  // The hum: how long its loop is and how long it is crossfaded over, in seconds; its chord, in hertz; how fast the air
-  // breathes, in hertz, a whole number of times in the loop; and the band the air sighs in, in hertz.
   humSeconds: 6,
   humFade: 1,
   chord: [110, 164.81, 220, 277.18],
   breathe: 0.5,
   airLow: 380,
   airHigh: 900,
-  // The bump: how long, the boing's pitch from and to, in hertz, how fast it wobbles, in hertz, and how fast it dies.
   bumpSeconds: 0.45,
   boingFrom: 330,
   boingTo: 150,
@@ -6689,9 +5614,6 @@ const ZERO_GRAVITY = {
   writeSound("zero_gravity_bump", bump.map((sample, i) => sample + pad[i]), 0.6);
 }
 
-// The freighter's bowling lane (see FreighterBowling), each from a random sequence of its own.
-// A ball rolling away down the lane: a low wooden rumble, noise deep down under a hum that wavers as the ball turns,
-// the faint tick of the boards' seams passing under it, swelling in and dying away.
 {
   const noise = ownRandom(0x626f776c);
   const seconds = 1.6;
@@ -6711,8 +5633,6 @@ const ZERO_GRAVITY = {
   }
   writeSound("bowling_roll", samples, 0.8);
 }
-// A pin knocked over: a hollow wooden clonk, two knocks of its maple ringing together, and the softer tap of it hitting
-// the deck a moment later.
 {
   const noise = ownRandom(0x70696e73);
   const samples = new Float64Array(Math.round(0.4 * RATE));
@@ -6731,7 +5651,6 @@ const ZERO_GRAVITY = {
   knock(0.11, 0.35);
   writeSound("bowling_pin_clonk", samples, 0.8);
 }
-// A strike: a bright arcade fanfare, a quick run up a major chord and the chord held, shimmering.
 {
   const samples = new Float64Array(Math.round(1.6 * RATE));
   const RUN = ["C5", "E5", "G5", "C6"];
@@ -6748,7 +5667,6 @@ const ZERO_GRAVITY = {
   writeSound("bowling_strike", lowPassed(samples, 5000), 0.75);
 }
 
-// The carrier clips: someone pressing the button and saying nothing, and a pilot's two quick clicks.
 receive("atc_static_open", [press(new Float64Array(Math.round(0.6 * RATE)), RADIO.speakers.nobody, RADIO.timing.press)], RADIO.gap,
   RADIO.carrierLevel, ATC_CARRIER_LONGEST);
 receive("atc_static_clicks", [0, 1].map(() => press(new Float64Array(0), RADIO.speakers.nobody, RADIO.timing.click)), RADIO.clickGap,

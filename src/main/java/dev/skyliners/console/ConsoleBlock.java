@@ -39,31 +39,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A console module of the freighter's cockpit, of our own design: a worn sci-fi desk in dark gunmetal, its top crowded
- * with chunky controls and small lamps, a screen leaning back over it, what it shows and works by its kind (see {@link
- * ConsoleKind}). Laid round her pilots' seats, each is a slice of one smooth half-round console curving round them (see
- * {@link ConsoleShape}); put up by hand, it is a module on its own, on a floor as a desk, on a wall as a plate or under
- * a ceiling as a wedge leaning down, each drawn its own way, facing whoever put it up, reading the nearest autopilot.
- * Its renderer draws it all, the client's {@code ConsoleRenderer}, its pictures live, or a standby picture with no
- * ship to read. Used, it answers with a sound and a moment its client draws: a toggle flipped under the hand, its lamp
- * lit; the scope's ping going out; a lamp test; or a big button pressed in, which asks her autopilot to boost, to climb
- * hard, to slam her down where she is, to roll her right over or to jump through hyperspace to her pin.
- * FACING is the way toward whoever works it, MOUNT how it is put up.
- */
 public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final EnumProperty<Mount> MOUNT = MountedModule.MOUNT;
-    /**
-     * Its shapes drawn facing north, put up by hand: a desk across its block as high as the desk's top is drawn at its
-     * back, so the one beyond it round her ring is pressed where it is seen over it rather than this one's empty room
-     * over its desk taking the click; a plate against a wall; a wedge under a ceiling.
-     */
     private static final VoxelShape DESK = Block.box(0, 0, 0, 16, ConsoleShape.DESK_BACK * 16, 16);
     private static final VoxelShape PLATE = Block.box(0, 0, 13, 16, 16, 16);
     private static final VoxelShape WEDGE = Block.box(0, 8, 0, 16, 16, 16);
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = new EnumMap<>(Map.of(
         Mount.FLOOR, TurnedShapes.of(DESK), Mount.WALL, TurnedShapes.of(PLATE), Mount.CEILING, TurnedShapes.of(WEDGE)));
-    /** How loud and how high its sounds are. */
     private static final float CLICK_VOLUME = 0.6F;
     private static final float TOGGLE_UP_PITCH = 0.7F;
     private static final float TOGGLE_DOWN_PITCH = 0.55F;
@@ -80,7 +62,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH).setValue(MOUNT, Mount.FLOOR));
     }
 
-    /** What it shows and works. */
     public ConsoleKind kind() {
         return kind;
     }
@@ -95,29 +76,22 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         builder.add(FACING, MOUNT);
     }
 
-    /** Put up as a button goes, against the block clicked, facing whoever puts it up (see {@link MountedModule}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());
     }
 
-    /** Drawn by its renderer alone, desk and pictures, as it bends round a ship's seats. */
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
-    /**
-     * A slice of a console's ring is as solid as its desk is drawn in its block, which only its block entity knows (see
-     * {@link ConsoleBlockEntity#deskShape}); one put up by hand, or asked with no block entity to hand, its whole desk.
-     */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         VoxelShape slice = level.getBlockEntity(pos) instanceof ConsoleBlockEntity console ? console.deskShape() : null;
         return slice != null ? slice : SHAPES.get(MountedModule.of(state)).get(state.getValue(FACING));
     }
 
-    /** No shadow on the floor round it: what is drawn of it is smaller than its block. */
     @Override
     protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         return 1.0F;
@@ -137,7 +111,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Used by a player, on the server, touched at a point in its block: what it does by its kind. */
     private void use(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player, Vec3 at) {
         switch (kind) {
             case SWITCHES -> {
@@ -160,10 +133,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         }
     }
 
-    /**
-     * The boost button pressed in: her autopilot asked to boost, which roars into it, or says why not with a low note,
-     * for those who cannot read its word in the hotbar.
-     */
     private static void boost(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player) {
         console.touch(level);
         AutopilotBlockEntity autopilot = console.autopilot();
@@ -176,11 +145,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         }
     }
 
-    /**
-     * The jump button pressed in: her autopilot asked to jump to her pin, her computer answering as her drive spools
-     * up, or, with a low note, saying why not: no pin, not flying along, or the pin too near to bother; only a click
-     * while she is jumping already.
-     */
     private static void jump(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player) {
         console.touch(level);
         FreighterJump.Answer answer = FreighterFlight.jump(level, console.autopilot());
@@ -205,10 +169,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         }
     }
 
-    /**
-     * The climb button pressed in: her autopilot asked to climb hard, which roars into it as her computer says so, or
-     * says why not with a low note; only a click while it fires already.
-     */
     private static void climb(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player) {
         console.touch(level);
         FreighterClimbBoost.Answer answer = FreighterFlight.climbBoost(level, console.autopilot());
@@ -223,11 +183,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         }
     }
 
-    /**
-     * The slam button pressed in: her autopilot asked to slam her down where she is, her computer bracing everyone as
-     * her thrusters roar into it (see {@link FreighterSlam}), or saying why not with a low note; only a click while she
-     * is on her way down already.
-     */
     private static void slam(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player) {
         console.touch(level);
         FreighterSlam.Answer answer = FreighterFlight.slam(level, console.autopilot());
@@ -239,11 +194,6 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
         }
     }
 
-    /**
-     * The spin button pressed in: her autopilot asked to roll her right over, her lift roaring into it (see {@link
-     * FreighterSpin}), or saying why not with a low note, too near the ground among the reasons; only a click while
-     * she is rolling already.
-     */
     private static void spin(ServerLevel level, BlockPos pos, ConsoleBlockEntity console, Player player) {
         console.touch(level);
         FreighterSpin.Answer answer = FreighterFlight.spin(level, console.autopilot());

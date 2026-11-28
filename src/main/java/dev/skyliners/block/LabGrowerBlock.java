@@ -12,23 +12,14 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The lab's growers beside its bioreactors, in two kinds, each two blocks tall: a hydroponic rack, four shelves in a
- * steel frame, each a white trough of lettuces or herbs under a bar of violet grow light, so the rack glows violet and
- * green; and an algae column, a tall glass tube of bright green algae glowing in its own light, bubbles of air rising
- * through it from the steel foot to the cap. FACING is the way the rack's shelves look out; the column is round.
- */
 public class LabGrowerBlock extends LabMachineBlock {
     private static final MapCodec<LabGrowerBlock> RACK_CODEC = simpleCodec(properties -> new LabGrowerBlock(properties, Kind.HYDROPONIC_RACK));
     private static final MapCodec<LabGrowerBlock> COLUMN_CODEC = simpleCodec(properties -> new LabGrowerBlock(properties, Kind.ALGAE_COLUMN));
-    /** How brightly each glows, in light levels: the rack's grow lights, and the column's algae, a little softer. */
     public static final int RACK_GLOW = 10;
     public static final int COLUMN_GLOW = 9;
-    /** The rack's frame drawn facing north, its shelves open to the front, and the column's tube and its foot and cap. */
     private static final Map<Direction, VoxelShape> RACK = TurnedShapes.of(Block.box(1, 0, 3, 15, 16, 13));
     private static final VoxelShape COLUMN = Block.box(3, 0, 3, 13, 16, 13);
 
-    /** Which grower it is. */
     public enum Kind {
         HYDROPONIC_RACK,
         ALGAE_COLUMN

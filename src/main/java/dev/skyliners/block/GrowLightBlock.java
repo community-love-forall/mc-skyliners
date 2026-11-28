@@ -16,15 +16,9 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A grow light: a slim dark bar of LEDs, red and blue and white, glowing magenta underneath as horticultural lights
- * do, hung on a light cable over a raised bed in the rocket's greenhouse, bright enough for what grows under it.
- * Bars along the same line join end to end into one long bar. AXIS is the way it runs.
- */
 public class GrowLightBlock extends Block {
     private static final MapCodec<GrowLightBlock> CODEC = simpleCodec(GrowLightBlock::new);
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
-    /** The bar at the top of its block, running east and west, and running north and south. */
     private static final VoxelShape ALONG_X = Block.box(0, 13, 5.5, 16, 16, 10.5);
     private static final VoxelShape ALONG_Z = Block.box(5.5, 13, 0, 10.5, 16, 16);
 
@@ -43,10 +37,6 @@ public class GrowLightBlock extends Block {
         builder.add(AXIS);
     }
 
-    /**
-     * Hung only from a ceiling or a light cable, running across the way whoever puts it up looks, as a bar overhead
-     * does: set down on a floor, it glowed at the top of its block, hung from nothing.
-     */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {

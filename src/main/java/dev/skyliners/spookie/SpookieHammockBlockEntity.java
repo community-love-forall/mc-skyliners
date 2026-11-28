@@ -20,48 +20,25 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The keeper of the freighter's Spookie (see {@link Spookie}), in its hammock: it makes the Spookie once she stands,
- * makes it again if it goes missing, and every tick hands it its rounds, the stops it walks to in turn and how long it
- * rests at each, bringing it home if it is ever found far from them, as when her blocks are assembled into a flying
- * body and moved away from where it stood.
- *
- * <p>Its rounds are set as she is built (see {@link #configure}), each stop the block over her deck's floor it stands
- * in, as an offset from the hammock turned as she was placed, and turned again with the hammock's facing if it is ever
- * loaded facing another way (see {@link Turning}). The first stop is home, beside the hammock.
- */
 public class SpookieHammockBlockEntity extends BlockEntity {
-    /**
-     * How long a Spookie it has made may be missing before another is made, in ticks: its own chunk may load late. The
-     * first is made at once.
-     */
     private static final int MISSING = 100;
-    /** How far from every stop of its rounds the Spookie may be found before it is brought home, in blocks. */
     private static final double STRAYED = 8;
-    /** How often the keeper looks whether the Spookie has strayed, in ticks. */
     private static final int LOOK_EVERY = 20;
-    /** How long a Spookie kept by a hammock set down by hand rests beside it at a time, in ticks. */
     private static final int BESIDE_REST = 600;
 
     @Nullable
     private UUID spookie;
     private List<BlockPos> stops = List.of();
     private List<Integer> rests = List.of();
-    /** The rounds as handed to the Spookie: the stops where they are now, made once the keeper first needs them. */
     @Nullable
     private List<Spookie.Stop> rounds;
     private int missing;
-    /** Whether its posts have been looked for since it was loaded, and put up where missing (see its block). */
     private boolean postsLookedFor;
 
     public SpookieHammockBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.SPOOKIE_HAMMOCK_ENTITY.get(), pos, state);
     }
 
-    /**
-     * Set as she is built: the Spookie's stops, home first, as offsets from the hammock in her layout, turned as she was
-     * placed, and how long it rests at each, in ticks.
-     */
     public void configure(List<BlockPos> offsets, List<Integer> restTicks, Rotation rotation) {
         stops = Turning.turn(List.copyOf(offsets), rotation);
         rests = List.copyOf(restTicks);
@@ -69,7 +46,6 @@ public class SpookieHammockBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** Set down by hand: it keeps a Spookie standing beside it on the side given, with no rounds to walk. */
     public void keepBeside(Direction side) {
         configure(List.of(BlockPos.ZERO.relative(side)), List.of(BESIDE_REST), Rotation.NONE);
     }
@@ -98,7 +74,6 @@ public class SpookieHammockBlockEntity extends BlockEntity {
         }
     }
 
-    /** The rounds where the stops are now, made once: the middle of each stop's block, at its floor. */
     private List<Spookie.Stop> rounds() {
         if (rounds == null) {
             List<Spookie.Stop> made = new ArrayList<>();
@@ -110,12 +85,10 @@ public class SpookieHammockBlockEntity extends BlockEntity {
         return rounds;
     }
 
-    /** Whether the Spookie is further from every stop of its rounds than it can wander: off her deck. */
     private static boolean strayed(Vec3 at, List<Spookie.Stop> handed) {
         return handed.stream().allMatch(stop -> stop.at().distanceTo(at) > STRAYED);
     }
 
-    /** Makes the Spookie at home, beside the hammock. */
     private void make(ServerLevel level) {
         Vec3 home = rounds().get(0).at();
         Spookie made = new Spookie(SkylinersRegistry.SPOOKIE.get(), level);
@@ -152,7 +125,6 @@ public class SpookieHammockBlockEntity extends BlockEntity {
         Turning.save(tag, getBlockState());
     }
 
-    /** Loaded again, its stops are turned if its hammock has turned since they were saved. */
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);

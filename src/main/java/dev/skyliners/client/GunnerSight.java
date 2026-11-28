@@ -9,49 +9,20 @@ import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
-/**
- * The gunner's sight over the view from the freighter's laser cannon (see {@link GunnerView}), unless the GUI is
- * hidden: thin amber lines on a dark translucent frame, every reading a picture or a colour, never words. At the middle
- * a reticle, a broken ring round a cross, where the bolts land; it turns red, brackets closing in round it with a beep,
- * while it rests on a hostile mob in reach, and grey, its cross turned to a red X, where the cannon holds its fire:
- * into her own hull, or lower than its barrels go. To its right a thermometer, filling with each bolt and going from
- * amber to red as the cannon nears overheating, heat waves over it and the whole of it flashing while it is
- * overheated. To its left a ring seen from above, her hull in the middle and her bow at the top, with a beam out of it
- * the way the gunner looks, so they know which way they face from her bow. Under it, if the cannon has rocket pods, a
- * row of four little rockets on a dark plate, one for each in its pods: amber while loaded, red while the sight is
- * locked on to a hostile mob they would home in on, grey where the cannon holds its fire, and an outline once
- * launched, filling up from its tail as its rocket loads again, so the row empties from the left as they go and fills
- * back from the right.
- */
 public final class GunnerSight {
-    /** The frame: how far in from the screen's edges its dark margin reaches, and how long its corners' arms are. */
     private static final float FRAME_INSET = 14;
     private static final float CORNER = 18;
-    /** The short marks at the middle of each of the frame's sides, pointing in at the reticle, how long. */
     private static final float SIDE_MARK = 6;
-    /**
-     * The reticle: its ring's radius and the gaps in it at each side, in degrees; how far out its cross's arms start
-     * and end, inside the ring and outside it.
-     */
     private static final float RING = 13;
     private static final float RING_GAP = 30;
     private static final float CROSS_FROM = 4;
     private static final float CROSS_TO = 8;
     private static final float STUB_FROM = 16;
     private static final float STUB_TO = 21;
-    /**
-     * The brackets round a hostile mob locked on to: how far out from the middle they start and close in to, how long
-     * each arm is, and how many ticks they take to close.
-     */
     private static final float BRACKET_OPEN = 28;
     private static final float BRACKET_SHUT = 19;
     private static final float BRACKET_ARM = 5;
     private static final float BRACKET_TICKS = 4;
-    /**
-     * The thermometer: how far right of the middle it stands; how far above and below the middle its tube reaches and
-     * how wide it is; its bulb's radius, under the tube; the marks along its side, how many and how long; and the heat
-     * waves over it, how far above the tube, how tall, how far apart and how far each sways either way.
-     */
     private static final float HEAT_OUT = 54;
     private static final float TUBE_TOP = 28;
     private static final float TUBE_BOTTOM = 18;
@@ -63,13 +34,7 @@ public final class GunnerSight {
     private static final float WAVE_TALL = 9;
     private static final float WAVE_APART = 4;
     private static final float WAVE_SWAY = 1.2F;
-    /** The share of the heat that overheats the cannon from which the thermometer goes from amber toward red. */
     private static final float WARM_FROM = 0.5F;
-    /**
-     * The ring seen from above: how far left of the middle it stands and its radius; her hull's radius in the middle,
-     * and her prongs' reach ahead of it and how far out from her middle line each is, inside and out; the mark at her
-     * bow, how tall and wide.
-     */
     private static final float BEARING_OUT = 58;
     private static final float BEARING_RING = 18;
     private static final float HULL = 7;
@@ -78,11 +43,6 @@ public final class GunnerSight {
     private static final float PRONG_OUT = 4.5F;
     private static final float BOW_TALL = 4;
     private static final float BOW_WIDE = 3;
-    /**
-     * The row of rockets under the reticle: how far below the middle their middles are, and how far apart; each one's
-     * half width, how far above its middle its nose's tip and its shoulder are, how far below its tail is, how far out
-     * its fins reach past it and how far up its tail they start; and how far round the row its dark plate reaches.
-     */
     private static final float ROCKETS_DOWN = 40;
     private static final float ROCKET_APART = 11;
     private static final float ROCKET_HALF = 2;
@@ -92,9 +52,7 @@ public final class GunnerSight {
     private static final float FIN_OUT = 2.5F;
     private static final float FIN_UP = 3;
     private static final float PLATE = 4;
-    /** How many pieces a ring or a disc is drawn as. */
     private static final int ROUND = 32;
-    /** How often what flashes flashes, in ticks a flash: slow enough to be gentle on the eyes. */
     private static final int FLASH_TICKS = 4;
     private static final float LINE = 1;
 
@@ -107,13 +65,11 @@ public final class GunnerSight {
     private static final int GREY = 0xC0B4B8BE;
     private static final int SHADE = 0x7004070A;
     private static final int GLASS = 0x60040A10;
-    /** Under the reticle's lines, so they show against anything bright. */
     private static final int SHADOW = 0x90000000;
 
     private GunnerSight() {
     }
 
-    /** Over the view from a cannon's sight, unless the GUI is hidden. */
     public static void overlay(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         LaserCannonBlockEntity cannon = GunnerView.cannon();
@@ -139,10 +95,6 @@ public final class GunnerSight {
         }
     }
 
-    /**
-     * The row of rockets with its middle at a point, on its dark plate: so many loaded, drawn in a colour, the next to
-     * load filled so far, as a share, the rest outlines.
-     */
     private static void rockets(GuiGraphics graphics, Matrix4f matrix, float x, float y, int loaded, float loading, int colour) {
         int count = LaserCannonBlockEntity.ROCKETS;
         float first = x - (count - 1) * ROCKET_APART / 2;
@@ -160,7 +112,6 @@ public final class GunnerSight {
         }
     }
 
-    /** A little rocket standing with its middle at a point, nose up, filled in a colour. */
     private static void rocketShape(GuiGraphics graphics, Matrix4f matrix, float x, float y, int colour) {
         GuiShapes.triangle(graphics, matrix, x, y - ROCKET_TIP, x - ROCKET_HALF, y - ROCKET_SHOULDER, x + ROCKET_HALF, y - ROCKET_SHOULDER, colour);
         rect(graphics, matrix, x - ROCKET_HALF, y - ROCKET_SHOULDER, x + ROCKET_HALF, y + ROCKET_TAIL, colour);
@@ -171,13 +122,11 @@ public final class GunnerSight {
         }
     }
 
-    /** A little rocket loading again, its body filled from its tail up so far, as a share. */
     private static void rocketFilling(GuiGraphics graphics, Matrix4f matrix, float x, float y, float share) {
         float top = y + ROCKET_TAIL - (ROCKET_TAIL + ROCKET_SHOULDER) * Mth.clamp(share, 0, 1);
         rect(graphics, matrix, x - ROCKET_HALF, top, x + ROCKET_HALF, y + ROCKET_TAIL, AMBER_SOFT);
     }
 
-    /** A little rocket's outline, nose up, its middle at a point. */
     private static void rocketOutline(GuiGraphics graphics, Matrix4f matrix, float x, float y, int colour) {
         float left = x - ROCKET_HALF;
         float right = x + ROCKET_HALF;
@@ -190,7 +139,6 @@ public final class GunnerSight {
         GuiShapes.line(graphics, matrix, left - FIN_OUT, tail + 1, right + FIN_OUT, tail + 1, LINE, colour);
     }
 
-    /** A dark translucent margin round the screen, its inner corners marked in amber, short marks at each side's middle. */
     private static void frame(GuiGraphics graphics, Matrix4f matrix, float width, float height) {
         float left = FRAME_INSET;
         float top = FRAME_INSET;
@@ -212,16 +160,11 @@ public final class GunnerSight {
         GuiShapes.line(graphics, matrix, right, y, right - SIDE_MARK, y, LINE, AMBER_SOFT);
     }
 
-    /** An L at a corner of the frame, its arms reaching in along both sides. */
     private static void corner(GuiGraphics graphics, Matrix4f matrix, float x, float y, int across, int down) {
         GuiShapes.line(graphics, matrix, x, y, x + across * CORNER, y, LINE, AMBER_SOFT);
         GuiShapes.line(graphics, matrix, x, y, x, y + down * CORNER, LINE, AMBER_SOFT);
     }
 
-    /**
-     * The reticle at the middle, shadowed so it shows on anything: amber; red, brackets closing in round it, on a
-     * hostile mob in reach; grey with a red X for its cross where the cannon cannot fire.
-     */
     private static void reticle(GuiGraphics graphics, Matrix4f matrix, float x, float y, float partialTick, boolean held) {
         boolean locked = !held && GunnerView.locked();
         int colour = held ? GREY : locked ? RED : AMBER;
@@ -242,7 +185,6 @@ public final class GunnerSight {
         }
     }
 
-    /** The reticle's ring, broken at each side, so wide. */
     private static void ring(GuiGraphics graphics, Matrix4f matrix, float x, float y, float width, int colour) {
         double gap = Math.toRadians(RING_GAP / 2);
         for (int side = 0; side < 4; side++) {
@@ -251,17 +193,12 @@ public final class GunnerSight {
         }
     }
 
-    /**
-     * A short stroke out from the middle the way an angle points, clockwise from up, from one radius to another, so
-     * wide.
-     */
     private static void spoke(GuiGraphics graphics, Matrix4f matrix, float x, float y, double angle, float from, float to, float width, int colour) {
         float sin = (float) Math.sin(angle);
         float cos = (float) Math.cos(angle);
         GuiShapes.line(graphics, matrix, x + sin * from, y - cos * from, x + sin * to, y - cos * to, width, colour);
     }
 
-    /** Red brackets at the four corners of a square round the middle, so far out, shadowed so they show on anything. */
     private static void brackets(GuiGraphics graphics, Matrix4f matrix, float x, float y, float out) {
         for (int pass = 0; pass < 2; pass++) {
             float width = pass == 0 ? LINE + 2 : LINE;
@@ -277,10 +214,6 @@ public final class GunnerSight {
         }
     }
 
-    /**
-     * The thermometer standing at a point, its tube filled from its bulb up as hot as the cannon is, a share of the
-     * heat that overheats it: amber, going red past the halfway mark; overheated, flashing, heat waves rising over it.
-     */
     private static void heat(GuiGraphics graphics, Matrix4f matrix, float x, float y, float share, boolean overheated, boolean flash) {
         int colour = overheated ? flash ? RED : HOT_WHITE : FastColor.ARGB32.lerp(Mth.clamp((share - WARM_FROM) / (1 - WARM_FROM), 0, 1), AMBER, RED);
         float top = y - TUBE_TOP;
@@ -303,7 +236,6 @@ public final class GunnerSight {
         waves(graphics, matrix, x, top - WAVES_UP, overheated ? colour : share >= WARM_FROM ? AMBER_SOFT : AMBER_FAINT);
     }
 
-    /** Three wavy strokes rising from a point, as heat shimmers off something hot. */
     private static void waves(GuiGraphics graphics, Matrix4f matrix, float x, float y, int colour) {
         float step = WAVE_TALL / 3;
         for (int wave = -1; wave <= 1; wave++) {
@@ -315,10 +247,6 @@ public final class GunnerSight {
         }
     }
 
-    /**
-     * The ring seen from above at a point, her bow at its top: her hull in its middle, her two prongs ahead, a mark at
-     * her bow, and a beam out of it the way the gunner looks, round from her bow, as wide as their view.
-     */
     private static void bearing(GuiGraphics graphics, Matrix4f matrix, float x, float y, float facing, float halfWidth) {
         GuiShapes.disc(graphics, matrix, x, y, BEARING_RING + 2, ROUND, GLASS);
         beam(graphics, matrix, x, y, Math.toRadians(facing), Math.toRadians(halfWidth));
@@ -340,10 +268,6 @@ public final class GunnerSight {
         GuiShapes.triangle(graphics, matrix, x, bowY - BOW_TALL, x - BOW_WIDE, bowY, x + BOW_WIDE, bowY, AMBER);
     }
 
-    /**
-     * The beam out from her hull's edge to the ring, round from her bow by an angle and so wide either side, both in
-     * radians, clockwise as seen from above, a soft fill between two bright edges.
-     */
     private static void beam(GuiGraphics graphics, Matrix4f matrix, float x, float y, double look, double half) {
         float nearLeftX = x + HULL * (float) Math.sin(look - half);
         float nearLeftY = y - HULL * (float) Math.cos(look - half);
@@ -359,10 +283,6 @@ public final class GunnerSight {
         GuiShapes.line(graphics, matrix, nearRightX, nearRightY, farRightX, farRightY, LINE, AMBER);
     }
 
-    /**
-     * How far either side of the middle the view reaches, in degrees, from the field of view as set and the screen's
-     * shape: near enough for the beam, which leaves out the widening a sprint gives it.
-     */
     private static float halfWidth(Minecraft minecraft, float width, float height) {
         double halfHeight = Math.toRadians(minecraft.options.fov().get() / 2.0);
         return (float) Math.toDegrees(Math.atan(Math.tan(halfHeight) * width / height));

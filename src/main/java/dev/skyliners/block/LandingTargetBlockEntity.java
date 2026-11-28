@@ -18,26 +18,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A landing target's scores: how close the best parachute landing came to its middle, and whose it was. Every
- * landing within {@link #REACH} blocks of the nearest target is called out to everyone around, with the distance.
- * The targets loaded on the server are kept track of (see {@link Loaded}), so a landing finds its target without
- * searching the world.
- */
 public class LandingTargetBlockEntity extends BlockEntity {
-    /** How far from a target, across the ground, a landing still counts for it. */
     private static final double REACH = 64;
-    /** A landing this close to a target, or closer, is a perfect jump. */
     private static final double PERFECT = 1.0;
-    /** Everyone this close to a landing hears how it went. */
     private static final double AUDIENCE = 128;
-    /** How far off the target's bell is heard, in blocks: further off, the player it rings for hears it in their ears. */
     private static final double EARSHOT = 32;
     private static final Loaded<LandingTargetBlockEntity> LOADED = new Loaded<>(LandingTargetBlockEntity.class);
 
     private double best = Double.MAX_VALUE;
     private String bestName = "";
-    /** The paper plane thrown nearest to it, and by whom: a record of their own, apart from the parachutists'. */
     private double bestPlane = Double.MAX_VALUE;
     private String bestPlaneName = "";
 
@@ -63,7 +52,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         LOADED.remove(this);
     }
 
-    /** A parachutist has just landed: scores the landing against the nearest target in reach, if there is one. */
     public static void scoreLanding(ServerPlayer player) {
         LandingTargetBlockEntity nearest = nearest(player.level(), player.position());
         if (nearest != null) {
@@ -71,10 +59,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         }
     }
 
-    /**
-     * A paper plane has just come down on the ground where it lies: scores it for whoever threw it against the nearest
-     * target in reach, if there is one, as a landing is scored but with a record of its own.
-     */
     public static void scorePlane(ServerPlayer thrower, Vec3 where) {
         LandingTargetBlockEntity nearest = nearest(thrower.level(), where);
         if (nearest != null) {
@@ -82,7 +66,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         }
     }
 
-    /** The nearest target to a place within {@link #REACH} of it, across the ground; null for none. */
     @Nullable
     private static LandingTargetBlockEntity nearest(Level level, Vec3 where) {
         LandingTargetBlockEntity nearest = null;
@@ -97,7 +80,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         return nearest;
     }
 
-    /** How far a place is from the target's middle, across the ground. */
     private double distanceTo(Vec3 where) {
         return Math.hypot(where.x - (worldPosition.getX() + 0.5), where.z - (worldPosition.getZ() + 0.5));
     }
@@ -125,11 +107,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         callOut(thrower, record ? "message.skyliners.landing_target.plane_record" : "message.skyliners.landing_target.plane_landed", distance, record);
     }
 
-    /**
-     * Tells everyone near a player how far from the middle their landing or plane came down, with a bell, or a fanfare
-     * for a new best, rung at the target and, for a player too far off to hear it there (a plane's thrower, up on a
-     * zeppelin), in their own ears too.
-     */
     private void callOut(ServerPlayer player, String key, double distance, boolean record) {
         Component message = Component.translatable(key, player.getDisplayName(), String.format(Locale.ROOT, "%.1f", distance));
         ServerLevel serverLevel = (ServerLevel) player.level();
@@ -143,7 +120,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         }
     }
 
-    /** The best landing and the best paper plane so far, to show when the target is used. */
     Component describe() {
         if (best == Double.MAX_VALUE && bestPlane == Double.MAX_VALUE) {
             return Component.translatable("message.skyliners.landing_target.none");
@@ -174,7 +150,6 @@ public class LandingTargetBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         best = tag.contains("Best") ? tag.getDouble("Best") : Double.MAX_VALUE;
         bestName = tag.getString("BestName");
-        // Saved before paper planes were scored: none yet.
         bestPlane = tag.contains("BestPlane") ? tag.getDouble("BestPlane") : Double.MAX_VALUE;
         bestPlaneName = tag.getString("BestPlaneName");
     }

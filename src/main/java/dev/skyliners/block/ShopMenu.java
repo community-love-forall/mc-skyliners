@@ -6,13 +6,7 @@ import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * A shop's trading screen, as the server holds it (see {@link Shop}): vanilla's, but closing once the shop's block is
- * gone or out of reach, and buying with a shift-click without taking the shop for a villager. The client opens
- * vanilla's own.
- */
 final class ShopMenu extends MerchantMenu {
-    /** The menu's slots: what is bought, then the shopper's inventory, from the first slot to past the last. */
     private static final int BOUGHT = 2;
     private static final int INVENTORY_START = 3;
     private static final int INVENTORY_END = 39;
@@ -29,11 +23,6 @@ final class ShopMenu extends MerchantMenu {
         return super.stillValid(player) && shop.openTo(player);
     }
 
-    /**
-     * Shift-clicking what is on offer buys it straight into the inventory, as vanilla's does, but for its trade sound:
-     * vanilla plays that from the merchant, taking it for the villager it would be, and the shop is a block. The
-     * shop's own sale sound plays instead.
-     */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         if (index != BOUGHT) {

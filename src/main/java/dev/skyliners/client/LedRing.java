@@ -13,18 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * A story's LED strips as its panel's renderer draws over them (see {@link LedPanelRenderer}): where each strip is,
- * from the panel, the sides it runs along, the walls among them flat enough to glow on, and how far round its ring it
- * is, in blocks, for the chase's bands. Found by looking along the two rows of the story's box the strips run along,
- * and looked over again every few seconds while it is drawn, so a strip broken or put back is soon seen; never more
- * than those two rows.
- */
 final class LedRing {
-    /**
-     * A strip: where it is from the panel, the sides it runs along and those whose wall is flat to glow on, each a bit
-     * by its horizontal direction's 2D value, whether it is under the ceiling, and how far round the ring it is.
-     */
     record Strip(BlockPos at, int walls, int glows, boolean ceiling, double along) {
         boolean runsAlong(Direction side) {
             return (walls & 1 << side.get2DDataValue()) != 0;
@@ -35,9 +24,7 @@ final class LedRing {
         }
     }
 
-    /** How long a ring is drawn as it was found before it is looked over again, in ticks. */
     private static final int RESCAN_TICKS = 100;
-    /** Each panel's ring as last found, dropped with the panel. Only the render thread reaches it. */
     private static final Map<LedPanelBlockEntity, LedRing> RINGS = new WeakHashMap<>();
 
     private final BoundingBox box;
@@ -54,7 +41,6 @@ final class LedRing {
         return strips;
     }
 
-    /** A panel's story's strips, as last found, or found again if that was a while ago or its box has changed. */
     static LedRing of(LedPanelBlockEntity panel, Level level, BoundingBox box) {
         LedRing ring = RINGS.get(panel);
         long now = level.getGameTime();
@@ -65,11 +51,6 @@ final class LedRing {
         return ring;
     }
 
-    /**
-     * The strips along the box's bottom row and its top one, in its wedge for a room shaped as one, each placed round
-     * the ring by its angle round the ship's axis (the box's middle for the rocket's stories, the wedge's axis for the
-     * freighter's rooms), at the ring's length: so many whole bands and gaps round it that they meet up.
-     */
     private static LedRing find(BlockPos panel, Level level, BoundingBox box, @Nullable LedPanelBlockEntity.Wedge wedge, long now) {
         List<BlockPos> found = new ArrayList<>();
         row(level, box, box.minY(), wedge, found);
@@ -89,7 +70,6 @@ final class LedRing {
         return new LedRing(box, now, List.copyOf(strips));
     }
 
-    /** The strips along one row of the box, in its wedge if it has one, added to the list. */
     private static void row(Level level, BoundingBox box, int y, @Nullable LedPanelBlockEntity.Wedge wedge, List<BlockPos> found) {
         for (BlockPos at : BlockPos.betweenClosed(box.minX(), y, box.minZ(), box.maxX(), y, box.maxZ())) {
             boolean ours = wedge == null || wedge.contains(at);
@@ -99,7 +79,6 @@ final class LedRing {
         }
     }
 
-    /** A strip as it stands, so far round its ring. */
     private static Strip strip(Level level, BlockPos at, BlockPos panel, double along) {
         BlockState state = level.getBlockState(at);
         int walls = 0;

@@ -10,22 +10,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-/**
- * The lookouts' flags on the autopilot's map (see {@link LookoutGlassBlockEntity}): each a swallow-tailed pennant of
- * oxblood edged in cream on a brass pole, the lookout's face on it at the hoist over the spot they marked, so whoever
- * flies knows whose it is and where without reading. Pointed at, it says who spotted it, where and how far off;
- * clicked, it is the pin, as a player's face is. Only the flags dropped through the glasses of the autopilot's own
- * zeppelin show.
- */
 final class LookoutFlags {
-    /**
-     * The pennant: how far its cloth reaches either side of the spot, how far it streams on past the face and how
-     * deep the cut in its swallow tail is, in pixels.
-     */
     private static final int CLOTH_HALF = 6;
     private static final int STREAM = 9;
     private static final int NOTCH = 4;
-    /** The lookout's face on it: half its width, in pixels. */
     private static final int FACE_HALF = 4;
     private static final int CLOTH = 0xFF7A1F2B;
     private static final int EDGE = 0xFFF3E9D2;
@@ -35,7 +23,6 @@ final class LookoutFlags {
     private LookoutFlags() {
     }
 
-    /** The flags standing on the land from the glasses of the zeppelin an autopilot flies, for its map. */
     static List<MapMarker> on(Level level, BlockEntity autopilot) {
         List<MapMarker> flags = new ArrayList<>();
         long now = level.getGameTime();
@@ -47,7 +34,6 @@ final class LookoutFlags {
         return flags;
     }
 
-    /** One lookout's flag, on the map. */
     private record Pennant(LookoutGlassBlockEntity.Flag flag) implements MapMarker {
         @Override
         public double x() {
@@ -59,7 +45,6 @@ final class LookoutFlags {
             return flag.z() + 0.5;
         }
 
-        /** The pole down the hoist, the cloth streaming from it, swallow-tailed, and the face over the spot itself. */
         @Override
         public void draw(GuiGraphics graphics, int x, int y) {
             int hoist = x - FACE_HALF - 1;
@@ -75,7 +60,6 @@ final class LookoutFlags {
             PlayerFaceRenderer.draw(graphics, MarkerArt.skin(flag.lookout()), x - FACE_HALF, y - FACE_HALF, FACE_HALF * 2);
         }
 
-        /** Who spotted it, where it is and how far off. */
         @Override
         public List<Component> describe(double fromX, double fromZ) {
             List<Component> lines = new ArrayList<>();

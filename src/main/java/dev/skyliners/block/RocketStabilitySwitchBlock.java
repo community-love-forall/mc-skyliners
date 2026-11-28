@@ -18,28 +18,14 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 
-/**
- * A rocket's stability switch, before the pilot on the centre console: a guarded toggle, as on an aircraft's panel,
- * between two guard rails under a yellow flip cover, hazard stripes painted round it, behind its plate's picture of a
- * rocket with her side jets puffing, so it reads as the dangerous one without a word (see {@link RocketControls}). It
- * takes two uses on purpose: the first flips the cover up (OPEN), the second flips the toggle down, switching her
- * stability off; used again, the toggle goes back up, and she is saved. Sneaking and using it snaps the cover shut,
- * switching her stability back on first if it was off. Its LAMP, the plate's picture, glows green while her jets hold
- * her upright, flashes red to a warning triangle while they do not, and glows amber while it stays locked on after it
- * snapped back by itself, when the cover springs shut with a clack; one red blink when a press is refused.
- */
 public class RocketStabilitySwitchBlock extends RocketControlBlock {
     private static final MapCodec<RocketStabilitySwitchBlock> CODEC = simpleCodec(RocketStabilitySwitchBlock::new);
     public static final BooleanProperty OPEN = BooleanProperty.create("open");
-    /** What its lamp shows, and with it which way the toggle stands: down only while her stability is off. */
     public static final EnumProperty<Lamp> LAMP = EnumProperty.create("lamp", Lamp.class);
-    /** How loud the cover's clack is, and its pitch: a small lid's, higher than the iron trapdoor it borrows. */
     private static final float CLICK_VOLUME = 0.8F;
     private static final float COVER_PITCH = 1.5F;
-    /** How much light its lamp gives while her stability is off, of the fifteen. */
     private static final int OFF_LIGHT = 6;
 
-    /** Holding her upright, off, locked on after it snapped back, or a press refused. */
     public enum Lamp implements StringRepresentable {
         HOLDING, OFF, LOCKED, REFUSED;
 
@@ -69,10 +55,6 @@ public class RocketStabilitySwitchBlock extends RocketControlBlock {
         return RocketControls.Control.STABILITY;
     }
 
-    /**
-     * Used: sneaking, the cover snaps shut, stability back on first; with the cover shut, it flips up, unless stability
-     * is locked on, which only says so; with it up, the toggle is worked.
-     */
     @Override
     void use(ServerLevel level, BlockPos pos, BlockState state, RocketControlBlockEntity control, ServerPlayer player) {
         if (player.isShiftKeyDown()) {
@@ -86,7 +68,6 @@ public class RocketStabilitySwitchBlock extends RocketControlBlock {
         }
     }
 
-    /** The cover snapped shut by a player sneaking, stability switched back on first if it was off. */
     private static void shut(ServerLevel level, BlockPos pos, BlockState state, RocketControlBlockEntity control, ServerPlayer player) {
         if (state.getValue(LAMP) == Lamp.OFF) {
             control.ask(level, player);
@@ -98,7 +79,6 @@ public class RocketStabilitySwitchBlock extends RocketControlBlock {
         }
     }
 
-    /** As her stability stands; snapped back on by itself and locked, the cover springs shut. */
     @Override
     BlockState shown(BlockState state, RocketControls.Panel panel, boolean blinking) {
         Lamp lamp = blinking ? Lamp.REFUSED : switch (panel.stability()) {
@@ -110,7 +90,6 @@ public class RocketStabilitySwitchBlock extends RocketControlBlock {
         return lamp == Lamp.LOCKED ? shown.setValue(OPEN, false) : shown;
     }
 
-    /** The cover springing shut as stability snaps back: its clack. */
     @Override
     void changed(ServerLevel level, BlockPos pos, BlockState was, BlockState now) {
         if (was.getValue(OPEN) && !now.getValue(OPEN)) {
@@ -118,7 +97,6 @@ public class RocketStabilitySwitchBlock extends RocketControlBlock {
         }
     }
 
-    /** How brightly its lamp glows: a little while her stability is off, flashing red, none otherwise. */
     public static int light(BlockState state) {
         return state.getValue(LAMP) == Lamp.OFF ? OFF_LIGHT : 0;
     }

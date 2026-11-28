@@ -9,16 +9,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * The drop bay's screen, laid out as a dispenser's: the bay's three by three slots in the middle, the player's
- * inventory under them. A shift-click moves a stack between the two. Its own menu type only so the client can draw it
- * with the bay's own picture (see {@code DropBayScreen}).
- */
 public class DropBayMenu extends AbstractContainerMenu {
-    /** The menu's slots: the bay's, then the player's inventory and hotbar, from the first to past the last. */
     private static final int BAY_END = DropBayBlockEntity.SLOTS;
     private static final int INVENTORY_END = BAY_END + 36;
-    /** Where the slots are drawn, as the dispenser's are: the bay's grid, then the inventory and the hotbar under it. */
     private static final int GRID_X = 62;
     private static final int GRID_Y = 17;
     private static final int INVENTORY_X = 8;
@@ -29,7 +22,6 @@ public class DropBayMenu extends AbstractContainerMenu {
 
     private final Container bay;
 
-    /** The client's: it shows the slots the server sends. */
     public DropBayMenu(int containerId, Inventory inventory) {
         this(containerId, inventory, new SimpleContainer(DropBayBlockEntity.SLOTS));
     }
@@ -52,13 +44,11 @@ public class DropBayMenu extends AbstractContainerMenu {
         }
     }
 
-    /** Open while the bay is still there and in reach, as the player sees it: in an assembled airliner too. */
     @Override
     public boolean stillValid(Player player) {
         return bay.stillValid(player);
     }
 
-    /** A shift-click moves the stack from the bay into the inventory, or from the inventory into the bay. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = slots.get(index);

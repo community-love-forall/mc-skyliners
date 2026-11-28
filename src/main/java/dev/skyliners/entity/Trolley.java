@@ -22,28 +22,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The cabin crew's trolley: pushed down the aisle by walking into it, rolling to a stop with a squeak now and then,
- * and serving whoever uses it the next of its meals ("Chicken or pasta?"), pretzels or coffee while its stock lasts.
- * The galley restocks it (see {@link dev.skyliners.block.GalleyBlock}). Sneak and hit it to fold it up and carry it.
- *
- * <p>Inside an assembled airliner's hull it stands among the airliner's blocks, in Sable's plot, and Sable carries it
- * along with them (see {@link SableFlight#keepWithCabin}): it rolls on the cabin floor in flight as on the ground.
- * Whoever pushes or hits it stands in the world, so their push is turned into the airliner's frame first.
- */
 public class Trolley extends Entity {
-    /** Servings a full trolley carries. */
     public static final int FULL = 24;
-    /** Gravity, and what rolling leaves of its speed each tick, in blocks a tick. */
     private static final double GRAVITY = 0.04;
     private static final double ROLLING = 0.8;
-    /** How hard a push from someone walking into it moves it, and a hit. */
     private static final double PUSH = 0.05;
     private static final double KNOCK = 0.3;
-    /** Moving faster than this, in blocks a tick, it squeaks every so many ticks. */
     private static final double SQUEAK_SPEED = 0.02;
     private static final int SQUEAK_EVERY = 25;
-    /** What it serves, in turn. */
     private static final List<Supplier<? extends Item>> MENU = List.of(
         SkylinersRegistry.CHICKEN_MEAL, SkylinersRegistry.AIRLINE_COFFEE, SkylinersRegistry.PASTA_MEAL, SkylinersRegistry.PRETZELS
     );
@@ -55,7 +41,6 @@ public class Trolley extends Entity {
         super(type, level);
     }
 
-    /** A full trolley standing at the point given. */
     public static Trolley at(Level level, Vec3 position, float yaw) {
         Trolley trolley = new Trolley(SkylinersRegistry.TROLLEY.get(), level);
         trolley.setPos(position);
@@ -67,7 +52,6 @@ public class Trolley extends Entity {
         return stock;
     }
 
-    /** Fills it up again; whether it needed it. */
     public boolean restock() {
         if (stock >= FULL) {
             return false;
@@ -80,16 +64,10 @@ public class Trolley extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
-    /** The yaw of something facing the given way across the floor. */
     public static float yaw(Vec3 facing) {
         return (float) Math.toDegrees(Math.atan2(-facing.x, facing.z));
     }
 
-    /**
-     * A look in the world, the way it points across the floor at a position, however short: level in the world first,
-     * then turned into the frame of an airliner the position is among the blocks of, and level with its floor.
-     * Levelled the other way round, a look steeply down at a banked airliner's floor would swing round with the bank.
-     */
     public static Vec3 across(Level level, BlockPos at, Vec3 look) {
         return SableFlight.turnToPlot(level, at, look.multiply(1, 0, 1)).multiply(1, 0, 1);
     }
@@ -118,7 +96,6 @@ public class Trolley extends Entity {
         return !isRemoved();
     }
 
-    /** Walked into, it rolls away from whoever pushed it. */
     @Override
     public void push(Entity by) {
         if (by.isPassengerOfSameVehicle(this)) {
@@ -143,7 +120,6 @@ public class Trolley extends Entity {
         ItemStack serving = new ItemStack(MENU.get(nextServing).get());
         nextServing = (nextServing + 1) % MENU.size();
         stock--;
-        // Named before it is handed over: in the inventory the stack is used up.
         Component name = serving.getHoverName();
         player.getInventory().placeItemBackInInventory(serving);
         player.displayClientMessage(Component.translatable("message.skyliners.trolley.served", name, stock), true);
@@ -151,11 +127,6 @@ public class Trolley extends Entity {
         return InteractionResult.SUCCESS;
     }
 
-    /**
-     * Hit, it is knocked on its way; hit while sneaking, it folds up into the hitter's hands (at their feet if they have
-     * no room), not onto the floor: an item dropped among an airliner's blocks is put out into the world without the
-     * airliner's speed, and in flight would be left behind.
-     */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || isRemoved() || !(source.getEntity() instanceof Player player)) {
@@ -184,7 +155,6 @@ public class Trolley extends Entity {
         nextServing = Math.floorMod(tag.getInt("NextServing"), MENU.size());
     }
 
-    /** Picked, its item. */
     @Override
     public ItemStack getPickResult() {
         return new ItemStack(SkylinersRegistry.TROLLEY_ITEM.get());

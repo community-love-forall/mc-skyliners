@@ -32,31 +32,13 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The Spookie's hammock in the freighter's crew quarters (see {@link SpookieHammockBlockEntity}, which keeps the
- * Spookie): a big striped canvas sling slung between two dark posts, three blocks long, its sling's block the middle of
- * it and a post standing in the block either side, each holding the sling's end on its spreader bar. FACING is the way
- * its long side faces, the side the Spookie climbs in from; its length runs across that. PART is which of its blocks
- * this is: a post faces the way the sling does on the sling's clockwise side and the other way on the other, so either
- * post's model is the same, the sling on its left as seen from the way it faces. Every block of it is solid as drawn,
- * the posts all the way up. A post knocked out other than by a player, as by a blast, leaves the sling hanging from the
- * other until it is loaded again, when its sling puts it back up. Set down by hand it keeps a Spookie of its own, which
- * stands beside it on the side it faces, having no rounds to walk.
- */
 public class SpookieHammockBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<SpookieHammockBlock> CODEC = simpleCodec(SpookieHammockBlock::new);
-    /** Which of its three blocks this is: the sling in the middle, or a post either side of it. */
     public static final EnumProperty<Part> PART = EnumProperty.create("part", Part.class);
-    /** The sling at its lowest, in its own block, by the way it faces: its length across that way. */
     private static final Map<Direction, VoxelShape> SLING = new EnumMap<>(Direction.class);
-    /**
-     * A post by the way it faces, drawn facing north: the post itself up the block's east side, near two blocks tall,
-     * and the end of the sling on its spreader bar along its west side.
-     */
     private static final Map<Direction, VoxelShape> POST =
         TurnedShapes.of(Shapes.or(Block.box(12, 0, 6, 15, 30, 10), Block.box(0, 12, 1, 6, 19, 15)));
 
-    /** Which of its blocks a state is. */
     public enum Part implements StringRepresentable {
         SLING,
         POST;
@@ -91,20 +73,14 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         builder.add(FACING, PART);
     }
 
-    /** The post standing beside a sling facing as given, on its clockwise side or the other, facing as it stands there. */
     public static BlockState post(Block hammock, Direction facing, boolean clockwise) {
         return hammock.defaultBlockState().setValue(PART, Part.POST).setValue(FACING, clockwise ? facing : facing.getOpposite());
     }
 
-    /** Where that post stands, beside the sling at the block given. */
     public static BlockPos postAt(BlockPos sling, Direction facing, boolean clockwise) {
         return sling.relative(clockwise ? facing.getClockWise() : facing.getCounterClockWise());
     }
 
-    /**
-     * Put down by hand, it faces whoever puts it there, its sling where it is put and its posts either side, so it
-     * needs room for them.
-     */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -116,10 +92,6 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         return room ? defaultBlockState().setValue(FACING, facing) : null;
     }
 
-    /**
-     * Set down by hand, its posts go up either side and it keeps a Spookie standing beside it (see
-     * {@link SpookieHammockBlockEntity#keepBeside}).
-     */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof SpookieHammockBlockEntity keeper) {
@@ -128,11 +100,6 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         }
     }
 
-    /**
-     * Puts up a sling's posts either side of it where they are missing and their blocks are free: as it is set down,
-     * and for a hammock saved before its posts were blocks of their own, or set by a command, which puts up its sling
-     * alone.
-     */
     static void hangPosts(Level level, BlockPos sling, BlockState state) {
         Direction facing = state.getValue(FACING);
         for (boolean clockwise : new boolean[]{true, false}) {
@@ -144,15 +111,10 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         }
     }
 
-    /** Where the sling a post holds is: on its left as seen from the way it faces. */
     private static BlockPos slingOf(BlockPos post, BlockState state) {
         return post.relative(state.getValue(FACING).getCounterClockWise());
     }
 
-    /**
-     * Broken by a post, it takes the whole hammock down, which gives itself back from its sling, unless in creative
-     * mode; its other post goes as its sling does (see {@link #updateShape}).
-     */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         BlockPos sling = slingOf(pos, state);
@@ -164,7 +126,6 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         return super.playerWillDestroy(level, pos, state, player);
     }
 
-    /** A post with no sling beside it to hold any more goes too. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level, BlockPos pos,
         BlockPos neighbourPos) {
@@ -180,7 +141,6 @@ public class SpookieHammockBlock extends HorizontalDirectionalBlock implements E
         return (state.getValue(PART) == Part.SLING ? SLING : POST).get(state.getValue(FACING));
     }
 
-    /** Its sling keeps its Spookie; its posts keep nothing. */
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

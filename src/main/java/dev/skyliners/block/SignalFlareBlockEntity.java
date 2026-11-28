@@ -20,16 +20,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A burning signal flare: how long it has left and the colour of its smoke. While it burns it sends up a tall column
- * of that smoke, seen from far off and high up, and it is kept track of so a care package that lands can say how far
- * from it it came down.
- */
 public class SignalFlareBlockEntity extends BlockEntity {
     private static final Loaded<SignalFlareBlockEntity> LOADED = new Loaded<>(SignalFlareBlockEntity.class);
-    /** How long a flare burns, in ticks: three minutes. */
     private static final int BURN_TICKS = 3 * 60 * 20;
-    /** Puffs of smoke sent up each tick, and ticks between the flare's hiss. */
     private static final int PUFFS = 2;
     private static final int HISS_EVERY = 40;
 
@@ -40,7 +33,6 @@ public class SignalFlareBlockEntity extends BlockEntity {
         super(SkylinersRegistry.SIGNAL_FLARE_ENTITY.get(), pos, state);
     }
 
-    /** Every flare burning in the level. */
     public static List<SignalFlareBlockEntity> all(Level level) {
         return LOADED.in(level);
     }

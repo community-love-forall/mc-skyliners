@@ -20,17 +20,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A passenger screen: the in-flight entertainment display in a seat back or on a bulkhead, a thin screen fixed to
- * the back of its block. Once the airliner is assembled it shows those aboard how high, how fast and which way it
- * flies, and how far it has come since it took off; its renderer draws all of it live. Using the screen looks through
- * the airliner's outside cameras, one after the other, on the client of whoever used it (see
- * {@link PassengerScreenBlockEntity#clientUse}). FACING is the way the screen faces, its back to whatever it is fixed
- * to.
- */
 public class PassengerScreenBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<PassengerScreenBlock> CODEC = simpleCodec(PassengerScreenBlock::new);
-    /** The screen's size in pixels of its block, across and up (centred on its face) and how thick it is. */
     public static final int WIDTH = 14;
     public static final int HEIGHT = 10;
     public static final int DEPTH = 2;
@@ -58,7 +49,6 @@ public class PassengerScreenBlock extends HorizontalDirectionalBlock implements 
         builder.add(FACING);
     }
 
-    /** Against the side of a block it faces out from it; put anywhere else it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction clicked = context.getClickedFace();
@@ -70,7 +60,6 @@ public class PassengerScreenBlock extends HorizontalDirectionalBlock implements 
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Touching the screen itself; nothing changes in the world, so the server only has the click to answer. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (hit.getDirection() != state.getValue(FACING)) {

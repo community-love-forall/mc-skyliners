@@ -13,11 +13,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The machine of a ship's lift, a steel housing over the top of its glass shaft with the motor and the drum in it (see
- * {@link LiftMachineBlockEntity}, which runs the lift). Broken, it gives itself back. One put down by hand has no shaft
- * or landings, so it runs nothing.
- */
 public class LiftMachineBlock extends BaseEntityBlock {
     private static final MapCodec<LiftMachineBlock> CODEC = simpleCodec(LiftMachineBlock::new);
 
@@ -35,7 +30,6 @@ public class LiftMachineBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    /** Taken down for good, it takes the car's floor out of the shaft, which would otherwise stay there for ever. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         if (!state.is(newState.getBlock()) && !moved && level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof LiftMachineBlockEntity lift) {

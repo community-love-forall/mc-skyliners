@@ -27,22 +27,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * A transponder: wherever it is, it shows on every autopilot's map and on the tower's radar by the picture and the
- * colour picked on its panel, as a beacon does in Subnautica. Put one at home, at a mine or at an airfield to fly back
- * to it; the control tower has one, and every airliner one on its flight deck, shown on the radar where it flies. It
- * is a module of the centre console, so it stands among the flight deck's controls, and on a desk anywhere else; its
- * little screen shows its picture in its colour. Put up by hand it can also go on a wall or under a ceiling, as a
- * button can (MOUNT): the module tipped over onto the wall, its face looking out from it, or hung face down. FACING is
- * the way toward whoever put it there: on a wall the way its face looks out; on the floor the way the front of the
- * module with its knobs is, and under a ceiling the way the top of its picture is, so that it reads the right way up
- * to them looking down or up at it.
- */
 public class TransponderBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<TransponderBlock> CODEC = simpleCodec(TransponderBlock::new);
-    /** How the transponder is put up (see {@link MountedModule}). */
     public static final EnumProperty<Mount> MOUNT = MountedModule.MOUNT;
-    /** The console module's slab, wherever it is put up: its knobs are too small to catch on. */
     private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = MountedModule.shapes(ConsoleModule.SLAB);
 
     public TransponderBlock(Properties properties) {
@@ -60,7 +47,6 @@ public class TransponderBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING, MOUNT);
     }
 
-    /** Against the block clicked, as a button goes (see {@link MountedModule#place}). */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return MountedModule.place(context, defaultBlockState());
@@ -71,7 +57,6 @@ public class TransponderBlock extends HorizontalDirectionalBlock implements Enti
         return MountedModule.shape(SHAPES, state);
     }
 
-    /** Used, it opens its panel, to pick its picture and colour. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer opener && level.getBlockEntity(pos) instanceof TransponderBlockEntity transponder) {
@@ -81,10 +66,6 @@ public class TransponderBlock extends HorizontalDirectionalBlock implements Enti
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * Gone from where it stood, it goes off the maps there; moved (into an airliner being assembled), it shows where the
-     * airliner takes it once loaded there (see {@link Transponders#keep}).
-     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel server) {

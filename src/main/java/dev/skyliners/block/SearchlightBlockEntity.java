@@ -15,18 +15,10 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A searchlight's block entity: the way it points, among the ship's blocks, never up into the car it hangs under. Its
- * handle swings it (see {@link SearchlightHandleBlockEntity}), and every client draws its beam that way (see the
- * client's {@code SearchlightBeams}). Kept track of on the clients too, for its beam.
- */
 public class SearchlightBlockEntity extends BlockEntity {
     private static final Loaded<SearchlightBlockEntity> LOADED = new Loaded<>(SearchlightBlockEntity.class, true);
-    /** How far below level it always points, at least, as the drop of its aim's unit direction. */
     private static final double LEAST_DOWN = 0.15;
-    /** How far its aim must swing before every client is told, as the change in its unit direction. */
     private static final double TELL_SWING = 0.02;
-    /** The way it points when first hung, among the ship's blocks: straight down. */
     private static final Vec3 DOWN = new Vec3(0, -1, 0);
 
     private Vec3 aim = DOWN;
@@ -36,12 +28,10 @@ public class SearchlightBlockEntity extends BlockEntity {
         super(SkylinersRegistry.SEARCHLIGHT_ENTITY.get(), pos, state);
     }
 
-    /** The searchlights loaded in a level, on the server or on this client. */
     public static List<SearchlightBlockEntity> loaded(Level level) {
         return LOADED.in(level);
     }
 
-    /** The way it points, among the ship's blocks, a unit direction. */
     public Vec3 aim() {
         return aim;
     }
@@ -50,7 +40,6 @@ public class SearchlightBlockEntity extends BlockEntity {
         return getBlockState().getValue(SearchlightBlock.LIT);
     }
 
-    /** Points it a way among the ship's blocks, on the server, held a little below level; clients told as it swings. */
     public void point(Vec3 way) {
         Vec3 level = new Vec3(way.x, Math.min(way.y, -LEAST_DOWN), way.z);
         aim = level.lengthSqr() < 1.0E-6 ? DOWN : level.normalize();
@@ -61,7 +50,6 @@ public class SearchlightBlockEntity extends BlockEntity {
         }
     }
 
-    /** Switches it on or off, on the server. */
     public void light(boolean on) {
         if (level != null && lit() != on) {
             level.setBlock(worldPosition, getBlockState().setValue(SearchlightBlock.LIT, on), Block.UPDATE_ALL);

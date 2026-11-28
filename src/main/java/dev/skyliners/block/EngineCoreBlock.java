@@ -18,11 +18,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-/**
- * The relay in the middle of an engine's exhaust: it passes its thrust lever's signal on like the others, and is
- * where the engine is heard and its contrail starts. FACING is the way the nose points; the exhaust leaves the other
- * way.
- */
 public class EngineCoreBlock extends ThrustRelayBlock implements EntityBlock {
     private static final MapCodec<EngineCoreBlock> CODEC = simpleCodec(EngineCoreBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;

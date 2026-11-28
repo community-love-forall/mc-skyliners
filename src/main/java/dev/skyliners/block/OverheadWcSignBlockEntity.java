@@ -12,17 +12,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The WCs an overhead WC sign shows, as the WC signs over their doors (see {@link WcSignBlockEntity}), held as offsets
- * from the sign so they hold once the airliner is turned, assembled and flown. A few times a second it reads whether
- * each of those signs is lit for a WC taken, and lights its own toilet red only while every one of them is: green while
- * any is free. The airliner's blueprint tells each sign which WCs it points to; one put up by hand shows every WC whose
- * sign is round it.
- */
 public class OverheadWcSignBlockEntity extends BlockEntity {
-    /** How often the sign reads its WCs' signs, in ticks, as often as they look into their WCs. */
     private static final int LOOK_TICKS = 10;
-    /** How far round a sign put up by hand the WC signs it shows are looked for, in blocks across and up and down. */
     private static final int LINK_ACROSS = 16;
     private static final int LINK_UP_DOWN = 8;
 
@@ -32,18 +23,15 @@ public class OverheadWcSignBlockEntity extends BlockEntity {
         super(SkylinersRegistry.OVERHEAD_WC_SIGN_ENTITY.get(), pos, state);
     }
 
-    /** Hands the sign the WCs it shows: their WC signs, as offsets from it. */
     public void configure(List<BlockPos> wcs) {
         this.wcs = List.copyOf(wcs);
         setChanged();
     }
 
-    /** Whether the sign shows any WC. */
     boolean linked() {
         return !wcs.isEmpty();
     }
 
-    /** Put up by hand: it shows every WC whose sign is round it. */
     void link() {
         if (level == null) {
             return;
@@ -59,7 +47,6 @@ public class OverheadWcSignBlockEntity extends BlockEntity {
     }
 
     void tick() {
-        // Each sign reads on a tick of its own, as the WC signs look on theirs.
         if (!(level instanceof ServerLevel server) || Math.floorMod(server.getGameTime() + worldPosition.hashCode(), LOOK_TICKS) != 0) {
             return;
         }
@@ -71,7 +58,6 @@ public class OverheadWcSignBlockEntity extends BlockEntity {
         boolean free = false;
         for (BlockPos offset : wcs) {
             BlockPos at = worldPosition.offset(offset);
-            // Never load a chunk just to read a sign in it; a WC whose sign is gone is shown no more.
             BlockState wc = server.isLoaded(at) ? server.getBlockState(at) : null;
             if (wc == null || !(wc.getBlock() instanceof WcSignBlock)) {
                 continue;

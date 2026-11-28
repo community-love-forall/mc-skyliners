@@ -5,11 +5,6 @@ import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * What the coffee machine brews: an espresso, or one of the milk drinks, a cappuccino or a mocha, for which it froths
- * the milk with steam after pouring the coffee; or for children a babycino, frothed milk and no coffee at all. Its name
- * is the drink's in the block state, the advancement's criterion and the screen's lang keys.
- */
 public enum CoffeeDrink implements StringRepresentable {
     ESPRESSO(true, false),
     CAPPUCCINO(true, true),
@@ -24,17 +19,14 @@ public enum CoffeeDrink implements StringRepresentable {
         this.milk = milk;
     }
 
-    /** Whether the beans are ground and coffee poured for it: all but the babycino, and only those count for Barista. */
     public boolean coffee() {
         return coffee;
     }
 
-    /** Whether the milk is frothed for it, once any coffee is in. */
     public boolean milk() {
         return milk;
     }
 
-    /** The drink in its cup, to hand out. */
     public ItemStack cup() {
         return switch (this) {
             case ESPRESSO -> new ItemStack(SkylinersRegistry.ESPRESSO.get());

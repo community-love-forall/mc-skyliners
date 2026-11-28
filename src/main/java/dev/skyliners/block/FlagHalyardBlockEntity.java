@@ -19,72 +19,55 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A flag halyard's block entity: the banner flown as the ship's colours, if any, and when it was hoisted, so every
- * client sees it rise up the staff together and knows when it is closed up at the top. Kept track of on the clients
- * too, so a zeppelin's fins are painted with the colours flown over its Sky Deck.
- */
 public class FlagHalyardBlockEntity extends BlockEntity {
     private static final Loaded<FlagHalyardBlockEntity> LOADED = new Loaded<>(FlagHalyardBlockEntity.class, true);
-    /** How long the colours take to run up the staff, in ticks. */
     public static final int HOIST_TICKS = 40;
 
     private ItemStack banner = ItemStack.EMPTY;
-    /** The game time the colours were hoisted at; long ago for colours flown before it was kept. */
     private long hoisted;
 
     public FlagHalyardBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.FLAG_HALYARD_ENTITY.get(), pos, state);
     }
 
-    /** The halyards loaded in a level, on the server or on this client. */
     public static List<FlagHalyardBlockEntity> loaded(Level level) {
         return LOADED.in(level);
     }
 
-    /** Whether colours are bent on, rising or flying. */
     public boolean flying() {
         return !banner.isEmpty();
     }
 
-    /** The colours' banner, a copy of it; empty for none. */
     public ItemStack colours() {
         return banner.copy();
     }
 
-    /** The colours' banner's base colour. */
     public DyeColor base() {
         return banner.getItem() instanceof BannerItem item ? item.getColor() : DyeColor.WHITE;
     }
 
-    /** The patterns laid on the colours' banner, bottom first. */
     public BannerPatternLayers patterns() {
         return banner.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY);
     }
 
-    /** How far up the staff the colours have run at a time, 0 at its foot to 1 closed up at its top. */
     public float hoist(double time) {
         return (float) Math.min(1, (time - hoisted) / HOIST_TICKS);
     }
 
-    /** How many ticks the colours have still to rise before they are closed up at the top. */
     public long hoistLeft() {
         return level == null ? 0 : Math.max(0, hoisted + HOIST_TICKS - level.getGameTime());
     }
 
-    /** Whether colours fly closed up at the top of the staff. */
     public boolean closedUp() {
         return flying() && hoistLeft() == 0;
     }
 
-    /** Bends one of a stack of banners on and runs it up the staff. */
     void hoist(ItemStack banners) {
         banner = banners.copyWithCount(1);
         hoisted = level == null ? 0 : level.getGameTime();
         changed();
     }
 
-    /** Strikes the colours: the banner, taken down. */
     ItemStack strike() {
         ItemStack struck = banner;
         banner = ItemStack.EMPTY;

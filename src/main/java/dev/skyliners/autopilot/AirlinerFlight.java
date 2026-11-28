@@ -5,14 +5,7 @@ import dev.skyliners.compat.SableFlight;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
-/**
- * The airliner in her autopilot's hands (see {@link CraftFlight}): the craft the autopilot was first made for, whose
- * flying, from her take-off roll to her landing on a runway near a pin, is still the autopilot's own (see
- * {@link AutopilotBlockEntity#airlinerTick}). She is assembled by her own Physics Assembler, and her wheels count her
- * height over the ground only as far as her gear is down.
- */
 final class AirlinerFlight extends CraftFlight {
-    /** Flown by hand, her engines wind up to what her thrust levers ask (see {@link AutopilotBlockEntity#spools}). */
     @Override
     boolean followsLevers() {
         return true;
@@ -28,7 +21,6 @@ final class AirlinerFlight extends CraftFlight {
         return false;
     }
 
-    /** Never said: an airliner is always wired, its relays and controls laid with it. */
     @Override
     String unwiredKey() {
         return "message.skyliners.autopilot.not_assembled";

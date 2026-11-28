@@ -18,12 +18,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * What a transponder shows on the maps: its picture and its colour, picked on its panel (see
- * {@link TransponderBlock}). Loaded on the server, it is kept track of (see {@link Transponders}): standing on the
- * ground, it is kept in the dimension's saved data, to show on the maps from anywhere; aboard an assembled airliner, it
- * is shown where the airliner flies for as long as it is loaded.
- */
 public class TransponderBlockEntity extends BlockEntity {
     private MarkerIcon icon = MarkerIcon.FLAG;
     private MarkerColour colour = MarkerColour.RED;
@@ -40,7 +34,6 @@ public class TransponderBlockEntity extends BlockEntity {
         return colour;
     }
 
-    /** Shows it by another picture and colour, on the maps and on its own face. */
     public void show(MarkerIcon icon, MarkerColour colour) {
         this.icon = icon;
         this.colour = colour;
@@ -51,7 +44,6 @@ public class TransponderBlockEntity extends BlockEntity {
         }
     }
 
-    /** Whether it is aboard an assembled airliner, flying with it. */
     public boolean airborne() {
         return level != null && SableFlight.aboard(level, Vec3.atCenterOf(worldPosition));
     }

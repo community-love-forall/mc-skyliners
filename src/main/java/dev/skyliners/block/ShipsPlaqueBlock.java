@@ -17,15 +17,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A ship's brass plaque, on the wall of a zeppelin's control car: blank until the zeppelin is christened, then
- * engraved with the name she was given and her crest, the ship's colours flown when the bottle broke (see the
- * {@code Christening}), which it keeps for her, so her flanks are painted with them (see the client's
- * {@code ChristeningPaint}). FACING is the way its face looks.
- */
 public class ShipsPlaqueBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<ShipsPlaqueBlock> CODEC = simpleCodec(ShipsPlaqueBlock::new);
-    /** How thick the plaque is, in sixteenths of a block, standing at the back of its block. */
     public static final int THICKNESS = 1;
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(1, 3, 16 - THICKNESS, 15, 13, 16),
@@ -49,7 +42,6 @@ public class ShipsPlaqueBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING);
     }
 
-    /** Put up by hand only on a wall, its face looking out from it: set down on a floor, it stood in the air. */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext context) {

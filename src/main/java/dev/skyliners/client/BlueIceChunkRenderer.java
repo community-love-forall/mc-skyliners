@@ -13,12 +13,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
-/** A chunk of blue ice falling: the lump of lav ice it lands as, tumbling as it goes. */
 public class BlueIceChunkRenderer extends EntityRenderer<BlueIceChunk> {
-    /** How fast it tumbles, in degrees a tick, about the upright and about a level axis. */
     private static final float SPIN = 17;
     private static final float TUMBLE = 11;
-    /** The lump's middle in its block model, in blocks above the block's floor: what it tumbles about. */
     private static final float LUMP_MIDDLE = 0.25F;
 
     private final BlockRenderDispatcher blocks;

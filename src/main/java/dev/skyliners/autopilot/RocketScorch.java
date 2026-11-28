@@ -16,34 +16,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A rocket's engines scorching the ground under her: while they blaze close over it, lifting off or coming in to land,
- * the grass round under her is burnt off a spot at a time, bare coarse earth left close under her engines and plain
- * earth farther out, as wide as she is built and a little wider, and the plants and snow on it go with it. So a pad of
- * scorched earth is left where she stood. Only grassy ground is scorched (grass, mycelium, podzol, moss and paths),
- * never stone, sand or anything built; the server config's {@code rocket.scorch} leaves it out. In the world, not
- * aboard her: her own blocks are in her plot.
- */
 final class RocketScorch {
-    /** How high over the ground her foot may be for her lit engines to scorch it, in blocks. */
     private static final double SCORCH_UNDER = 12;
-    /** How many spots under her a tick are scorched: enough to bare the whole pad over a landing's last few seconds. */
     private static final int TRIES = 8;
-    /** How far out from under her middle the ground is scorched, as a share of her body's widest radius. */
     private static final double SPREAD = 1.5;
-    /** How far out the ground is burnt to coarse earth, as a share of how far it is scorched at all: plain beyond. */
     private static final double CHARRED = 0.6;
-    /** The grassy ground her engines burn bare. */
     private static final Set<Block> GRASSY = Set.of(Blocks.GRASS_BLOCK, Blocks.MYCELIUM, Blocks.PODZOL, Blocks.MOSS_BLOCK, Blocks.DIRT_PATH);
 
     private RocketScorch() {
     }
 
-    /**
-     * Each tick of an assembled rocket's: a few spots of the ground round under her scorched while her lit engines are
-     * close over it, given her radio altitude, how far under her middle her foot is, in blocks, and her engines' share
-     * of full thrust.
-     */
     static void tick(ServerLevel level, SableFlight.State flight, double radio, int footBelow, double thrust) {
         if (!SkylinersConfig.ROCKET_SCORCH.get() || thrust <= 0 || radio >= SCORCH_UNDER) {
             return;
@@ -59,10 +41,6 @@ final class RocketScorch {
         }
     }
 
-    /**
-     * The ground scorched at a spot, given the open block over its top: a plant or snow there burnt away, and grassy
-     * ground under it burnt to earth, coarse if charred, with a puff of smoke.
-     */
     private static void scorch(ServerLevel level, BlockPos over, boolean charred) {
         BlockState on = level.getBlockState(over);
         if (on.getBlock() instanceof BushBlock || on.getBlock() instanceof SnowLayerBlock) {

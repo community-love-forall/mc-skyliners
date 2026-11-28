@@ -12,17 +12,9 @@ import net.minecraft.sounds.SoundEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 
-/**
- * How long one of the mod's own spoken sounds runs, in ticks, read once from its Ogg Vorbis file among the mod's
- * resources (its file named as the sound is, as all of them are): the sample its last page ends on, over the sample
- * rate its header gives. The flight deck's voice holds the floor for as long as each one really runs (see
- * {@link Airtime}), so whatever waits for it waits no longer than it must, on a dedicated server too.
- */
 public final class VoiceLength {
-    /** An Ogg page's capture pattern, and the start of a Vorbis stream's identification header. */
     private static final byte[] PAGE = "OggS".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] IDENTIFICATION = "\u0001vorbis".getBytes(StandardCharsets.US_ASCII);
-    /** Where the sample rate lies in the identification header, and where the sample position lies in a page's. */
     private static final int RATE_AT = 12;
     private static final int POSITION_AT = 6;
     private static final int UNKNOWN = -1;
@@ -31,7 +23,6 @@ public final class VoiceLength {
     private VoiceLength() {
     }
 
-    /** How long a sound runs, in ticks, rounded up; the fallback for one whose file cannot be read. */
     public static int ticks(Holder<SoundEvent> sound, int fallback) {
         int ticks = LENGTHS.computeIfAbsent(sound.value().getLocation(), VoiceLength::read);
         return ticks == UNKNOWN ? fallback : ticks;
@@ -50,7 +41,6 @@ public final class VoiceLength {
         }
     }
 
-    /** How long Ogg Vorbis data runs, in ticks, rounded up; {@link #UNKNOWN} for data that is not that. */
     static int length(byte[] ogg) {
         int header = find(ogg, IDENTIFICATION, 0);
         int last = -1;
@@ -65,7 +55,6 @@ public final class VoiceLength {
         return rate > 0 && samples > 0 ? (int) Math.ceil(samples * 20.0 / rate) : UNKNOWN;
     }
 
-    /** Where a run of bytes first comes in data from a place on, or -1 for nowhere. */
     private static int find(byte[] data, byte[] run, int from) {
         for (int at = from; at + run.length <= data.length; at++) {
             if (startsAt(data, run, at)) {
@@ -84,7 +73,6 @@ public final class VoiceLength {
         return true;
     }
 
-    /** A whole number of so many bytes in data, least significant first. */
     private static long littleEndian(byte[] data, int at, int bytes) {
         long value = 0;
         for (int k = bytes - 1; k >= 0; k--) {

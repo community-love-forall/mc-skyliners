@@ -23,25 +23,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A benchtop sample centrifuge on the lab's counters: a squat white drum with a round window in its lid over the rotor,
- * its sample tubes in six colours, and on its front a dial and a lamp. Used while it stands still, it spins up with a
- * rising whir, the tubes blurring into a spinning disc behind the window and its lamp turning amber (SPINNING), and a
- * few seconds later spins down and stops with a ding, its lamp green again. Used while it spins, it beeps. The server
- * times the spin with a scheduled tick, set again if it was lost, as when the rocket was moved. FACING is the way its
- * front looks.
- */
 public class SampleCentrifugeBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<SampleCentrifugeBlock> CODEC = simpleCodec(SampleCentrifugeBlock::new);
     public static final BooleanProperty SPINNING = BooleanProperty.create("spinning");
-    /** How long a spin lasts, in ticks, as long as its whir (see tools/generate_sounds.mjs). */
     private static final int SPIN_TICKS = 80;
-    /** How brightly its lamp glows while it spins, in light levels: a small amber light. */
     public static final int SPIN_GLOW = 3;
-    /** The beep of its button while it is busy, quiet and high as a touch panel's. */
     private static final float BEEP_VOLUME = 0.5F;
     private static final float BEEP_PITCH = 1.6F;
-    /** The drum and its lid, and the dial on its front, drawn facing north. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Block.box(2, 0, 2, 14, 7.5, 14));
 
     public SampleCentrifugeBlock(Properties properties) {
@@ -59,7 +47,6 @@ public class SampleCentrifugeBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, SPINNING);
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -70,7 +57,6 @@ public class SampleCentrifugeBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** Standing still, it spins up; spinning, it beeps, its spin over at once if its tick was lost. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level instanceof ServerLevel server)) {
@@ -87,7 +73,6 @@ public class SampleCentrifugeBlock extends HorizontalDirectionalBlock {
         return InteractionResult.CONSUME;
     }
 
-    /** The spin is over: it stops, with a ding. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(SPINNING)) {

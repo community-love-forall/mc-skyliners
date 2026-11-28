@@ -26,18 +26,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * An evacuation slide's control, set into the cabin wall beside a passenger door: a red panel in a yellow frame showing
- * someone sliding down a slide, so it needs no reading, with a red handle on it, up while the slide is packed and
- * pulled down once it is out, a green lamp lit beside it. It faces into the cabin (FACING); only that face works it, so
- * from outside it is plain skin. Pulling the handle brings the slide out, the door opening first; pulling it again
- * sends it away (see {@link SlideControlBlockEntity}). Broken, it takes its slide away with it. Put up by hand next to a
- * plug door, it serves that door.
- */
 public class SlideControlBlock extends BaseEntityBlock {
     private static final MapCodec<SlideControlBlock> CODEC = simpleCodec(SlideControlBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
-    /** Whether the handle is pulled: the slide out or coming out. */
     public static final BooleanProperty DEPLOYED = BooleanProperty.create("deployed");
 
     public SlideControlBlock(Properties properties) {
@@ -60,13 +51,11 @@ public class SlideControlBlock extends BaseEntityBlock {
         return RenderShape.MODEL;
     }
 
-    /** Its panel faces whoever puts it up. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
-    /** Put up by hand, it serves the plug door nearest it. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
@@ -75,7 +64,6 @@ public class SlideControlBlock extends BaseEntityBlock {
         }
     }
 
-    /** Only its panel, inside the cabin, works it; from outside it is the hull's skin. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (hit.getDirection() != state.getValue(FACING)) {
@@ -87,10 +75,6 @@ public class SlideControlBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * Taken apart on purpose, it takes its slide away at once, steps and all; not when it is only moved, as Sable moves
-     * it into an assembled airliner's plot and back.
-     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!level.isClientSide && !movedByPiston && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SlideControlBlockEntity slide) {
@@ -115,7 +99,6 @@ public class SlideControlBlock extends BaseEntityBlock {
         return new SlideControlBlockEntity(pos, state);
     }
 
-    /** The server runs the slide; every client runs the same clock, to draw it moving in between. */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {

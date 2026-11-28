@@ -10,17 +10,11 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A touch on a lift panel carried in a cabin. Create hands it over by the block touched only, so the server traces the
- * player's look again, into the cabin's own frame, to find where on the panel's face it landed; from there it is a
- * touch as on a panel beside a landing (see {@link LiftPanelBlock#touch}).
- */
 public class LiftPanelInteraction extends MovingInteractionBehaviour {
     @Override
     public boolean handlePlayerInteraction(Player player, InteractionHand hand, BlockPos localPos, AbstractContraptionEntity cabin) {
         StructureTemplate.StructureBlockInfo info = cabin.getContraption().getBlocks().get(localPos);
         if (player.level().isClientSide || info == null) {
-            // On the client, the touch goes on to the server.
             return true;
         }
         BlockState state = info.state();

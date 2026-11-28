@@ -19,38 +19,16 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The galley and mess, its kitchen at her back and its dining room at her front. The galley's units curve round her
- * back wall either side of its window, worktops and stowage, an oven in the middle of each run and a coffee machine at
- * its end, facing in, and toward the window's end of her right's run the fridge, stocked; out to either side a pass of
- * worktops parts the kitchen from the dining room, bar stools before it, a shelf of jars on it and a cake or a pot of
- * tulips beside them; and where the kitchen is roomy an island stands in it. At her front right a long communal table
- * runs out from the way in, its chairs every which kind and colour, armchairs, stools and a bean bag, a few left out;
- * at her front left a smaller table with its own odd set of chairs. A halo light hangs over each table.
- */
 final class RocketMess extends RocketRoom {
-    /** Her galley and mess's story, from the entry story up. */
     static final int STORY = 2;
-    /** How far in from the skin's inside the galley's units stand, in blocks. */
     private static final double GALLEY_IN = 2.5;
-    /** The galley's two runs, either side of the back window: from and to how far round from her front, in degrees. */
     private static final double[][] RUNS = {{118, 170}, {190, 242}};
-    /** How far along toward her back the pass stands, in blocks, its stools in front of it toward her front. */
     private static final int PASS_ALONG = 1;
-    /** How far out toward her side the long table begins, in blocks: beside the way in from the lift. */
     private static final int TABLE_FROM = 2;
-    /**
-     * How long the room's corner is out from the walkway, in blocks, from which the long table runs along the corner's
-     * middle; in a smaller room it runs a block nearer the walkway, where its far side's chairs still have room.
-     */
     private static final int TABLE_ROOMY = 3;
-    /** How many worktops long the island is. */
     private static final int ISLAND = 3;
-    /** One in how many places at the long table has no chair. */
     private static final int EMPTY_PLACES = 5;
-    /** The armchairs' colours, a chair's picked at random. */
     private static final DyeColor[] CHAIRS = {DyeColor.BLUE, DyeColor.RED, DyeColor.ORANGE, DyeColor.GREEN, DyeColor.LIGHT_BLUE, DyeColor.YELLOW};
-    /** How a chair is picked: one in so many a stool, one in so many a bean bag, the rest armchairs. */
     private static final int CHAIR_KINDS = 6;
 
     RocketMess(RocketLayout layout) {
@@ -74,11 +52,6 @@ final class RocketMess extends RocketRoom {
         table(RocketQuarter.FRONT_LEFT, y, corner, random);
     }
 
-    /**
-     * A run of galley units round the back wall between two angles, an oven in its middle, a coffee machine on it, and
-     * where asked, the fridge, stocked, in the last unit toward the window that has room for it (see
-     * {@link GalleyFridgeBlock}).
-     */
     private void galley(int y, double from, double to, boolean fridge) {
         List<BlockPos> run = run(y, wall() - GALLEY_IN, from, to);
         int fridgeUnit = fridge ? fridgeUnit(run, y) : -1;
@@ -98,10 +71,6 @@ final class RocketMess extends RocketRoom {
         }
     }
 
-    /**
-     * Which unit of a run the fridge takes: the last free one counting back from the window's end, the oven's apart;
-     * -1 for none.
-     */
     private int fridgeUnit(List<BlockPos> run, int y) {
         for (int unit = run.size() - 1; unit >= 0; unit--) {
             BlockPos at = run.get(unit);
@@ -112,24 +81,18 @@ final class RocketMess extends RocketRoom {
         return -1;
     }
 
-    /** The fridge at a block of the galley, facing the way given, stocked once it stands. */
     private void fridge(BlockPos at, Direction facing) {
         if (put(at.getX(), at.getY(), at.getZ(), SkylinersRegistry.GALLEY_FRIDGE.get().defaultBlockState().setValue(GalleyFridgeBlock.FACING, facing))) {
             layout.fit(at, RocketMess::stockFridge);
         }
     }
 
-    /** The fridge stocked as the blueprint stocks it. */
     private static void stockFridge(BlockEntity blockEntity, Rotation rotation) {
         if (blockEntity instanceof GalleyFridgeBlockEntity fridge) {
             fridge.stock();
         }
     }
 
-    /**
-     * The pass out toward her side from the walkway, worktops facing the dining room with a bar stool before every
-     * other one; on it a shelf of jars at its outer end and the treat given on another.
-     */
     private void pass(RocketQuarter quarter, int y, int reach, BlockState treat, RandomSource random) {
         BlockState worktop = SkylinersRegistry.GALLEY_WORKTOP.get().defaultBlockState().setValue(GalleyUnitBlock.FACING, Direction.NORTH);
         List<Integer> laid = new ArrayList<>();
@@ -153,7 +116,6 @@ final class RocketMess extends RocketRoom {
         }
     }
 
-    /** A kitchen island of worktops in the middle of a roomy kitchen's corner, facing the pass. */
     private void island(RocketQuarter quarter, int y, int corner) {
         int middle = RocketQuarter.middle(corner);
         BlockState worktop = SkylinersRegistry.GALLEY_WORKTOP.get().defaultBlockState().setValue(GalleyUnitBlock.FACING, Direction.NORTH);
@@ -162,11 +124,6 @@ final class RocketMess extends RocketRoom {
         }
     }
 
-    /**
-     * The long communal table, low tables end to end out from beside the way in along the quarter's middle, as far as
-     * leaves a place at its far end; a chair at most places either side of it, and one at its end; a halo light over
-     * it.
-     */
     private void longTable(RocketQuarter quarter, int y, int corner, RandomSource random) {
         int along = RocketQuarter.middle(corner) - (corner - RocketQuarter.INNER >= TABLE_ROOMY ? 0 : 1);
         int last = TABLE_FROM;
@@ -186,7 +143,6 @@ final class RocketMess extends RocketRoom {
         pendant(quarter.x((TABLE_FROM + last) / 2), quarter.z(along), WARM_LIGHT);
     }
 
-    /** The places either side of the long table at a block of it, each with a chair unless it is one left without. */
     private void places(RocketQuarter quarter, int across, int along, RandomSource random) {
         int y = floor() + 1;
         if (random.nextInt(EMPTY_PLACES) > 0) {
@@ -197,10 +153,6 @@ final class RocketMess extends RocketRoom {
         }
     }
 
-    /**
-     * A smaller table in the middle of a quarter's corner, an odd chair on each side of it that has room, a halo light
-     * over it.
-     */
     private void table(RocketQuarter quarter, int y, int corner, RandomSource random) {
         int middle = RocketQuarter.middle(corner);
         if (!put(quarter.x(middle), y, quarter.z(middle), SkylinersRegistry.LOUNGE_TABLE.get().defaultBlockState())) {
@@ -215,9 +167,6 @@ final class RocketMess extends RocketRoom {
         pendant(quarter.x(middle), quarter.z(middle), WARM_LIGHT);
     }
 
-    /**
-     * A chair of a kind picked at random, facing the way given: now and then a stool or a bean bag, else an armchair.
-     */
     private void chair(int x, int y, int z, Direction facing, RandomSource random) {
         int kind = random.nextInt(CHAIR_KINDS);
         if (kind == 0) {

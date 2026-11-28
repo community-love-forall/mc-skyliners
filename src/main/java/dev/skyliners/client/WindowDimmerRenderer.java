@@ -9,17 +9,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Draws a window dimmer (see {@link WindowDimmerBlock}) over its face (see {@link WideScreenFace}), its four oval
- * windows as the cockpit's LED console draws its own (see {@link LedControlsArt#windowDimmer}), the one the crosshair
- * rests on lit up as on every touch panel (see {@link TouchPanelArt}). Only drawn with the camera in front of it, as
- * its face is seen from the front alone.
- */
 public class WindowDimmerRenderer implements BlockEntityRenderer<WindowDimmerBlockEntity> {
-    /**
-     * How far in front of the middle of its block the camera must be, toward the way it faces, for its face to show, in
-     * blocks: upright, the front of the slim screen; tilted under a ceiling, its face looks down past the block's back.
-     */
     private static final double UPRIGHT_FACE = -0.5 + WideScreenBlock.DEPTH / 16.0;
     private static final double TILTED_FACE = -0.5;
 

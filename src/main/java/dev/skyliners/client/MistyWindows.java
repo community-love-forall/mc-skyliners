@@ -30,45 +30,22 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3d;
 
-/**
- * Breath on the glass: aboard a zeppelin, her promenade windows mist over on the inside while she flies through cloud
- * or rain, a pale film over the glass, and clear again once she is out of it. Holding use with an empty hand on a
- * misted pane draws on it with a finger, wiping lines of clear glass through the mist, which mists over again within
- * half a minute. Only on this client: each player's breath and drawing are their own, as on a real window. The panes
- * near the player are looked for now and then among the zeppelin's blocks, and only those are misted.
- */
 public final class MistyWindows {
-    /** How often the panes near the player are looked for, in ticks, and how far round them, in blocks. */
     private static final int LOOK_TICKS = 10;
     private static final int REACH = 12;
-    /** How many pixels a pane's mist is across and up. */
     private static final int PIXELS = 16;
-    /** How fast the mist comes and goes, a share of its thickest a tick: some five seconds. */
     private static final float MISTING = 0.01F;
-    /** How thick the mist is at its thickest, as its opacity, and its pale grey. */
     private static final float THICKEST = 0.6F;
     private static final int MIST = 0xDCE4E8;
-    /** How long a wiped line takes to mist over again, in ticks. */
     private static final int MISTS_OVER = 600;
-    /** How wide a finger's line is, in pixels either side of where it touches. */
     private static final double FINGER = 0.8;
-    /**
-     * How far the finger must move, in blocks, for its squeak on the wet glass to be heard, how often at most, in
-     * ticks, and how loud.
-     */
     private static final double SQUEAKS_AFTER = 0.08;
     private static final int SQUEAK_TICKS = 4;
     private static final float SQUEAK_VOLUME = 0.35F;
-    /**
-     * How far above and below the cloud layer's bottom she must be to be in cloud, in blocks, and how much rain there
-     * must be.
-     */
     private static final double CLOUD_DEPTH = 5;
     private static final float RAINING = 0.2F;
-    /** How far into the zeppelin off the glass the mist is drawn, in blocks, so it never flickers into it. */
     private static final double OFF_THE_GLASS = 0.01;
 
-    /** A pane of the promenade's glass: the way its inside faces, and when each of its pixels was last wiped. */
     private record Pane(Direction inside, long[] wiped) {
         float clear(int pixel, long now) {
             long since = now - wiped[pixel];
@@ -78,14 +55,12 @@ public final class MistyWindows {
 
     private static final Map<BlockPos, Pane> PANES = new HashMap<>();
     private static float mist;
-    /** Where the finger last touched, among the zeppelin's blocks, so a line is drawn on from it; null when lifted. */
     @Nullable
     private static Vec3 lastTouch;
 
     private MistyWindows() {
     }
 
-    /** Once a tick: the mist coming or going, the panes near the player looked for now and then, and the finger. */
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -103,7 +78,6 @@ public final class MistyWindows {
         draw(minecraft, level);
     }
 
-    /** Whether she is in cloud or rain where the player is. */
     private static boolean misty(ClientLevel level, LocalPlayer player) {
         float clouds = level.effects().getCloudHeight();
         if (!Float.isNaN(clouds) && Math.abs(player.getY() - clouds) <= CLOUD_DEPTH) {
@@ -113,10 +87,6 @@ public final class MistyWindows {
         return level.getRainLevel(1) >= RAINING && level.getBiome(at).value().getPrecipitationAt(at) == Biome.Precipitation.RAIN;
     }
 
-    /**
-     * The promenade's panes within reach of the player, among the zeppelin's blocks, each with the way its inside faces:
-     * toward her middle. Those still near keep what was drawn on them.
-     */
     private static void look(ClientLevel level, LocalPlayer player, AutopilotBlockEntity zeppelin) {
         SableClient.Frame frame = SableClient.frame(zeppelin);
         SableClient.Around around = SableClient.around(level, player.getEyePosition(), 1).stream().findFirst().orElse(null);
@@ -136,7 +106,6 @@ public final class MistyWindows {
         PANES.keySet().retainAll(near);
     }
 
-    /** The way from a pane toward the zeppelin's middle, across her; null on her middle itself. */
     @Nullable
     private static Direction inside(SableClient.Frame frame, BlockPos pos) {
         Direction across = frame.nose().getClockWise();
@@ -144,7 +113,6 @@ public final class MistyWindows {
         return Math.abs(off) < 1 ? null : off > 0 ? across.getOpposite() : across;
     }
 
-    /** A finger drawing on a misted pane while use is held with an empty hand, a line on from where it last touched. */
     private static void draw(Minecraft minecraft, ClientLevel level) {
         HitResult hit = minecraft.hitResult;
         boolean drawing = mist > 0.3F && minecraft.options.keyUse.isDown() && minecraft.player.getMainHandItem().isEmpty()
@@ -164,8 +132,6 @@ public final class MistyWindows {
             wipe(touch.getBlockPos(), pane, from.lerp(touch.getLocation(), step / (double) PIXELS), level.getGameTime());
         }
         if (from.distanceTo(touch.getLocation()) >= SQUEAKS_AFTER && level.getGameTime() % SQUEAK_TICKS == 0) {
-            // At the player, who draws within arm's reach: aboard, the pane's place is among her blocks in Sable's
-            // plot.
             LocalPlayer player = minecraft.player;
             level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(), SkylinersRegistry.GLASS_SQUEAK.get(), SoundSource.PLAYERS,
                 SQUEAK_VOLUME, 0.9F + level.random.nextFloat() * 0.2F, false);
@@ -173,7 +139,6 @@ public final class MistyWindows {
         lastTouch = touch.getLocation();
     }
 
-    /** The pixels of a pane within a finger's width of a point on it wiped clear now. */
     private static void wipe(BlockPos pos, Pane pane, Vec3 point, long now) {
         double u = across(pane.inside(), point.subtract(Vec3.atLowerCornerOf(pos))) * PIXELS;
         double v = (point.y - pos.getY()) * PIXELS;
@@ -184,7 +149,6 @@ public final class MistyWindows {
         }
     }
 
-    /** How far across a pane's face a point within its block lies, from 0 to 1, along the face's level edge. */
     private static double across(Direction inside, Vec3 within) {
         return inside.getAxis() == Direction.Axis.X ? within.z : within.x;
     }
@@ -194,7 +158,6 @@ public final class MistyWindows {
         mist = 0;
     }
 
-    /** After the translucent blocks are drawn: every misted pane's film, row by row, the wiped pixels left clear. */
     public static void stage(RenderLevelStageEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || level == null || mist <= 0 || PANES.isEmpty()) {
@@ -211,7 +174,6 @@ public final class MistyWindows {
         buffers.endBatch(type);
     }
 
-    /** One pane's mist: each row's pixels alike in clearness drawn as one strip. */
     private static void film(VertexConsumer consumer, PoseStack.Pose pose, Vec3 camera, ClientLevel level, BlockPos pos, Pane pane, long now,
                              float partialTick) {
         SableClient.Placing placing = SableClient.placing(Vec3.atCenterOf(pos), partialTick);
@@ -224,7 +186,6 @@ public final class MistyWindows {
         }
     }
 
-    /** One row of a pane's mist: its pixels alike in clearness side by side drawn as one strip. */
     private static void row(VertexConsumer consumer, PoseStack.Pose pose, Vec3 camera, SableClient.Placing placing, BlockPos pos, Pane pane, int row,
                             long now, int light) {
         int start = 0;
@@ -236,7 +197,6 @@ public final class MistyWindows {
         }
     }
 
-    /** A strip of a pane's mist, a row of its pixels from one across to another, so thick. */
     private static void strip(VertexConsumer consumer, PoseStack.Pose pose, Vec3 camera, SableClient.Placing placing, BlockPos pos, Pane pane,
                               int row, int from, int to, float thickness, int light) {
         if (thickness <= 0) {
@@ -251,7 +211,6 @@ public final class MistyWindows {
         corner(consumer, pose, camera, placing, pos, pane.inside(), from / (double) PIXELS, top, colour, light);
     }
 
-    /** A corner of the mist on a pane's inside face, so far across and up it, placed in the world as she is drawn. */
     private static void corner(VertexConsumer consumer, PoseStack.Pose pose, Vec3 camera, SableClient.Placing placing, BlockPos pos, Direction inside,
                                double across, double up, int colour, int light) {
         double face = inside.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 + OFF_THE_GLASS : -OFF_THE_GLASS;

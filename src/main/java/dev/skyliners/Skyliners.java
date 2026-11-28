@@ -113,12 +113,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/**
- * An A380-style double-deck airliner, big enough to build in. A blueprint lays the whole airframe down in one go: a
- * single hollow hull with a cabin floor over a cargo hold, a few doors, wings, tail, engines and landing gear. With
- * Create Aeronautics and Create Propulsion installed its wings lift, its engines push and a Physics Assembler waits
- * in the cockpit to turn it into a flying contraption.
- */
 @Mod(Skyliners.MOD_ID)
 public final class Skyliners {
     public static final String MOD_ID = "skyliners";
@@ -130,7 +124,6 @@ public final class Skyliners {
         modEventBus.addListener(Skyliners::onRegisterPayloads);
         modEventBus.addListener(Tardigrade::onAttributes);
         modEventBus.addListener(Spookie::onAttributes);
-        // A lift panel carried in an elevator's cabin is touched through Create, which only knows blocks it is told of.
         modEventBus.addListener(FMLCommonSetupEvent.class, event -> event.enqueueWork(
             () -> MovingInteractionBehaviour.REGISTRY.register(SkylinersRegistry.LIFT_PANEL.get(), new LiftPanelInteraction())));
         NeoForge.EVENT_BUS.addListener(AirlinerSpawnGuard::onSpawnPlacementCheck);
@@ -161,7 +154,6 @@ public final class Skyliners {
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> SpaceRocks.forget());
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> SpaceRocks.stopping(event.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> SpaceRocks.tick(event.getServer()));
-        // Last, so a placement another mod turned down is not marked.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, HandPlaced::onPlace);
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, HandPlaced::onArrive);
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, HandPlaced::onArrive);
@@ -228,7 +220,6 @@ public final class Skyliners {
                 (payload, context) -> HandPlaced.told(context.player().level(), payload))
             .playToClient(DecompressionPush.TYPE, DecompressionPush.STREAM_CODEC,
                 (payload, context) -> context.player().push(payload.x(), payload.y(), payload.z()))
-            // Only ever handled on a client: the lambdas keep the client classes from loading anywhere else.
             .playToClient(TurbulencePayload.TYPE, TurbulencePayload.STREAM_CODEC,
                 (payload, context) -> CameraShake.turbulence(payload.strength(), payload.ticks()))
             .playToClient(AirPocketPayload.TYPE, AirPocketPayload.STREAM_CODEC,

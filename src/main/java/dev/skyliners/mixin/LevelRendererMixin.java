@@ -20,14 +20,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Keeps rain and snow out of ships (see {@link ShipWeather}). Sable draws an assembled airframe's blocks where she
- * flies, but the game still lets rain and snow fall down each column to the world's own highest block, which knows
- * nothing of hers, so it rained and snowed in her cabins and rooms. No hook reaches the height a column's rain falls to
- * short of drawing all of the game's rain over again: here the height read for each column, as the rain is drawn and as
- * it splashes, is raised to just over a ship's roof over it, and a splash is left out where it would land on the
- * freighter's canopy.
- */
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererMixin {
     @Shadow

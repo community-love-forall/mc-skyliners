@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** What is stowed in an overhead locker: two rows of a chest's slots, a cabin bag's worth. */
 public class OverheadBinBlockEntity extends RandomizableContainerBlockEntity {
     private static final int ROWS = 2;
 

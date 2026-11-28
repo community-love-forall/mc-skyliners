@@ -10,7 +10,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** A basketball in the hand: use it to throw it the way you look (see {@link Basketball}). */
 public class BasketballItem extends Item {
     public BasketballItem(Properties properties) {
         super(properties);

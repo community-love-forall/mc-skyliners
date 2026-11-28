@@ -8,11 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
-/**
- * The drop bay's screen: a dispenser's, its three by three slots in the middle under the title, with a picture either
- * side of them of what the bay does, for players who cannot read yet: the bay doors open under the belly and a care
- * package dropping out of them, then the package floating down under its parachute to the grass.
- */
 public class DropBayScreen extends AbstractContainerScreen<DropBayMenu> {
     private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "textures/gui/container/drop_bay.png");
 

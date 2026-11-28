@@ -7,14 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
-/**
- * The airliner's pilot seats in the rocket's cockpit, where her flight deck's plan puts them (see
- * {@link RocketFlightDeck}): the commander's on the left of the control head and the pilot's on its right, facing her
- * front with a sidestick at each outboard hand, every instrument within reach of whoever sits in them, to sit through
- * the countdown and the climb; jump seats behind them for the crew; and a row of launch seats at her back glass looking
- * out, without sticks. Only where both halves of a seat are free; the server config's {@code rocket.rooms} leaves them
- * out with her rooms.
- */
 final class RocketPilotSeats implements RocketPiece {
     private final RocketLayout layout;
 

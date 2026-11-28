@@ -2,22 +2,14 @@ import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Run from anywhere: node tools/generate_resources.mjs [vanilla-assets-dir]
-// Writes the blockstates, models, loot tables, tags, recipes and the English lang file. The airliner door and the
-// call button are vanilla's iron door and stone button retextured, so their files are derived from vanilla's: pass
-// the folder the Minecraft client resources jar (build/moddev/artifacts/*-client-extra-*.jar) is extracted to.
-// Without it those files are left as they are.
 const ROOT = fileURLToPath(new URL("../src/main/resources", import.meta.url));
 const VANILLA = process.argv[2];
 const withVanilla = VANILLA !== undefined && existsSync(VANILLA);
 if (!withVanilla) console.log("No vanilla assets given: leaving the door and call button files as they are");
 const ID = "skyliners";
-// How far a model drawn facing north is turned for each horizontal facing.
 const yRot = { north: 0, east: 90, south: 180, west: 270 };
-// How tall a module of the flight deck's centre console is, in pixels: ConsoleModule.HEIGHT.
 const CONSOLE_HEIGHT = 6;
 
-// The columns and rows of its texture the game gives a face with none of its own: taken from where it lies in its block.
 function defaultUv(side, [fromX, fromY, fromZ], [toX, toY, toZ]) {
   return {
     down: [fromX, 16 - toZ, toX, 16 - fromZ],
@@ -31,16 +23,12 @@ function defaultUv(side, [fromX, fromY, fromZ], [toX, toY, toZ]) {
 function offItsTexture(uv) {
   return Math.min(...uv) < 0 || Math.max(...uv) > 16;
 }
-// One way along a texture brought back onto it: by whole textures where that will do, as the same texture would carry
-// on in the block beyond; a span as long as the texture takes all of it, a little squeezed.
 function ontoTexture(from, to) {
   const span = to - from;
   if (span >= 16) return [0, 16];
   const start = Math.min(((from % 16) + 16) % 16, 16 - span);
   return [start, start + span].map((at) => Math.round(at * 1000) / 1000);
 }
-// A model with every face past its block given columns and rows on its texture. Going by where it lies, such a face
-// runs off its texture into whatever lies beside that in the atlas: a part above its block shows another block's colours.
 function facesOnTheirTextures(model) {
   const faceOnTexture = (element, side, face) => {
     const uv = defaultUv(side, element.from, element.to);
@@ -65,9 +53,6 @@ function write(path, value) {
   writeFileSync(file, (typeof value === "string" ? value : JSON.stringify(value, null, 2)) + "\n");
 }
 
-// Two faces of a model's boxes that lie in one plane, look the same way and overlap flicker through each other where
-// nothing covers them ("z-fighting"): the later box, as a rule the detail laid over the other, is stood out on that
-// side by PROUD, a twentieth of a pixel, so its face is drawn in front. Turned boxes are left as they are.
 const PROUD = 0.05;
 const FACE_AXES = { west: [0, -1], east: [0, 1], down: [1, -1], up: [1, 1], north: [2, -1], south: [2, 1] };
 function unfight(elements) {
@@ -78,7 +63,6 @@ function unfight(elements) {
     }
   }
 }
-// Stands a later box's faces out where they lie in the plane of an earlier box's like faces and overlap them, seen.
 function standOut(earlier, later, all) {
   for (const [face, [axis, sign]] of Object.entries(FACE_AXES)) {
     if (!earlier.faces[face] || !later.faces[face]) continue;
@@ -92,7 +76,6 @@ function standOut(earlier, later, all) {
     else later.from[axis] = plane - PROUD;
   }
 }
-// Whether a box fills the space just outside a face over all of a stretch of it, hiding it there.
 function hidden(all, axis, sign, plane, across, overlap) {
   return all.some((box) => {
     const outside = sign > 0 ? box.from[axis] <= plane + 1e-6 && box.to[axis] > plane + 0.01 : box.to[axis] >= plane - 1e-6 && box.from[axis] < plane - 0.01;
@@ -124,7 +107,6 @@ const cubes = {
   engine_grating: null,
   beach_sand: null,
 };
-// Cubes whose blockstate is written with their other models below, and cubes with faces of their own, written below.
 const OWN_BLOCKSTATES = new Set(["cabin_light", "flight_deck_stripe"]);
 const OWN_MODELS = new Set(["cabin_floor", "airframe_panel", "zeppelin_fabric", "flight_deck_stripe"]);
 for (const [name, renderType] of Object.entries(cubes)) {
@@ -149,9 +131,6 @@ for (const [name, renderType] of Object.entries(cubes)) {
   });
 }
 
-// The freighter's dimming glass (see DimmingGlassBlock): her canopy, cut to her hull's curve as the smoked glass is by the
-// mod's "shell" loader, its model for each darkness drawn with that darkness's glass, clear being the smoked glass; and,
-// lined, nothing at all, her canopy's lining drawing the whole canopy inside and out (see CanopyLiningRenderer).
 {
   const DIMS = [0, 1, 2, 3];
   for (const dim of DIMS) {
@@ -172,10 +151,6 @@ for (const [name, renderType] of Object.entries(cubes)) {
   cubes.dimming_glass = null;
 }
 
-// The freighter's deck robot (see DeckRobotBlock), our own design, drawn facing north: its body on three small wheels,
-// one ahead and two behind, a dark chassis plate and a white body with a teal band; and its head, a state the client's
-// DeckRobotRenderer draws turning about its neck at (8, 9, 8): a short neck, a teal and white head, a cyan visor across
-// its front lit full whatever the light round it, and a thin antenna.
 {
   const body = [
     solid([7, 0, 2.5], [9, 2, 4.5], "#dark"),
@@ -208,9 +183,6 @@ for (const [name, renderType] of Object.entries(cubes)) {
   dropsItself("deck_robot");
 }
 
-// The freighter's engine grille (see EngineGrilleBlock): a cube of its own texture for each of its glows, dark, idling and
-// at full, the glowing ones lit full whatever the light round them, as the cabin light glows at night; its item shows it
-// at full.
 {
   const GLOWS = ["", "_idle", "_full"];
   const glowing = Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, {
@@ -233,12 +205,6 @@ for (const [name, renderType] of Object.entries(cubes)) {
   cubes.engine_grille = null;
 }
 
-// The freighter's boarding ramp (see BoardingRamp): the invisible slopes its deck is walked on (see RampDeckBlock), and
-// those under its plate as it swings (see RampPlateBlock), only give the particles feet kick up off its plate; the ramp
-// lays and takes them up, so they have no item and drop nothing, light as the rest of her but no part of her frame (see
-// rampFittings). The panel at its head (see RampPanelBlock) is a board two sixteenths thick at the back of its block, as
-// the rover bay's panel is, its face in the colour of how the ramp stands, painted as the rover panel's is; only the
-// blueprint places it, so it has no item and drops nothing.
 {
   for (const name of rampFittings()) {
     write(`assets/${ID}/blockstates/${name}.json`, { variants: { "": { model: `${ID}:block/ramp_deck` } } });
@@ -266,10 +232,7 @@ for (const [name, renderType] of Object.entries(cubes)) {
   write(`assets/${ID}/blockstates/ramp_panel.json`, { variants });
   cubes.ramp_panel = null;
 }
-// Her ramp's call button, low on her starboard leg: a lit push-button, its amber cap showing her ramp let down.
 litButton("ramp_button");
-// The freighter's leg bays (see LegBayBlock), where each landing leg meets her belly: a block of riveted gunmetal
-// housing, its socket for the strut seen from below. Only the blueprint places one, so it has no item and drops nothing.
 {
   write(`assets/${ID}/models/block/leg_bay.json`, {
     parent: "minecraft:block/cube",
@@ -285,12 +248,7 @@ function rampFittings() {
   return ["ramp_deck", "ramp_plate"];
 }
 
-// The freighter's laser cannon (see LaserCannonBlock): its pedestal, a column of worn gunmetal plate on a flange banded
-// in hazard stripes up the middle of its block, with a drum on top, the flange's and the drum's tops each a ring of
-// bolts round a hub; its swivel and barrels drawn on the drum by LaserCannonRenderer, in the same plate; round, so the
-// same whichever way it faces; its item shows the pedestal.
 {
-  // A part of the pedestal, its sides of one texture, its top of another, whole over it, and its foot of the plate.
   const tier = (from, to, side, top) => ({
     from, to,
     faces: {
@@ -314,13 +272,6 @@ function rampFittings() {
   cubes.laser_cannon = null;
 }
 
-// The fleet's outside fittings (see HullFittingBlock), the freighter's dishes, masts, domes, fins, vents and grilles,
-// machinery, floodlights and light strips: each a model of its own for each way it is put up, drawn facing north, a
-// wall's against the south side of its block (see hullFittingModels), turned for each facing, unlit by the corner
-// darkening so a part past its block never draws black aboard. A satellite dish's mount is its block's model and its
-// dish a model of its own, drawn over it by SatelliteDishRenderer about the back of its hub, the big dish's three times
-// as big on heavier mounts; their items show the dish on its post. Fitted onto her hull, so breakable, and light as the
-// rest of her is (see FITTINGS); each drops itself.
 {
   const textures = {
     steel: `${ID}:block/hull_fitting_steel`, dark: `${ID}:block/hull_fitting_dark`, pipe: `${ID}:block/hull_pipe`,
@@ -357,8 +308,6 @@ function rampFittings() {
     });
   }
 }
-// The outside fittings, each [its name, its own textures, its models by mount]: on a floor, on a wall, under a ceiling,
-// and the satellite dish's dish.
 function hullFittingModels() {
   const glow = (from, to, texture, rotation) => {
     const element = solid(from, to, texture, rotation);
@@ -371,10 +320,8 @@ function hullFittingModels() {
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((side) => [side, { texture: faces[side] ?? faces.all }])),
   });
   const tilt = (origin, angle) => ({ origin, axis: "x", angle });
-  // A disc of a radius about the middle of a face looking north, between two depths, as three crossed boxes.
   const disc = (radius, z0, z1, faces) => [[1, 0.41], [0.41, 1], [0.71, 0.71]].map(([across, up]) =>
     faced([8 - radius * across, 8 - radius * up, z0], [8 + radius * across, 8 + radius * up, z1], faces));
-  // The bowl's raised rim, a ring of boxes round its edge.
   const rim = (radius, z0, z1, texture) => {
     const [side, flat, thick] = [radius * 0.41, radius * 0.71, 1.5];
     return [
@@ -488,7 +435,6 @@ function hullFittingModels() {
     }],
   ];
 }
-// A model's boxes moved by so many pixels each way.
 function shifted(elements, dx, dy, dz) {
   const by = (at) => [at[0] + dx, at[1] + dy, at[2] + dz];
   return elements.map((element) => ({ ...element, from: by(element.from), to: by(element.to) }));
@@ -511,11 +457,6 @@ function hullFittingLang() {
   };
 }
 
-// The freighter's cover (see FreighterLayout): her skin cut to her curve, baked by the "shell" loader and tinted by the
-// livery's silver as the zeppelin's cover is, each block drawn with one of her skins (see freighterSkinTextures), picked
-// by where it is: five layouts of plates, alike in how often each turns up, and seldom one with a detail on it. Set by
-// hand, a whole block, its item shown with her first skin; part of her hull, so held fast aboard her, and as light as
-// the zeppelin's cover (see the zeppelin_fabric tag); broken, it gives back fabric as that does.
 const FREIGHTER_SKINS = [["1", 24], ["2", 24], ["3", 24], ["4", 24], ["5", 24],
   ["hatch", 2], ["patch", 2], ["rivets", 2], ["scorch", 2], ["vent", 1], ["arrow", 1]];
 write(`assets/${ID}/blockstates/freighter_cover.json`, {
@@ -535,9 +476,6 @@ write(`data/${ID}/loot_table/blocks/freighter_cover.json`, {
 });
 cubes.freighter_cover = null;
 
-// The freighter's hull plates (see FreighterPlating): skin cut to her curve as her cover is, baked by the "shell"
-// loader, each of its own texture; set by hand, a whole plate, its item shown as one. Part of her hull as her cover is,
-// so held fast aboard her; each gives itself back.
 for (const name of ["hull_plate_dark", "hull_plate_riveted", "hull_plate_patched", "hazard_plate"]) {
   hullPlate(name);
 }
@@ -560,8 +498,6 @@ function hullPlateLang() {
   };
 }
 
-// The freighter's light band (see FreighterLights), a hull plate of its own, lit by the block's own light; and her
-// light strips, among the outside fittings (see hullFittingModels).
 hullPlate("hull_light_band");
 function hullLightLang() {
   return {
@@ -570,8 +506,6 @@ function hullLightLang() {
   };
 }
 
-// The freighter's club bandstand (see BandstandBlock): its stage, a low dark-oak platform with a brass edge along its
-// front; its band is drawn over it by BandstandRenderer. Its item shows the stage.
 {
   write(`assets/${ID}/models/block/bandstand.json`, {
     parent: "minecraft:block/block",
@@ -586,19 +520,9 @@ function hullLightLang() {
   cubes.bandstand = null;
 }
 
-// The Spookie's hammock in the freighter's crew quarters (see SpookieHammockBlock): a striped orange and cream canvas
-// sling three blocks long, sagging deep in the middle of its own block, hung from a wooden spreader bar at each end,
-// each bar on a rope slanting down from the top of a steel post. Each post is a block of its own either side of the
-// sling's, drawing its post, its rope, its bar and the sling's end; drawn facing north, the sling's block is on its
-// west side, as the other post, facing south, is the same model turned. Its parts above its blocks, near two blocks
-// tall, are drawn without ambient occlusion so they do not go dark aboard. Its item shows all three blocks small.
 {
-  // A stretch of the sling, from one end to the other along it and from its underside to its top, each stretch's top
-  // the underside of the one nearer the bar, so the canvas runs on unbroken as it sags; x in pixels from the sling's
-  // block's west side.
   const sling = (from, to, low, high) => solid([from, low, 1.5], [to, high, 14.5], "#cloth");
   const rope = (x) => solid([x - 4.24, 20.5, 7.5], [x + 4.24, 21.5, 8.5], "#rope", { angle: x < 8 ? -45 : 45, axis: "z", origin: [x, 21, 8] });
-  // The east post's block, in pixels from the sling's block's west side, each moved into the post's own block.
   const eastPost = [
     sling(16, 17, 12, 15), sling(17, 21, 15, 17), solid([21, 17, 1], [22, 19, 15], "#post"), rope(25), solid([28, 0, 6], [31, 30, 10], "#post"),
   ];
@@ -606,7 +530,6 @@ function hullLightLang() {
     solid([-15, 0, 6], [-12, 30, 10], "#post"), rope(-9), solid([-6, 17, 1], [-5, 19, 15], "#post"), sling(-5, -1, 15, 17), sling(-1, 0, 12, 15),
   ];
   const middle = [sling(0, 3, 12, 15), sling(3, 6, 10, 12), sling(6, 10, 8, 10), sling(10, 13, 10, 12), sling(13, 16, 12, 15)];
-  // A copy of a part moved so many pixels east, about its own turn's origin too.
   const moved = (element, by) => {
     const copy = structuredClone(element);
     copy.from[0] += by;
@@ -648,9 +571,6 @@ function hullLightLang() {
   cubes.spookie_hammock = null;
 }
 
-// The freighter's jump drive in engineering (see JumpDriveBlock): a dark steel plinth with a glowing sea-blue band round
-// it and a chrome column rising from its middle half a block past its own, drawn without ambient occlusion so it does
-// not go dark aboard, its core and rings drawn over it by JumpDriveRenderer; its item shows the plinth.
 {
   write(`assets/${ID}/models/block/jump_drive.json`, {
     parent: "minecraft:block/block",
@@ -668,9 +588,6 @@ function hullLightLang() {
   cubes.jump_drive = null;
 }
 
-// The freighter's cockpit console (see ConsoleBlock), our own design: each module drawn by its renderer alone
-// (ConsoleRenderer), whichever way it faces and however it is put up, its block's model only its particle; its item a
-// little desk, its worn casing under a screen leaning back over its top, showing a picture of what it shows.
 const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "jump", "climb", "slam", "spin"];
 {
   const MOUNTS = ["floor", "wall", "ceiling"];
@@ -698,8 +615,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   }
 }
 
-// The freighter's breaker board in engineering (see BreakerBoardBlock): a steel panel two pixels deep against the wall
-// behind it, a darker frame round its face, its six switches drawn over it by BreakerBoardRenderer; drawn facing north.
 {
   write(`assets/${ID}/models/block/breaker_board.json`, {
     parent: "minecraft:block/block",
@@ -715,9 +630,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.breaker_board = null;
 }
 
-// The freighter's coolant valve in engineering (see CoolantValveBlock): a steel plate against the wall behind it, a
-// chrome pipe out of it to where the red wheel turns, and a chrome vent pipe up its right side, its mouth at the top of
-// the block, the wheel and the gauge drawn over it by CoolantValveRenderer; drawn facing north.
 {
   write(`assets/${ID}/models/block/coolant_valve.json`, {
     parent: "minecraft:block/block",
@@ -734,11 +646,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.coolant_valve = null;
 }
 
-// The freighter's fault spots (see FaultPanelBlock), each drawn facing north, against the wall to its south: the fault
-// panel a steel junction box with a conduit up out of its top and a small warning lamp on its face; the leaky pipe a
-// chrome pipe along the wall on two brackets, a flanged joint in its middle with the lamp on top. The lamp is dark red
-// while all is well and, at fault, flashes bright red at full brightness (an animated texture, so no renderer is
-// needed); the sparks and steam are particles. The spanner that fixes them is held as a tool is.
 {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const lamp = (from, to, faulty) => ({
@@ -772,10 +679,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   write(`assets/${ID}/models/item/spanner.json`, { parent: "minecraft:item/handheld", textures: { layer0: `${ID}:item/spanner` } });
 }
 
-// The freighter's tractor beam (see TractorBeamBlock), drawn hung under a ceiling: a mounting plate of riveted
-// gunmetal against the ceiling, a body under it ringed in hazard stripes, and a wide ribbed steel rim round its lens,
-// which looks down, dark green glass or, lit, glowing green at full brightness; stood on a floor the same model turned
-// upside down, its lens looking up. Its beam is drawn by the client's TractorBeams.
 {
   const stripes = { texture: "#side", uv: [3, 8, 13, 13] };
   const beam = (lit) => ({
@@ -809,8 +712,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.tractor_beam = null;
 }
 
-// The tractor beam's pad (see BeamPadBlock): a whole block of deck plate laid into a floor, the rings of a target on
-// its top, dull, or glowing green at full brightness while its beam is lit, a bright ring pulsing in over them.
 {
   const pad = (lit) => {
     const side = (cullface) => ({ texture: "#side", cullface });
@@ -836,8 +737,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.beam_pad = null;
 }
 
-// The laser crossbow's rack in the freighter's entry hall (see CrossbowRackBlock): a dark wooden board against the wall
-// behind it with two brass pegs standing out, the crossbow drawn across them by CrossbowRackRenderer; drawn facing north.
 {
   write(`assets/${ID}/models/block/crossbow_rack.json`, {
     parent: "minecraft:block/block",
@@ -853,11 +752,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.crossbow_rack = null;
 }
 
-// The round floor window (see FloorWindowBlock): no model of its own, FloorWindowRenderer drawing it all in a floor, a
-// wall or a ceiling, open or shut, but glass when it is broken, the same in every state; its item a flat picture of it. It drops nothing by itself, as the window gives itself back once
-// whichever of its blocks is broken. Its panel (see FloorWindowPanelBlock): a steel foot, post and head, and on top a
-// big round button painted with the window, glowing whatever the light round it, its lamp green or amber; fixed to a
-// wall, the same button facing out from it in a steel rim, flat to the wall, drawn facing north, its wall to the south.
 {
   write(`assets/${ID}/models/block/floor_window.json`, { textures: { particle: "minecraft:block/glass" } });
   write(`assets/${ID}/blockstates/floor_window.json`, { variants: { "": { model: `${ID}:block/floor_window` } } });
@@ -897,10 +791,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.floor_window_panel = null;
 }
 
-// The gravity switch (see GravitySwitchBlock): on a wall, a plate in hazard stripes, flat to it, and proud of it a big
-// round button, its face the floating figure, glowing whatever the light round it, and over it a little lamp, green or
-// cyan; drawn facing north, its wall to the south. On a floor, a steel foot and post and a head in hazard stripes, the
-// button on top and the lamp at its back. Its item is the button on its plate, flat.
 {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const glowing = (texture) => ({ texture, ...lit });
@@ -937,20 +827,9 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.gravity_switch = null;
 }
 
-// The freighter's beach in her lounge. A potted palm (see TropicalPieceBlock): a terracotta pot with a lighter rim and
-// earth in it, a ringed trunk leaning a little as it rises a block and a half, and fronds spreading from its crown,
-// four drooping out to its sides and two more crossing over them, drawn on both faces and clear between their leaflets.
-// A parasol: a dark weighted foot, a white pole and a red and white striped canopy two and a half blocks across in
-// three tiers over it, as high as a model reaches, over the heads of whoever walks under it, paler underneath. A sun
-// lounger (see SunLoungerBlock): a white frame on four short legs, a striped cushion along it, its back raised at its
-// south end, facing north. A tiki torch (see TikiTorchBlock): a bamboo pole, a woven head and its flame glowing on top
-// whatever the light round it; fixed to a wall, a short pole held out from it on a bamboo bracket, facing north, its
-// wall to the south. All reach past their blocks, or nearly, so none is drawn with ambient occlusion, which goes dark
-// aboard.
 {
   const frond = (from, to, uv, rotation) => ({ from, to, rotation,
     faces: { up: { texture: "#frond", uv }, down: { texture: "#frond", uv } } });
-  // The two crossing fronds lie a hair apart in height, so where they cross neither flickers through the other.
   const crossing = (angle, y) => ({ from: [-1, y, 6], to: [17, y + 0.05, 10], rotation: { origin: [8, y, 8], axis: "y", angle },
     faces: { up: { texture: "#crossing", uv: [0, 0, 16, 16] }, down: { texture: "#crossing", uv: [0, 0, 16, 16] } } });
   write(`assets/${ID}/models/block/potted_palm.json`, {
@@ -1017,9 +896,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => [[`facing=${facing},mount=floor`, { model: `${ID}:block/tiki_torch` }],
       [`facing=${facing},mount=wall`, { model: `${ID}:block/tiki_torch_wall`, ...(y ? { y } : {}) }]])),
   });
-  // The parasol, two and a half blocks across and two high, and the palm, nearly as big, are drawn smaller as items, to
-  // fit their slots in an inventory, in the hand and on the ground: at a block's size they spilled over the slots round
-  // them.
   const shrunk = (scale, up) => ({ display: {
     gui: { rotation: [30, 225, 0], translation: [0, -up, 0], scale: [scale, scale, scale] },
     ground: { rotation: [0, 0, 0], translation: [0, 3, 0], scale: [scale / 2, scale / 2, scale / 2] },
@@ -1035,30 +911,17 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   }
 }
 
-// The freighter's laser crossbow (see LaserCrossbowItem), our own design, drawn muzzle north with its rail up, as it is
-// aimed: a gunmetal receiver on a dark-wood stock and pistol grip, a steel rail along its top with a glowing channel
-// for the bolt, an emitter at its muzzle, a trigger in its guard, and a sight housing at the back whose face shows the
-// one aiming its three heat lamps. Across its front, its prod, a coil wound in copper round it, and two arms, straight
-// out and then swept back, each tipped with an emitter pod glowing inward, an amber string of light between them.
-// Ready to fire, its string is drawn back to its latch in a V and its lamps are green; as it heats its coil, string and
-// emitters glow brighter in two steps, its lamps turning amber at the hotter; venting, its string lies slack straight
-// across the pods and its lamps are red (see LaserCrossbowLooks). Its glowing parts glow whatever the light round them.
-// Held, it is posed by LaserCrossbowHands: these transforms are for that pose, its muzzle along the aiming arm.
 {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const sides = ["north", "south", "east", "west", "up", "down"];
   const round = (value) => Math.round(value * 1000) / 1000;
-  // A box glowing all over whatever the light round it, shaded by no side.
   const glowing = (from, to, texture, rotation) => ({ ...solid(from, to, texture, rotation), shade: false,
     faces: Object.fromEntries(sides.map((side) => [side, { texture, ...lit }])) });
-  // A box of one texture with one face glowing in another.
   const glowingFace = (from, to, texture, side, glow) => {
     const box = solid(from, to, texture);
     box.faces[side] = { texture: glow, ...lit };
     return box;
   };
-  // How far each arm's swept outer part is turned back, in degrees, and where its tip lies, in pixels: the string is
-  // drawn back from both tips at that angle again, to its latch on the rail.
   const SWEEP = 22.5;
   const turn = (SWEEP * Math.PI) / 180;
   const tipX = 13 + 3 * Math.cos(turn);
@@ -1098,7 +961,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
     glowing([8, 9.55, round(latchZ - 0.2)], [8 + length, 9.95, round(latchZ + 0.2)], "#string", { origin: [8, 9.75, round(latchZ)], axis: "y", angle: SWEEP }),
     glowing([8 - length, 9.55, round(latchZ - 0.2)], [8, 9.95, round(latchZ + 0.2)], "#string", { origin: [8, 9.75, round(latchZ)], axis: "y", angle: -SWEEP }),
   ];
-  // Laid on a wall, as in a frame or on its rack, it shows its top, its muzzle to the right.
   const display = {
     ground: { rotation: [0, 0, 0], translation: [0, 3, 0], scale: [0.5, 0.5, 0.5] },
     fixed: { rotation: [-90, 90, 0], translation: [0, 0, 0], scale: [1, 1, 1] },
@@ -1108,8 +970,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   for (const [shape, string] of [["slack", slack], ["drawn", drawn]]) {
     write(`assets/${ID}/models/item/laser_crossbow_${shape}.json`, { display, elements: [...body, ...string] });
   }
-  // Each look in the hand, on the ground and on a wall is the model; among the slots it is its icon, which reads better
-  // so small (see generate_textures.mjs).
   const looks = [
     ["laser_crossbow", "drawn", "rest", "green"],
     ["laser_crossbow_warm", "drawn", "warm", "green"],
@@ -1144,9 +1004,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   }
 }
 
-// A launch pad's blocks (see LaunchPad): the grate over its flame pit, the zeppelin's aluminium catwalk grating to look
-// through, which only the blueprint places, so it has no item and drops nothing (picked, it gives the catwalk), and the
-// hub in its middle, which also goes up by hand and gives itself back. They are ground, not airframe (see GROUND).
 {
   write(`assets/${ID}/blockstates/launch_pad_grate.json`, { variants: { "": { model: `${ID}:block/launch_pad_grate` } } });
   write(`assets/${ID}/models/block/launch_pad_grate.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/zeppelin_catwalk` }, render_type: "minecraft:cutout" });
@@ -1158,9 +1015,6 @@ const CONSOLE_KINDS = ["readouts", "scanner", "engines", "switches", "boost", "j
   cubes.launch_pad_hub = null;
 }
 
-// The cabin floor: carpet on top, and finished where a floor is seen from elsewhere, as an airliner's is: underneath,
-// where the upper deck's floor is the main deck's ceiling and the main deck's the hold's, white ceiling panels; round
-// its sides, where a gallery or a stairwell shows its edge, the carpet's edge over a steel trim and a white fascia.
 write(`assets/${ID}/models/block/cabin_floor.json`, {
   parent: "minecraft:block/cube_bottom_top",
   textures: {
@@ -1168,9 +1022,6 @@ write(`assets/${ID}/models/block/cabin_floor.json`, {
   },
 });
 
-// The cabin light: the cube above as the dimmer has it bright or dimmed, and at night, unless kept on (as the
-// washrooms' and the crew room's are), a soft blue diffuser glowing whatever the light around, as the strips and the
-// pendants glow at night.
 {
   const faces = Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, {
     texture: "#all", cullface: face, neoforge_data: { block_light: 15, sky_light: 15 },
@@ -1181,7 +1032,6 @@ write(`assets/${ID}/models/block/cabin_floor.json`, {
     textures: { all: `${ID}:block/cabin_light_night`, particle: `${ID}:block/cabin_light` },
     elements: [{ from: [0, 0, 0], to: [16, 16, 16], shade: false, faces }],
   });
-  // Red for a door open in flight (see Brightness.ALARM), whatever the dimmer has it at, glowing as at night.
   write(`assets/${ID}/models/block/cabin_light_alarm.json`, {
     parent: "minecraft:block/block",
     ambientocclusion: false,
@@ -1197,7 +1047,6 @@ write(`assets/${ID}/models/block/cabin_floor.json`, {
   });
 }
 
-// The door: vanilla's iron door blockstate and models, retextured, with a cutout for the porthole.
 if (withVanilla) {
   const doorState = readFileSync(`${VANILLA}/assets/minecraft/blockstates/iron_door.json`, "utf8")
     .replaceAll("minecraft:block/iron_door", `${ID}:block/airliner_door`);
@@ -1215,20 +1064,12 @@ if (withVanilla) {
 }
 write(`assets/${ID}/models/item/airliner_door.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/airliner_door` } });
 
-// The plug doors in the hull's sides: drawn whole by their renderer, panel and all (see PlugDoorRenderer), so the
-// model only gives the particles; placed only by the blueprints, so no item and no loot. Part of the airframe, in
-// its tags (see cubes), but no vanilla door: it opens for villagers itself.
 write(`assets/${ID}/blockstates/plug_door.json`, { variants: { "": { model: `${ID}:block/plug_door` } } });
 write(`assets/${ID}/models/block/plug_door.json`, { textures: { particle: `${ID}:block/airframe_panel` } });
 cubes.plug_door = null;
-// Where an open plug door's panel stands beside its doorway: invisible blocks the door lays and takes away (see
-// ParkedPanelBlock), so the model only gives the particles; no item and no loot. Light like the rest of the airliner,
-// but no part of its airframe, whose bulge round a doorway the door measures to see how far out its panel parks.
 write(`assets/${ID}/blockstates/parked_panel.json`, { variants: { "": { model: `${ID}:block/parked_panel` } } });
 write(`assets/${ID}/models/block/parked_panel.json`, { textures: { particle: `${ID}:block/airframe_panel` } });
 cubes.parked_panel = null;
-// The plug door's pneumatic hiss, the clunk of its latches, and the alarm while one stands open in flight (see
-// tools/generate_sounds.mjs).
 function plugDoorSounds() {
   const sounds = Object.fromEntries(["plug_door_hiss", "plug_door_latch"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
@@ -1244,13 +1085,9 @@ function plugDoorLang() {
   };
 }
 
-// The cockpit door: drawn whole by its renderer (see CockpitDoorRenderer), so the model only gives the particles;
-// placed only by the blueprints, so no item and no loot. Part of the airframe, in its tags (see cubes); no vanilla
-// door, so villagers do not open it.
 write(`assets/${ID}/blockstates/cockpit_door.json`, { variants: { "": { model: `${ID}:block/cockpit_door` } } });
 write(`assets/${ID}/models/block/cockpit_door.json`, { textures: { particle: `${ID}:block/cockpit_door_edge` } });
 cubes.cockpit_door = null;
-// Locked from the flight deck (see CockpitDoorBlockEntity), it says so to whoever locks it or tries it from the aisle.
 function cockpitDoorLang() {
   return {
     "block.skyliners.cockpit_door": "Cockpit Door",
@@ -1260,7 +1097,6 @@ function cockpitDoorLang() {
   };
 }
 
-// The airstair controller is a plain cube; the call button is vanilla's stone button, retextured.
 {
   const name = "airstair_controller";
   write(`assets/${ID}/blockstates/${name}.json`, { variants: { "powered=false": { model: `${ID}:block/${name}` }, "powered=true": { model: `${ID}:block/${name}` } } });
@@ -1282,13 +1118,6 @@ function cockpitDoorLang() {
   write(`assets/${ID}/models/item/${name}.json`, { parent: `${ID}:block/${name}_inventory` });
   cubes[name] = null;
 }
-// The lit push-buttons (see LitButtonBlock), drawn as vanilla draws a button, lying on the floor and turned by the
-// blockstate as vanilla's buttons are: a dark steel bezel a pixel thick, the airstair button's, and on it the square
-// cap, glowing whatever the light around, a pixel and a half proud, or half a pixel pressed in. The cap's face shows the
-// middle six pixels of its texture, its picture, the right way up for someone standing at the button's foot; on a
-// wall, turned up off the floor, it would stand on its head and back to front, so a wall button's face is turned half
-// round to read the right way up. In the hand, the button upright, its cap to the north. A button may wear another's
-// cap, its picture and all.
 function litButton(name, capName = name) {
   const block = (texture) => `${ID}:block/${texture}`;
   const bezel = block("airstair_button_bezel");
@@ -1320,8 +1149,6 @@ function litButton(name, capName = name) {
   write(`assets/${ID}/models/item/${name}.json`, { parent: `${ID}:block/${name}_inventory` });
   dropsItself(name);
 }
-// A lit button's blockstate, turned as vanilla's: on the floor and the wall to face the way it looks, on the ceiling
-// upside down and the other way round.
 function litButtonState(name) {
   const ceiling = { north: 180, east: 270, south: 0, west: 90 };
   write(`assets/${ID}/blockstates/${name}.json`, {
@@ -1335,13 +1162,9 @@ function litButtonState(name) {
     })))),
   });
 }
-// The airstair button beside the controller (see AirstairButtonBlock), its cap showing the controller's staircase.
 litButton("airstair_button");
-// A zeppelin's boarding stairs' button (see BoardingStairsButtonBlock), in the airstair button's cap: the same stairs.
 litButton("boarding_stairs_button", "airstair_button");
-// A rocket's stairs button (see RocketStairsButtonBlock), in the airstair button's cap too: the same stairs, 3 wide.
 litButton("rocket_stairs_button", "airstair_button");
-// A boarding stairs button's glowstone and blackstone button over an iron ingot, the rocket's steel.
 function rocketStairsRecipes() {
   shaped("rocket_stairs_button", ["G", "B", "I"], { G: "minecraft:glowstone_dust", B: "minecraft:polished_blackstone_button", I: "minecraft:iron_ingot" }, 1);
 }
@@ -1351,9 +1174,7 @@ function rocketStairsLang() {
     "message.skyliners.rocket.countdown_stairs": "Countdown holding: step clear of the stairs and the door",
   };
 }
-// A zeppelin's speed boost button (see BoostButtonBlock): its red cap shows a fast-forward arrow.
 litButton("boost_button");
-// The illuminated button: the call button with glowstone dust over it to light its cap.
 function airstairButtonRecipes() {
   shaped("airstair_button", ["G", "B"], { G: "minecraft:glowstone_dust", B: `${ID}:airstair_call_button` }, 1);
 }
@@ -1362,9 +1183,7 @@ function airstairButtonLang() {
     "block.skyliners.airstair_button": "Airstair Button",
   };
 }
-// The door button beside each hull door (see DoorButtonBlock), its cap showing a door.
 litButton("door_button");
-// An airstair button with its cap dyed light blue.
 function doorButtonRecipes() {
   shaped("door_button", ["D", "B"], { D: "minecraft:light_blue_dye", B: `${ID}:airstair_button` }, 1);
 }
@@ -1373,16 +1192,12 @@ function doorButtonLang() {
     "block.skyliners.door_button": "Door Button",
   };
 }
-// The integral airstairs are drawn by their controller's renderer (see AirstairRenderer); the steps it lays under them
-// are invisible, so their model only gives the particles feet kick up off the treads. Laid only by the controller, so
-// no item and no loot; light like the rest of the airliner, but no part of its hull (see airstairFittings).
 write(`assets/${ID}/blockstates/airstair_step.json`, { variants: { "": { model: `${ID}:block/airstair_step` } } });
 write(`assets/${ID}/models/block/airstair_step.json`, { textures: { particle: `${ID}:block/airstair_tread` } });
 cubes.airstair_step = null;
 function airstairFittings() {
   return ["airstair_step"];
 }
-// The airstairs' hydraulic motor and the clunk of their latches (see tools/generate_sounds.mjs).
 function airstairSounds() {
   return Object.fromEntries(["airstair_motor", "airstair_latch"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
@@ -1394,20 +1209,12 @@ function airstairLang() {
     "subtitles.skyliners.airstair_latch": "Airstairs latch",
   };
 }
-// What the control surfaces' panels are walked on, aft of the wings' trailing edges: the panels are drawn by the
-// autopilot's renderer (see ControlSurfaceRenderer), so these are invisible, and their model only gives the particles
-// feet kick up. Laid only with the wings, so no item and no loot; light like the rest of the airliner, but no part of its
-// hull.
 write(`assets/${ID}/blockstates/surface_panel.json`, { variants: { "": { model: `${ID}:block/surface_panel` } } });
 write(`assets/${ID}/models/block/surface_panel.json`, { textures: { particle: `${ID}:block/airframe_panel` } });
 cubes.surface_panel = null;
 function surfacePanelFittings() {
   return ["surface_panel"];
 }
-// What a zeppelin's flank screens are solid with, between her cover and the screens: the screens are drawn by her
-// picture board's renderer (see FlankScreenRenderer), so these are invisible, and their model only gives the particles
-// feet kick up, dark as the screens' bezel. Laid only with her, so no item and no loot; light like the rest of her, but
-// no part of her frame.
 write(`assets/${ID}/blockstates/flank_screen.json`, { variants: { "": { model: `${ID}:block/flank_screen` } } });
 write(`assets/${ID}/models/block/flank_screen.json`, { textures: { particle: `${ID}:block/picture_board_side` } });
 cubes.flank_screen = null;
@@ -1416,17 +1223,10 @@ function surfacePanelLang() {
     "block.skyliners.surface_panel": "Control Surface Panel",
   };
 }
-// The evacuation slides. The control, set into the cabin wall beside a door, drawn facing north: the hull's skin all
-// round but on its north face, which is its red panel, a red handle in the slot down its side, up while the slide is
-// packed and down once it is out, and a lamp beside it, dark or glowing green. The slides themselves are drawn by the
-// control's renderer (see SlideRenderer), and the steps under them are invisible, so their model only gives the
-// particles; laid only by the control, so no item and no loot, light like the rest of the airliner but no part of its
-// hull (see slideFittings).
 {
   const skin = { texture: "#skin" };
   for (const out of [false, true]) {
     const name = `slide_control${out ? "_out" : ""}`;
-    // The handle's stem from its pivot to its grip, and the grip across it, up or down the slot.
     const [stemFrom, stemTo, gripFrom, gripTo] = out ? [3, 7.5, 1.5, 3] : [7.5, 12.5, 12, 13.5];
     const lamp = { texture: "#lamp", ...(out ? { neoforge_data: { block_light: 15, sky_light: 15 } } : {}) };
     write(`assets/${ID}/models/block/${name}.json`, {
@@ -1462,13 +1262,10 @@ function surfacePanelLang() {
 function slideFittings() {
   return ["slide_step"];
 }
-// The gas rushing in as a slide inflates and out as it deflates, and someone setting off down it (see
-// tools/generate_sounds.mjs).
 function slideSounds() {
   return Object.fromEntries(["slide_inflate", "slide_deflate", "slide_whoosh"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// A slide of yellow wool on a lever in a panel.
 function slideRecipes() {
   shaped("slide_control", ["Y", "L", "P"], { Y: "minecraft:yellow_wool", L: "minecraft:lever", P: `${ID}:airframe_panel` }, 1);
 }
@@ -1487,10 +1284,6 @@ function slideLang() {
     "message.skyliners.slide.no_door": "This slide control is not next to a door",
   };
 }
-// The skin, the windscreen and the moon pool's clear glass cut to the hull's curve: one model each for every shape,
-// baked by the mod's own "shell" loader from the block's corners, the windscreen's drawn as a single pane however
-// thick its glass runs (see ShellModel). They give back the part they are cut from (the clear glass, plain glass). The
-// relay hidden in the nacelles drops nothing.
 for (const [name, skin, renderType, part, singlePane, tinted] of [
   ["airframe_shell", "airframe_panel", "minecraft:solid", `${ID}:airframe_panel`, false, false],
   ["cockpit_glass", "cockpit_glass", "minecraft:translucent", `${ID}:cockpit_window`, true, false],
@@ -1513,9 +1306,6 @@ for (const [name, skin, renderType, part, singlePane, tinted] of [
   });
   cubes[name] = null;
 }
-// The stone of space weather's rocks, cut to their lumps by the same "shell" loader: four skins each, one picked for
-// each block and turned any of four ways, so a rock's stone never repeats; tinted by its kind of stone (see
-// SpaceRockTint). Only space weather places them, and they drop nothing.
 for (const name of ["space_rock", "space_rock_magma"]) {
   write(`assets/${ID}/blockstates/${name}.json`, { variants: { "": { model: `${ID}:block/${name}` } } });
   write(`assets/${ID}/models/block/${name}.json`, {
@@ -1533,8 +1323,6 @@ for (const name of ["space_rock", "space_rock_magma"]) {
   });
   cubes[name] = null;
 }
-// The struts of the freighter's first smooth canopies, her cover cut to her curve: nothing drawn, her canopy's lining
-// drawing her whole canopy and its ribs inside and out (see CanopyLiningRenderer); it gives back fabric.
 write(`assets/${ID}/blockstates/canopy_frame.json`, { variants: { "": { model: `${ID}:block/canopy_frame` } } });
 write(`assets/${ID}/models/block/canopy_frame.json`, { textures: { particle: `${ID}:block/zeppelin_skin` } });
 write(`data/${ID}/loot_table/blocks/canopy_frame.json`, {
@@ -1544,14 +1332,8 @@ write(`data/${ID}/loot_table/blocks/canopy_frame.json`, {
 });
 cubes.canopy_frame = null;
 
-// The zeppelin's fabric, on its fins, its cars and its neck: the undoped weave all round, tinted by the zeppelin's
-// livery as its cover is (see Livery), the way vanilla's leaves are tinted.
 write(`assets/${ID}/models/block/zeppelin_fabric.json`, { parent: "minecraft:block/leaves", textures: { all: `${ID}:block/zeppelin_skin` } });
 
-// The hull's lining (see Lining): the plain skin (the whole panel, and the relay in the cabin wall that passes for
-// one) and the skin cut to the curve where the airliner's inside sees it, drawn by the "shell" loader with the
-// lining's panels on the faces the block says are lined and the plating on the rest. The panel's item is the same
-// model, plated all round, shown as a block. The lined skin cut to the curve gives back a panel, as the plain does.
 {
   const lining = Object.fromEntries(["", "_ceiling", "_floor", "_dado", "_reveal", "_reveal_pair", "_reveal_head", "_reveal_sill", "_dado_sill"]
     .map((look) => [`lining${look}`, `${ID}:block/hull_lining${look}`]));
@@ -1575,13 +1357,6 @@ function hullLiningLang() {
   return { "block.skyliners.airframe_lined_shell": "Lined Airframe Shell" };
 }
 
-// The rocket's rooms finished inside (see RocketFinish), each its own way. Her cover where a room sees it, cut to her
-// curve (the lined cover) or whole (the lining panel), drawn by the "shell" loader with the cover's skin painted by her
-// livery and, on the faces the room sees, that room's lining untinted: its wall, the dado along the wall's foot, the
-// ledges and the ceiling's edge as the wall turns, the wall again round her windows. One model for each finish, the
-// blockstate picking it by the block's finish. Her floors, finished on top as their room and underneath as the
-// ceiling of the room under them: one model for each pair. The cover gives back fabric, the floor a cabin floor. The
-// dome's night sky lines her nose over the cockpit, where no window is, so her windows take every finish but that.
 const ROCKET_FINISHES = ["entry", "cargo", "mess", "bunks", "greenhouse", "pool", "club", "lab", "lounge", "cockpit", "dome"];
 const WINDOW_FINISHES = ROCKET_FINISHES.filter((finish) => finish !== "dome");
 {
@@ -1636,8 +1411,6 @@ function rocketFinishLang() {
 write(`assets/${ID}/blockstates/thrust_relay.json`, { variants: { "": { model: `${ID}:block/thrust_relay` } } });
 write(`assets/${ID}/models/block/thrust_relay.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/thrust_relay` } });
 cubes.thrust_relay = null;
-// The zeppelin's propeller hub: a polished steel block, its blades drawn behind it by its renderer (see
-// PropellerRenderer), the same model whichever way it faces and whatever its signal.
 write(`assets/${ID}/blockstates/propeller.json`, { variants: { "": { model: `${ID}:block/propeller` } } });
 write(`assets/${ID}/models/block/propeller.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/propeller_hub` } });
 write(`assets/${ID}/models/item/propeller.json`, { parent: `${ID}:block/propeller` });
@@ -1647,13 +1420,6 @@ write(`data/${ID}/loot_table/blocks/propeller.json`, {
   random_sequence: `${ID}:blocks/propeller`,
 });
 cubes.propeller = null;
-// The zeppelin's hand controls in its control car (see HelmBlock, TelegraphBlock and BurnerLeverBlock), drawn with
-// whoever works them standing at the model's south side, looking north. The ship's wheels stand on a turned brass
-// pedestal, the wheel itself drawn round by its renderer (see HelmRenderer). The engine telegraph is a brass column
-// with a round head, its dial facing whoever rings it and its handle over the order rung, the five orders on the
-// dial as pictures in colours (see the texture); its base plate is red for the port engines' and green for the
-// starboard engines', as a ship's sides are. The burner lever stands on a box beside a flame painted from a small
-// blue one at the bottom to a big red one at the top, its red knob thrown forward to burn harder.
 {
   const brass = `${ID}:block/zeppelin_brass`;
   const wood = `${ID}:block/zeppelin_wood`;
@@ -1687,7 +1453,6 @@ cubes.propeller = null;
           solid([3, 0, 3], [13, 1, 13], "#plate"),
           solid([6.5, 1, 6.5], [9.5, 9, 9.5], "#brass"),
           solid([4, 9, 6], [12, 16, 10.5], "#brass"),
-          // The dial's half disc, which the texture draws across its middle rows, across the head's face.
           { from: [4, 10, 10.5], to: [12, 15, 10.6], faces: { south: { texture: "#dial", uv: [0, 5, 16, 15] } } },
           solid([7.5, 11.25, 10.6], [8.5, 14.75, 11.2], "#brass", rotation),
         ],
@@ -1699,8 +1464,6 @@ cubes.propeller = null;
       orders.map((order) => [`engines=${side},facing=${facing},order=${order}`, { model: `${ID}:block/engine_telegraph_${side}_${order}`, y }])))),
   });
   write(`assets/${ID}/models/item/engine_telegraph.json`, { parent: `${ID}:block/engine_telegraph_port_stop` });
-  // The engine repeater in each engine car (see EngineRepeaterBlock): the telegraph's pedestal, dial and handle on a
-  // brass plate, and a lamp on the side of its head, red while its order waits to be answered and green once it is.
   for (const answered of ["false", "true"]) {
     orders.forEach((order, i) => {
       const rotation = { origin: [8, 11.25, 11], axis: "z", angle: 45 - 22.5 * i };
@@ -1725,13 +1488,8 @@ cubes.propeller = null;
         { model: `${ID}:block/engine_repeater_${order}${answered === "true" ? "_answered" : ""}`, y }])))),
   });
   write(`assets/${ID}/models/item/engine_repeater.json`, { parent: `${ID}:block/engine_repeater_stop_answered` });
-  // The trim car: a heavy iron ballast car hung by its brass wheels from the rail over it; the winch hauling it, an
-  // iron drum wound with chain; and the bubble level, a wooden stand under its glass tube, the spirit and the bubble
-  // drawn by its renderer (see BubbleLevelRenderer).
   const iron = "minecraft:block/anvil";
   const chain = "minecraft:block/chain";
-  // The secret techno room: its hatch, closed just like the gangway's grating and open only a frame round its edge;
-  // its speakers and its DJ deck, each turned to face the way it looks.
   const catwalk = `${ID}:block/zeppelin_catwalk`;
   write(`assets/${ID}/models/block/secret_hatch.json`, { parent: "minecraft:block/cube_all", render_type: "minecraft:cutout", textures: { all: catwalk } });
   write(`assets/${ID}/models/block/secret_hatch_open.json`, {
@@ -1806,7 +1564,6 @@ cubes.propeller = null;
   cubes.bubble_level = null;
   dropsItself("engine_repeater");
   cubes.engine_repeater = null;
-  // The livery board: a board three sixteenths thick standing at the back of its block, its swatches on its front.
   write(`assets/${ID}/models/block/livery_board.json`, {
     parent: "minecraft:block/block",
     textures: { front: `${ID}:block/livery_board_front`, side: `${ID}:block/livery_board_side`, particle: `${ID}:block/livery_board_side` },
@@ -1824,7 +1581,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/livery_board.json`, { parent: `${ID}:block/livery_board` });
   dropsItself("livery_board");
   cubes.livery_board = null;
-  // The horn cord: a rope hanging from the ceiling with a wooden handle across its end, drawn lower while pulled.
   for (const [pulled, drop] of [["false", 0], ["true", 2]]) {
     write(`assets/${ID}/models/block/horn_cord${pulled === "true" ? "_pulled" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -1851,7 +1607,6 @@ cubes.propeller = null;
       textures: { brass, wood, flame: `${ID}:block/burner_flame`, knob: `${ID}:block/jump_light_red`, particle: brass },
       elements: [
         solid([4, 0, 5], [12, 6, 11], "#wood"),
-        // The painted flame, a board standing on the box beside the lever, the whole picture on either face.
         { from: [10, 6, 8.5], to: [13.5, 15, 9], faces: { south: { texture: "#flame", uv: [0, 0, 16, 16] }, north: { texture: "#flame", uv: [16, 0, 0, 16] } } },
         solid([7.5, 6, 7.5], [8.5, 12, 8.5], "#brass", rotation),
         solid([6.5, 12, 6.5], [9.5, 14, 9.5], "#knob", rotation),
@@ -1866,10 +1621,6 @@ cubes.propeller = null;
   dropsItself("burner_lever");
   cubes.burner_lever = null;
 }
-// The ship's colours on the Sky Deck (see FlagHalyardBlock): a white flagstaff, its topmost length carrying a gilded
-// truck, and its foot, a brass plate with the staff going on up from it and a horn cleat on the side the flag flies,
-// a coil of the halyard hung under it. The flag and the halyard's line up the staff are drawn by its renderer (see
-// ShipsColoursRenderer).
 {
   const pole = "minecraft:block/white_concrete";
   const brass = `${ID}:block/zeppelin_brass`;
@@ -1902,16 +1653,8 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/flag_halyard.json`, { parent: `${ID}:block/flag_halyard` });
   dropsItself("flag_halyard");
   cubes.flag_halyard = null;
-  // The Lookout's Glass in the control car's lounge (see LookoutGlassBlock): a ship's telescope on a teak post on a
-  // foot, a brass collar and yoke on its top and the glass swung between the yoke's arms on brass pins, tilted up a
-  // step toward the horizon ahead. Forward, a hollow sunshade with the blue objective lens set back in it; then a
-  // knurled ring, the main tube wrapped in leather, another ring, a brass draw tube, a third ring, a narrower draw
-  // tube, and aft the black eyecup round the eyepiece. It stands above its block, at a lookout's chest, so that it
-  // points out of the car's windows over their sill rather than into the wall under them; its renderer leaves it out
-  // for whoever looks through it. LookoutGlassBlock's shape follows the tilted glass in four steps.
   const wood = `${ID}:block/zeppelin_wood`;
   const tilt = { origin: [8, 20, 8], axis: "x", angle: 22.5 };
-  // A part with one face showing the whole of a texture of its own, as a lens looks out of the end of a tube.
   const lensOn = (element, face, texture) => ({ ...element, faces: { ...element.faces, [face]: { texture, uv: [0, 0, 16, 16] } } });
   write(`assets/${ID}/models/block/lookout_glass.json`, {
     parent: "minecraft:block/block",
@@ -1950,8 +1693,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/lookout_glass.json`, { parent: `${ID}:block/lookout_glass` });
   dropsItself("lookout_glass");
   cubes.lookout_glass = null;
-  // The water ballast valve under the gangway at the bow (see BallastValveBlock): a copper pipe down through its block
-  // from the bow's ballast bags, and on it a brass hand wheel, its rim, two spokes and its hub.
   write(`assets/${ID}/models/block/ballast_valve.json`, {
     parent: "minecraft:block/block",
     textures: { pipe: "minecraft:block/cut_copper", brass, particle: brass },
@@ -1967,9 +1708,6 @@ cubes.propeller = null;
     ],
   });
   write(`assets/${ID}/blockstates/ballast_valve.json`, { variants: { "": { model: `${ID}:block/ballast_valve` } } });
-  // The searchlights under the control car (see SearchlightBlock): a black drum on a brass yoke hung from the top of
-  // its block, its big lens on the drum's underside, dark glass or, lit, glowing; and the handle in the lounge it is
-  // swung from (see SearchlightHandleBlock): a brass column with a cross grip, black at its ends.
   for (const lit of [false, true]) {
     write(`assets/${ID}/models/block/searchlight${lit ? "_lit" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -1992,10 +1730,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/searchlight.json`, { parent: `${ID}:block/searchlight` });
   dropsItself("searchlight");
   cubes.searchlight = null;
-  // Zeppelin Post (see FrankingMachineBlock): the franking machine, a red post office machine on the control car's
-  // floor, drawn facing north: its body, an iron top with the stamp's black handle on it, a dark slot in its front the
-  // postcards come out of, and a little lamp on top, green while it is ready to drop a mail sack and dark while it
-  // rests. And the mail sack (see MailSackBlock): canvas, tied at the neck, a red band of the post round it.
   for (const resting of [false, true]) {
     write(`assets/${ID}/models/block/franking_machine${resting ? "_resting" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -2029,9 +1763,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/mail_sack.json`, { parent: `${ID}:block/mail_sack` });
   dropsItself("mail_sack");
   cubes.mail_sack = null;
-  // The towed banner's cleat (see BannerCleatBlock): a brass horn cleat on a plate against the wall behind it, drawn
-  // facing north; while the banner is hauled in its tow rope is made fast round the horns and coiled under them, and
-  // while it streams the rope runs taut from the horns up out of the car.
   for (const streaming of [false, true]) {
     write(`assets/${ID}/models/block/banner_cleat${streaming ? "_streaming" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -2053,9 +1784,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/banner_cleat.json`, { parent: `${ID}:block/banner_cleat` });
   dropsItself("banner_cleat");
   cubes.banner_cleat = null;
-  // The sky crane's winch (see CraneWinchBlock): an iron frame on a dark base, the drum of rope between its sides drawn
-  // turning by CraneWinchRenderer, the load dial's cream plate over it, and its lever at its right side, a brass arm
-  // with a red knob, tilted up to hoist, level to hold and down to lower; drawn facing north, worked from the south.
   for (const [notch, angle] of [["lower", 45], ["hold", 0], ["hoist", -45]]) {
     const lever = (from, to, texture) => ({ ...solid(from, to, texture), rotation: { origin: [15.5, 6.5, 8], axis: "x", angle } });
     write(`assets/${ID}/models/block/crane_winch_${notch}.json`, {
@@ -2080,8 +1808,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/crane_winch.json`, { parent: `${ID}:block/crane_winch_hold` });
   dropsItself("crane_winch");
   cubes.crane_winch = null;
-  // The flight deck's lines are painted on its top only: its sides are the plain deck's. Its line runs north and south,
-  // turned a quarter where it runs east and west (see DeckLineBlock).
   write(`assets/${ID}/models/block/flight_deck_stripe.json`, {
     parent: "minecraft:block/cube_bottom_top",
     textures: { top: `${ID}:block/flight_deck_stripe`, bottom: `${ID}:block/flight_deck`, side: `${ID}:block/flight_deck` },
@@ -2089,10 +1815,6 @@ cubes.propeller = null;
   write(`assets/${ID}/blockstates/flight_deck_stripe.json`, {
     variants: { "axis=z": { model: `${ID}:block/flight_deck_stripe` }, "axis=x": { model: `${ID}:block/flight_deck_stripe`, y: 90 } },
   });
-  // The flying carrier's docking clamp (see DeckClampBlock): a block of the flight deck with a pair of yellow jaws lying
-  // flat in it, or raised round a plane's wheels when closed, and a lamp between them, red open and green closed; and
-  // its release lever (see CarrierLeverBlock), a yellow lever on an iron stand, forward when the clamps lock and back
-  // when they are released, drawn facing north.
   for (const closed of [false, true]) {
     const jaw = closed ? 18 : 16.5;
     write(`assets/${ID}/models/block/deck_clamp${closed ? "_closed" : ""}.json`, {
@@ -2133,9 +1855,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/carrier_lever.json`, { parent: `${ID}:block/carrier_lever` });
   dropsItself("carrier_lever");
   cubes.carrier_lever = null;
-  // The floodlights under the zeppelin (see FloodlightBlock): a flat black lamp on a brass plate hung from the top of
-  // its block, its wide lens underneath, dark glass or, lit, glowing at full brightness whatever the light round it,
-  // and a hood down its back edge, so it reads which way, drawn facing north, it throws its light.
   for (const lit of [false, true]) {
     write(`assets/${ID}/models/block/floodlight${lit ? "_lit" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -2176,8 +1895,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/searchlight_handle.json`, { parent: `${ID}:block/searchlight_handle` });
   dropsItself("searchlight_handle");
   cubes.searchlight_handle = null;
-  // The skywriting board (see SkywritingBoardBlock): a board two sixteenths thick at the back of its block, its
-  // picture buttons on its face, which its renderer lights (see SkywritingBoardRenderer).
   write(`assets/${ID}/models/block/skywriting_board.json`, {
     parent: "minecraft:block/block",
     textures: { front: `${ID}:block/skywriting_board_front`, side: `${ID}:block/skywriting_board_side`, particle: `${ID}:block/skywriting_board_side` },
@@ -2199,8 +1916,6 @@ cubes.propeller = null;
   dropsItself("ballast_valve");
   cubes.ballast_valve = null;
 }
-// A ship's plaque (see ShipsPlaqueBlock): a brass plate on the wall, a sixteenth thick, its engraving drawn by its
-// renderer once its zeppelin is christened (see ShipsPlaqueRenderer); and the Christening Bottle broken on her nose.
 {
   const brass = `${ID}:block/zeppelin_brass`;
   write(`assets/${ID}/models/block/ships_plaque.json`, {
@@ -2217,9 +1932,6 @@ cubes.propeller = null;
   write(`assets/${ID}/models/item/christening_bottle.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/christening_bottle` } });
   write(`assets/${ID}/particles/dove.json`, { textures: [`${ID}:dove_up`, `${ID}:dove_down`] });
 }
-// The picture board choosing what a zeppelin's flank screens show (see PictureBoardBlock): a board three sixteenths
-// thick standing at the back of its block, the little screen and its buttons on its front, the screens and the
-// little screen's picture drawn by its renderer (see FlankScreenRenderer).
 {
   write(`assets/${ID}/models/block/picture_board.json`, {
     parent: "minecraft:block/block",
@@ -2426,9 +2138,6 @@ function zeppelinControlsLang() {
     "block.skyliners.burner_lever": "Burner Lever",
   };
 }
-// The zeppelin's fabric is far lighter than the airliner's aluminium: its cover and fins weigh a tenth of a block,
-// against the airframe's quarter (sable:super_light), which it overrides, so the hot air carries a hull of its size;
-// the rocket's cover lined inside her rooms and the freighter's cover are the same fabric, and weigh the same.
 write(`data/${ID}/tags/block/zeppelin_fabric.json`, { replace: false, values: [`${ID}:zeppelin_fabric`, `${ID}:zeppelin_cover`,
   `${ID}:rocket_lined_cover`, `${ID}:rocket_lining_panel`, `${ID}:canopy_frame`, `${ID}:freighter_cover`] });
 write(`data/${ID}/physics_block_properties/zeppelin_fabric.json`, {
@@ -2436,7 +2145,6 @@ write(`data/${ID}/physics_block_properties/zeppelin_fabric.json`, {
   selector: `#${ID}:zeppelin_fabric`,
   properties: { "sable:mass": 0.1 },
 });
-// The trim car is heavy, some four parts in a hundred of the zeppelin, so moving it fore and aft pitches her.
 write(`data/${ID}/physics_block_properties/trim_car.json`, {
   priority: 1003,
   selector: `${ID}:trim_car`,
@@ -2456,29 +2164,13 @@ function zeppelinLang() {
   };
 }
 
-// The relay behind a lamp in the cabin wall shows the cabin plain skin.
 write(`assets/${ID}/blockstates/hull_relay.json`, { variants: { "": { model: `${ID}:block/airframe_panel` } } });
 cubes.hull_relay = null;
 
-// How far the straight fairing's skin lies over the diagonal of its block, in pixels: the outer face of its slab,
-// half of the slab's thickness stretched by the turn. Its corners lay their slopes there too, so they meet it flush.
 const FAIRING_RISE = 0.5;
-// The game shades a face by the way it faces most, as a block's top or bottom or as one of its sides, and the straight
-// fairing's slope, a box turned 45 degrees, faces both ways alike but for the rounding of the turn: read off its baked
-// model, the one hung under its bottom edge with its cut facing south comes out shaded as a block's bottom, every other
-// as the side its cut faces. A corner's slope is shaded as the straight fairing cut the same way, so the two meet
-// evenly lit: its normal leans this fraction further toward the way the game is to take it than the other way.
 const FAIRING_SHADED_LEVEL = { top: [], bottom: ["south"] };
 const FAIRING_LEAN = 0.01;
 
-// A fairing's corners, where it meets another cut across it as stairs do, each a solid under its slopes, drawn as
-// the right-hand corner of a fairing cut along its top east edge: its second cut, along the top south edge. The inner
-// corner keeps all either cut keeps, its slopes meeting in a valley from the top north-west corner down to the
-// bottom south-east one; the outer corner keeps only what both keep, meeting in a hip along the same line. Each slope
-// lies where the straight fairing's skin does, so a corner meets the runs either side flush, and carries its texture
-// on as the straight fairing facing that way has it: along the slope from its top edge, across it as the block runs.
-// A slope is not a box, so they are meshes, each face a polygon with its normal and the columns and rows of its
-// texture at each corner, in pixels.
 function fairingCorners(eastLevel, southLevel) {
   const r = FAIRING_RISE;
   const up = (level) => (level ? 1 + FAIRING_LEAN : 1 - FAIRING_LEAN);
@@ -2494,8 +2186,6 @@ function fairingCorners(eastLevel, southLevel) {
   };
   const face = (kind, ...points) => ({ ...kind, points });
   const square = (kind, at) => face(kind, ...[[0, 0], [16, 0], [16, 16], [0, 16]].map(at));
-  // The side under a slope's low edge, as high as the skin lies over the diagonal; and a side under a slope that
-  // falls from the top at one end to such a lip at the other: the lip, then what is over it.
   const lip = (kind, at) => face(kind, ...[[0, 0], [16, 0], [16, r], [0, r]].map(at));
   const underSlope = (kind, at) => [lip(kind, at), face(kind, ...[[0, r], [16, r], [r, 16], [0, 16]].map(at))];
   return {
@@ -2523,8 +2213,6 @@ function fairingCorners(eastLevel, southLevel) {
   };
 }
 
-// A mesh as a Wavefront OBJ file, which NeoForge's OBJ loader reads: positions in blocks, texture columns and rows
-// as fractions of it, every face of one material, wound anticlockwise seen from outside as the game draws it.
 function objMesh(faces, library, material) {
   const lines = [`mtllib ${library}`, `usemtl ${material}`];
   const sub = (a, b) => a.map((value, i) => value - b[i]);
@@ -2546,10 +2234,6 @@ function objMesh(faces, library, material) {
   return lines.join("\n");
 }
 
-// The fairing, drawn cut at its top east edge: a skin plate along the diagonal from the top west corner to the
-// bottom east one (a thin slab through the middle turned 45 degrees and stretched to reach both corners), over eight
-// steps that fill the solid half and close its ends. The other cuts are the same model turned, and its corners are
-// the meshes above, turned.
 {
   const all = (texture) => ({ north: { texture }, south: { texture }, east: { texture }, west: { texture }, up: { texture }, down: { texture } });
   const steps = [...Array(8).keys()].map((k) => ({ from: [0, 2 * k, 0], to: [14 - 2 * k, 2 * k + 2, 16], faces: all("#skin") }));
@@ -2562,9 +2246,6 @@ function objMesh(faces, library, material) {
     ],
   });
   write(`assets/${ID}/models/item/airframe_fairing.json`, { parent: `${ID}:block/airframe_fairing` });
-  // The corners are drawn as the right-hand corner of a fairing facing east, its second cut facing south, and turned so
-  // the drawn east slope takes one of the two cuts: the one whose quarter turn clockwise is the other, resting; hung,
-  // turned over end to end, the drawn south slope faces north, so the one whose quarter turn anticlockwise is.
   const turn = { east: 0, south: 90, west: 180, north: 270 };
   const clockwise = { east: "south", south: "west", west: "north", north: "east" };
   const anticlockwise = { east: "north", north: "west", west: "south", south: "east" };
@@ -2589,7 +2270,6 @@ function objMesh(faces, library, material) {
       ...cornersOf(facing),
     ])),
   });
-  // The meshes lie outside models, where everything is a block model.
   write(`assets/${ID}/meshes/airframe_fairing.mtl`, "newmtl skin\nmap_Kd #skin");
   for (const [model, faces] of corners) {
     write(`assets/${ID}/meshes/${model}.obj`, objMesh(faces, "airframe_fairing.mtl", "skin"));
@@ -2609,21 +2289,14 @@ function objMesh(faces, library, material) {
   cubes.airframe_fairing = null;
 }
 
-// The engine core looks like the other relays: it is hidden in the nacelle.
 write(`assets/${ID}/blockstates/engine_core.json`, { variants: { "": { model: `${ID}:block/thrust_relay` } } });
 cubes.engine_core = null;
 
-// A sound the server plays to each listener aboard, following them about (the callouts, the announcements, air traffic
-// control, the door alarm): never heard from where it is set off, so how far it carries changes nothing of who hears
-// it. The subtitles, though, keep a sound only while the listener is within that reach of where it started, and in
-// flight the listener is soon hundreds of blocks from there; carrying far keeps its subtitle up while it plays.
 const HEARD_ABOARD = 1024;
 function heardAboard(name) {
   return { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}`, attenuation_distance: HEARD_ABOARD }] };
 }
 
-// The flight deck's voice (see tools/generate_sounds.mjs): each callout and cabin announcement, subtitled with what it
-// says, the announcements' gist.
 const VOICE_SUBTITLES = {
   callout_v1: "Callout: V one",
   callout_rotate: "Callout: Rotate",
@@ -2656,8 +2329,6 @@ const VOICE_SUBTITLES = {
   announcement_arrival_rocket: "Announcement: Welcome to your destination",
 };
 const VOICE_LANG = Object.fromEntries(Object.entries(VOICE_SUBTITLES).map(([name, subtitle]) => [`subtitles.${ID}.${name}`, subtitle]));
-// Air traffic control on the flight deck's radio (see tools/generate_sounds.mjs and AtcRadio): each transmission
-// subtitled with its gist, other aircraft's as the radio's, and the carrier clips as the crackle they are.
 const ATC_SUBTITLES = {
   atc_cleared_for_takeoff: "ATC: Cleared for take-off",
   atc_contact_departure: "ATC: Contact departure",
@@ -2685,15 +2356,7 @@ function atcLang() {
   return Object.fromEntries(Object.entries(ATC_SUBTITLES).map(([name, subtitle]) => [`subtitles.${ID}.${name}`, subtitle]));
 }
 
-// The rocket's sound and voice (see tools/generate_sounds.mjs, the client's RocketRoar and the autopilot's
-// RocketSounds). Her engines' roar, their ignition and cut-off and her touchdown on her fins, heard as far as
-// ROCKET_HEARD blocks off, out across the ground round her and up her whole height; her roar's thunder close by, heard
-// only round her feet; her lift-off's shockwave, played to each listener as it reaches them; the same heard aboard,
-// round the listener, and her side jets' puffs, near them; and launch control's count and its calls of her milestones
-// (see the autopilot's LaunchCallouts), played to each listener as the flight deck's voice is (see heardAboard),
-// subtitled with what is said.
 const ROCKET_HEARD = 160;
-// How far her roar's thunder close by carries, in blocks: round her feet, where those watching her lift off stand.
 const ROCKET_NEAR_HEARD = 64;
 const ROCKET_SUBTITLES = {
   rocket_roar: "Rocket engines roar",
@@ -2731,7 +2394,6 @@ const LAUNCH_SUBTITLES = {
   launch_boost: "Launch control: Boost!",
 };
 function rocketSounds() {
-  // How far each of her engines' sounds that carries farther than the game's own 16 blocks is heard.
   const heard = {
     rocket_roar: ROCKET_HEARD, rocket_ignition: ROCKET_HEARD, rocket_cutoff: ROCKET_HEARD, rocket_touchdown: ROCKET_HEARD,
     rocket_boost: ROCKET_HEARD, rocket_roar_near: ROCKET_NEAR_HEARD,
@@ -2746,79 +2408,52 @@ function rocketSoundsLang() {
   return Object.fromEntries(Object.entries({ ...ROCKET_SUBTITLES, ...LAUNCH_SUBTITLES }).map(([name, subtitle]) => [`subtitles.${ID}.${name}`, subtitle]));
 }
 
-// The freighter's sounds (see tools/generate_sounds.mjs), each with its
-// subtitle and, where it differs from the game's own, how far it is heard (heard, in blocks, the volume falling off
-// evenly to nothing there), whether it is streamed as music and long loops are rather than loaded whole (stream), the
-// pitches its takes are played at, picked one at random each time (takes), and whether it is played to each listener
-// aboard as the flight deck's voice is (aboard, see heardAboard).
-// How far her engines' roar carries, in blocks: as far as the rocket's, out across the ground round her.
 const FREIGHTER_HEARD = 160;
-// The pitches the Spookie's two takes of each sound are played at, so it never says one twice quite alike.
 const SPOOKIE_TAKES = [0.95, 1.05];
 const FREIGHTER_SOUNDS = {
-  // The club's song, 96 seconds long.
   club_band: { subtitle: "Swing band plays", stream: true },
-  // Her boarding ramp coming down from her belly, heard by those waiting for it on the ground round her.
   ramp_steam: { subtitle: "Ramp vents steam", heard: 32 },
   ramp_hydraulics: { subtitle: "Ramp hydraulics whine", heard: 32 },
   ramp_thud: { subtitle: "Ramp thuds down", heard: 32 },
-  // Her landing legs drawing up into her belly and coming down, heard on her deck over them and on the ground under her.
   freighter_legs_up: { subtitle: "Landing legs retract", heard: 24 },
   freighter_legs_down: { subtitle: "Landing legs extend", heard: 24 },
-  // Her engines: their hum inside her hull, heard all through her; their roar, the show piece, heard up to
-  // FREIGHTER_HEARD blocks off with her lift jets lighting, her mains spooling up and her pass at speed; her lift
-  // jets themselves, as she lifts off and lands, nearer.
   freighter_engine_idle: { subtitle: "Freighter engines hum", heard: 32 },
   freighter_engine_roar: { subtitle: "Freighter engines roar", heard: FREIGHTER_HEARD },
   freighter_lift_jets: { subtitle: "Lift jets blast", heard: 96 },
   freighter_ignition: { subtitle: "Lift jets ignite", heard: FREIGHTER_HEARD },
   freighter_spool: { subtitle: "Main engines spool up", heard: FREIGHTER_HEARD },
   freighter_flyby: { subtitle: "Freighter thunders past", heard: FREIGHTER_HEARD },
-  // Her ball turrets firing, heard well off as guns are, and turning; and the laser crossbow fired and its bolt striking.
   ball_turret_shot: { subtitle: "Turret fires", heard: 64 },
   ball_turret_servo: { subtitle: "Turret turns" },
   ball_turret_hiss: { subtitle: "Turret hydraulics hiss" },
   ball_turret_lock: { subtitle: "Turret locks" },
-  // Her laser cannon's rockets: launched with a whoosh, heard well off, their motors roaring as they fly, their bang
-  // heard furthest of all (the server sends it six times as far as its sixteen, as loud as it is played), and a pod
-  // loading another with a clack.
   cannon_rocket_launch: { subtitle: "Rocket launches", heard: 32 },
   cannon_rocket_flight: { subtitle: "Rocket roars", heard: 32 },
   cannon_rocket_blast: { subtitle: "Rocket explodes", heard: 24 },
   cannon_rocket_load: { subtitle: "Rocket pod loads" },
   laser_crossbow_shot: { subtitle: "Laser crossbow fires", heard: 32 },
   laser_crossbow_hit: { subtitle: "Laser bolt sizzles" },
-  // Her jump drive, heard all through her: spooling up, sputtering as it fails, thumped back to life and jumping.
   jump_drive_spool: { subtitle: "Jump drive spools up", heard: 48 },
   jump_drive_sputter: { subtitle: "Jump drive sputters", heard: 48 },
   jump_drive_thump: { subtitle: "Jump drive kicks back in", heard: 48 },
   jump_drive_jump: { subtitle: "Jump drive jumps", heard: 64 },
-  // Her hyperspace jump heard from outside (see the client's HyperspaceSounds): her charge as she lets go and the rush
-  // where she is about to come out, heard round each, past where the jump is seen (HyperspaceWake.SEEN_WITHIN); her
-  // whump as she goes and the thunderclap as she comes out, carrying as far as they are sent
-  // (HyperspaceSound.HEARD_WITHIN), each with a duller one for those far off.
   freighter_hyperspace_charge: { subtitle: "Freighter charges for a jump", heard: 320 },
   freighter_hyperspace_out: { subtitle: "Freighter jumps to hyperspace", heard: 640 },
   freighter_hyperspace_out_far: { subtitle: "Freighter jumps to hyperspace far off", heard: 640 },
   freighter_hyperspace_rush: { subtitle: "Hyperspace rushes open", heard: 320 },
   freighter_hyperspace_in: { subtitle: "Freighter drops out of hyperspace", heard: 640 },
   freighter_hyperspace_in_far: { subtitle: "Thunder of a freighter out of hyperspace", heard: 640 },
-  // The Spookie's voice, each in two takes a little higher and lower, its roar carrying through her.
   spookie_greet: { subtitle: "Spookie hoots hello", heard: 24, takes: SPOOKIE_TAKES },
   spookie_happy: { subtitle: "Spookie purrs happily", heard: 24, takes: SPOOKIE_TAKES },
   spookie_alarm: { subtitle: "Spookie honks in alarm", heard: 24, takes: SPOOKIE_TAKES },
   spookie_roar: { subtitle: "Spookie bellows", heard: 48, takes: SPOOKIE_TAKES },
-  // Her robots' beeps, heard as far as the game's own sounds are.
   robot_chirp: { subtitle: "Robot chirps" },
   robot_trill: { subtitle: "Robot trills" },
   robot_alarm: { subtitle: "Robot beeps in alarm" },
   robot_happy: { subtitle: "Robot beeps happily" },
-  // Her radar dish turning on her top, heard on her hull and round her; and her hidden compartments' hatches.
   radar_dish_whirr: { subtitle: "Radar dish whirrs", heard: 24 },
   hidden_hatch_open: { subtitle: "Hidden hatch slides open" },
   hidden_hatch_close: { subtitle: "Hidden hatch slides shut" },
-  // Her tractor beam: switched on and off and humming between, heard round her belly; whatever it lifts whooping up,
-  // arriving on its pad with a chime and let down from it whooping down; and a beam that will not shine.
   tractor_beam_on: { subtitle: "Tractor beam powers up", heard: 32 },
   tractor_beam_off: { subtitle: "Tractor beam powers down", heard: 32 },
   tractor_beam_hum: { subtitle: "Tractor beam hums", heard: 24 },
@@ -2826,24 +2461,16 @@ const FREIGHTER_SOUNDS = {
   tractor_beam_arrive: { subtitle: "Something arrives on the beam pad", heard: 24 },
   tractor_beam_drop: { subtitle: "Something is beamed down", heard: 24 },
   tractor_beam_refused: { subtitle: "Tractor beam buzzes" },
-  // Her sticker map: a sticker going up, a row of them filling and the whole board filling, each bigger, heard round
-  // her entry hall and on along her corridor.
   sticker_map_new: { subtitle: "Sticker goes up: fanfare", heard: 32 },
   sticker_map_row: { subtitle: "Sticker row filled: fanfare", heard: 40 },
   sticker_map_full: { subtitle: "Sticker map filled: celebration", heard: 48 },
-  // A gravity switch: gravity going off with a whirr down and coming back on with a thunk, heard all through a room;
-  // a weightless room's hum while it is off; and someone floating bumping softly off a wall.
   gravity_switch_off: { subtitle: "Gravity switches off", heard: 24 },
   gravity_switch_on: { subtitle: "Gravity switches on", heard: 24 },
   zero_gravity_hum: { subtitle: "Weightless air hums", heard: 24 },
   zero_gravity_bump: { subtitle: "Someone bumps off a wall" },
-  // Her bowling lane: a ball rolling away down it or up the ball return's track, a pin knocked over, and every pin of a
-  // rack down, the strike's fanfare heard down her prong and into her cargo hold.
   bowling_roll: { subtitle: "Bowling ball rumbles", heard: 24 },
   bowling_pin_clonk: { subtitle: "Bowling pin clatters", heard: 24 },
   bowling_strike: { subtitle: "Strike: fanfare", heard: 40 },
-  // Her computer's voice, each line subtitled with what it says, her own words for the flight deck's announcements
-  // with their gist.
   freighter_computer_jump_charged: { subtitle: "Computer: Jump drive charged", aboard: true },
   freighter_computer_jump_fault: { subtitle: "Computer: Jump drive fault", aboard: true },
   freighter_computer_ramp_lowering: { subtitle: "Computer: Ramp coming down", aboard: true },
@@ -2852,20 +2479,13 @@ const FREIGHTER_SOUNDS = {
   freighter_computer_magpie_ready: { subtitle: "Computer: Magpie's awake", aboard: true },
   freighter_computer_zero_gravity: { subtitle: "Computer: Gravity off", aboard: true },
   freighter_computer_birthday: { subtitle: "Computer: Happy birthday!" },
-  // Her running repairs' fault spots at fault, each played louder than its own sound so it carries across her deck: the
-  // fault panel's crackle, the radio's, and the leaky pipe's hiss, the fog machine's (a sound's "from" is the sound
-  // file it plays, where that is another's).
   fault_crackle: { subtitle: "Fault panel sparks and crackles", from: "radio_crackle" },
   fault_hiss: { subtitle: "Leaky pipe hisses steam", from: "fog_hiss" },
-  // Her computer through her running repairs: a fault fixed, one of three lines; every fifth fixed; and a fault left a
-  // good while.
   freighter_computer_repair_fixed: { subtitle: "Computer: Fixed, for now", aboard: true },
   freighter_computer_repair_holds: { subtitle: "Computer: That'll hold, probably", aboard: true },
   freighter_computer_repair_patched: { subtitle: "Computer: Patched up", aboard: true },
   freighter_computer_repair_five: { subtitle: "Computer: Five repairs", aboard: true },
   freighter_computer_repair_grumble: { subtitle: "Computer: Something's broken again", aboard: true },
-  // Her computer through her hyperspace jump, the lines generate_sounds.mjs keeps together in COMPUTER_JUMP_LINES,
-  // each with its gist.
   freighter_computer_jump_spooling: { subtitle: "Computer: Jump drive spooling up", aboard: true },
   freighter_computer_jump_go: { subtitle: "Computer: Here goes nothing", aboard: true },
   freighter_computer_jump_arrived: { subtitle: "Computer: Out of the jump", aboard: true },
@@ -2878,14 +2498,11 @@ const FREIGHTER_SOUNDS = {
   freighter_computer_blackout: { subtitle: "Computer: Everything's gone dark", aboard: true },
   freighter_computer_systems_back: { subtitle: "Computer: Systems back online", aboard: true },
   freighter_computer_holding: { subtitle: "Computer: Nowhere to put her down", aboard: true },
-  // Space weather (see SpaceWeather): her computer telling of each kind and of the all-clear, and the alarm whooping
-  // through her first, heard by everyone aboard wherever they are.
   freighter_computer_meteors: { subtitle: "Computer: Meteor shower ahead", aboard: true },
   freighter_computer_asteroids: { subtitle: "Computer: Asteroid storm, brace", aboard: true },
   freighter_computer_flare: { subtitle: "Computer: Solar flare", aboard: true },
   freighter_computer_all_clear: { subtitle: "Computer: All clear", aboard: true },
   space_weather_alarm: { subtitle: "Space weather alarm whoops", aboard: true },
-  // The freighter slamming into the ground (see FreighterSlam), played loud enough to carry 160 blocks.
   freighter_slam: { subtitle: "Freighter slams into the ground" },
   freighter_computer_sticker: { subtitle: "Computer: New sticker", aboard: true },
   freighter_computer_sticker_row: { subtitle: "Computer: That's a whole row", aboard: true },
@@ -2908,13 +2525,6 @@ function freighterSounds() {
 function freighterSoundsLang() {
   return Object.fromEntries(Object.entries(FREIGHTER_SOUNDS).map(([name, { subtitle }]) => [`subtitles.${ID}.${name}`, subtitle]));
 }
-// A ship running into something (see Impacts): a hard hit's crunch and boom, her hull groaning after it as a zeppelin's
-// girders groan, a bump's thud and her hull grinding as she slides along, each heard so many blocks off at its
-// plainest, as Impacts has it (its CRUNCH_HEARD, GROAN_HEARD, THUD_HEARD and SCRAPE_HEARD), and farther as it plays
-// louder. A ship struck by a shot (see ShipHits): a laser bolt's ping off her plates, and a rocket's boom and crunch, a
-// hard hit's own; and a freighter struck in space weather (see SpaceWeather): a meteor's ping and an asteroid's crash;
-// each played as loud as reaches as far as it is heard and fading out over sixteen blocks for each of its volume, as far
-// as the server sends it (ShipHits' and SpaceWeather's SENT_PER_VOLUME).
 const IMPACT_SOUNDS = {
   impact_crunch: { subtitle: "Ship crashes", heard: 96 },
   impact_groan: { subtitle: "Hull groans", heard: 48, files: ["zeppelin_creak_1", "zeppelin_creak_2", "zeppelin_creak_3"] },
@@ -2932,24 +2542,15 @@ function impactSounds() {
 function impactLang() {
   return Object.fromEntries(Object.entries(IMPACT_SOUNDS).map(([name, { subtitle }]) => [`subtitles.${ID}.${name}`, subtitle]));
 }
-// A rocket's exhaust plume, the clouds round her lift-off and her shockwave's dust share the blast's soft cloud picture
-// (see the client's BlastPuffParticle), each kind tinting it.
 for (const kind of ["exhaust", "cloud", "dust"]) {
   write(`assets/${ID}/particles/rocket_${kind}.json`, { textures: [`${ID}:blast_puff`] });
 }
-// A fog machine's fog has a softer picture of its own.
 write(`assets/${ID}/particles/fog_puff.json`, { textures: [`${ID}:fog_puff`] });
-// A laser cannon's rocket's smoke trail, its flame, and its fireball and soot where it goes off share it too.
 for (const kind of ["trail", "flame", "fireball", "soot"]) {
   write(`assets/${ID}/particles/cannon_rocket_${kind}.json`, { textures: [`${ID}:blast_puff`] });
 }
 
-// The engines' sound and the flight deck's voice (see tools/generate_sounds.mjs), and the contrail particle.
 {
-  // How far an engine is heard, in blocks: from the flight deck and the far end of the cabin, and by anyone on the
-  // ground a few hundred blocks off as the airliner flies over or past. Minecraft fixes how far a sound carries as it
-  // starts, from how loud it is then, and an engine's sound starts as it begins to spool up, all but silent; so its
-  // reach is set here, not by turning it up.
   const ENGINE_HEARD = 400;
   const sounds = {
     engine: {
@@ -2971,16 +2572,12 @@ for (const kind of ["trail", "flame", "fireball", "soot"]) {
   for (const name of ["ball_bounce", "basket_swish", "scoreboard_buzzer", "springboard_boing"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
-  // Duty free and the paper plane.
   for (const name of ["paper_plane_whoosh", "shop_bell", "cash_register"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
   Object.assign(sounds, holdAndTailSounds());
-  // The pilot's head-up display coming on as the pilot helmet goes on.
   sounds.hud_on = { subtitle: `subtitles.${ID}.hud_on`, sounds: [{ name: `${ID}:hud_on` }] };
-  // The space helmet's air, breathed in and out, looped in the helmet aboard a rocket in space (see HelmetBreathing).
   sounds.space_helmet_breath = { subtitle: `subtitles.${ID}.space_helmet_breath`, sounds: [{ name: `${ID}:space_helmet_breath` }] };
-  // The vacuum toilets' flush, and the blue ice they drop cracking as it lands, or bonking whoever it lands on.
   for (const name of ["toilet_flush", "blue_ice_crack", "blue_ice_bonk"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
@@ -3008,29 +2605,19 @@ for (const kind of ["trail", "flame", "fireball", "soot"]) {
   Object.assign(sounds, waveMachineSounds());
   Object.assign(sounds, fogMachineSounds());
   Object.assign(sounds, clubBarSounds());
-  // The zeppelin's horn and its echo off the ground, played loud enough to carry some 320 blocks, its sleigh bells, the
-  // pulley of its flag halyard, the ship's bell a lookout's spot is struck with, and her take-off on her handlers'
-  // lines: the officer's whistles, her bow's water ballast pouring and his call "Up ship!".
   const zeppelinSounds = ["zeppelin_horn", "zeppelin_horn_echo", "sleigh_bells", "flag_halyard", "lookout_bell", "handler_whistle_short",
     "handler_whistle_long", "water_ballast", "up_ship_call"];
   for (const name of zeppelinSounds) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
-  // Inside a zeppelin's hull: its loop, streamed as it is long; and the girders' groans, one of three, heard from well
-  // off through the hull, as far as GROAN_HEARD blocks.
   const GROAN_HEARD = 48;
   sounds.zeppelin_hull = { subtitle: `subtitles.${ID}.zeppelin_hull`, sounds: [{ name: `${ID}:zeppelin_hull`, stream: true }] };
   sounds.zeppelin_creak = {
     subtitle: `subtitles.${ID}.zeppelin_creak`,
     sounds: [1, 2, 3].map((variant) => ({ name: `${ID}:zeppelin_creak_${variant}`, attenuation_distance: GROAN_HEARD })),
   };
-  // A zeppelin's speed boost, her engines roaring up to full ahead, heard as far as BOOST_HEARD blocks off.
   const BOOST_HEARD = 96;
   sounds.speed_boost = { subtitle: `subtitles.${ID}.speed_boost`, sounds: [{ name: `${ID}:speed_boost`, attenuation_distance: BOOST_HEARD }] };
-  // The sound pass's sounds: a zeppelin's engine cars, heard as far as ENGINE_CAR_HEARD blocks off, from the ground
-  // under her at cruise; her telegraphs and wheels, her controls' stops, the sky crane, the flight deck's clamps, a
-  // parachute opening, the airliner's touchdown, the trim car, the overhead bins, a searchlight striking up, her
-  // boosters cutting out; and the towed banner's rope, the halyard's pulley under a subtitle of its own.
   const ENGINE_CAR_HEARD = 96;
   sounds.zeppelin_engine = { subtitle: `subtitles.${ID}.zeppelin_engine`, sounds: [{ name: `${ID}:zeppelin_engine`, attenuation_distance: ENGINE_CAR_HEARD }] };
   for (const name of ["telegraph_ring", "telegraph_answer", "helm_notch", "control_stop", "crane_ratchet", "crane_latch", "clamp_lock", "clamp_release",
@@ -3038,42 +2625,29 @@ for (const kind of ["trail", "flame", "fireball", "soot"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
   sounds.tow_rope = { subtitle: `subtitles.${ID}.tow_rope`, sounds: [{ name: `${ID}:flag_halyard` }] };
-  // The rocket's lift: its doors sliding, its motor setting off, its hum while the car rides the shaft, and its chimes.
   for (const name of ["lift_door", "lift_start", "lift_hum", "lift_chime_up", "lift_chime_down"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
-  // Low gravity aboard a rocket in space coming on and going (see SpaceGravity).
   for (const name of ["space_light", "space_heavy"]) {
     sounds[name] = { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] };
   }
-  // Its music, played in the car as it rides: at LIFT_MUSIC_VOLUME of the level it is written at, a little softer than
-  // the lift's other sounds, and heard only in the car and right by it, falling away to nothing LIFT_MUSIC_HEARD blocks
-  // off.
   const LIFT_MUSIC_VOLUME = 0.35;
   const LIFT_MUSIC_HEARD = 4;
   sounds.lift_music = {
     subtitle: `subtitles.${ID}.lift_music`,
     sounds: [{ name: `${ID}:lift_music`, volume: LIFT_MUSIC_VOLUME, attenuation_distance: LIFT_MUSIC_HEARD }],
   };
-  // The secret techno room's track: a minute long, so streamed as music is rather than loaded whole.
   sounds.techno_track = { subtitle: `subtitles.${ID}.techno_track`, sounds: [{ name: `${ID}:techno_track`, stream: true }] };
-  // The DJ deck's record scratched (see tools/generate_sounds.mjs).
   sounds.dj_scratch = { subtitle: `subtitles.${ID}.dj_scratch`, sounds: [{ name: `${ID}:dj_scratch` }] };
   write(`assets/${ID}/sounds.json`, sounds);
   write(`assets/${ID}/particles/contrail.json`, { textures: [`${ID}:contrail`] });
-  // A flare's smoke is the same soft puff, tinted.
   write(`assets/${ID}/particles/flare_smoke.json`, { textures: [`${ID}:contrail`] });
-  // The "z" rising from her sleeping tardigrade (see SleepParticle), and the glowing spores of its spore drive.
   write(`assets/${ID}/particles/sleep_z.json`, { textures: [`${ID}:sleep_z`] });
   write(`assets/${ID}/particles/spore.json`, { textures: [`${ID}:spore`] });
-  // The streaks of light of a freighter's hyperspace jump, as those outside her see it (see HyperspaceStreakParticle).
   write(`assets/${ID}/particles/hyperspace_streak.json`, { textures: [`${ID}:hyperspace_streak`] });
   selfDestructParticles();
 }
 
-// The tiller and the parking brake, modules of the centre console drawn nose north. The tiller: a small handwheel on a
-// post, its grip ahead when it steers straight and turned left or right through its five notches. The parking brake:
-// a T-handle with a red grip, standing up when set and folded down toward the nose when released.
 {
   const textures = { plate: `${ID}:block/panel_side`, handle: `${ID}:block/thrust_lever_handle`, knob: `${ID}:block/thrust_lever_knob`, grip: `${ID}:block/jump_light_red` };
   for (let steer = 0; steer <= 4; steer++) {
@@ -3111,11 +2685,6 @@ for (const kind of ["trail", "flame", "fireball", "soot"]) {
   }
 }
 
-// The retractable landing gear (see GearBayBlock and GearLeverBlock). The bay at the top of each leg: the belly's skin
-// with the gear doors shut underneath, turned with the way the leg swings so the doors' seam runs along it. The lever,
-// a module of the flight deck drawn with the pilots at its north side: an arm with a little wheel for a knob, thrown
-// back toward the pilots for the gear down and forward for it up, and three lamps in front of it, on the pilots' side
-// where the knob never hides them, dark, red or green.
 {
   write(`assets/${ID}/models/block/gear_bay.json`, {
     parent: "minecraft:block/cube",
@@ -3152,14 +2721,10 @@ for (const kind of ["trail", "flame", "fireball", "soot"]) {
   dropsItself("gear_lever");
   cubes.gear_lever = null;
 }
-// The gear going up: the hydraulics whining under the floor, the leg thumping into its bay, the doors shutting; coming
-// down: the uplocks letting go, the air roaring in, the leg locking down. And the gear horn on the flight deck. Heard
-// from the legs and the lever, where they are; the legs play theirs loud enough to carry through the cabin.
 function gearSounds() {
   return Object.fromEntries(["gear_retract", "gear_extend", "gear_horn"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// Dropping into an air pocket: played to each listener aboard, following them about.
 function airPocketSounds() {
   return { air_pocket: heardAboard("air_pocket") };
 }
@@ -3185,16 +2750,6 @@ function gearLang() {
   };
 }
 
-// The laser path clearer (see LaserTurretBlock and LaserSwitchBlock). The turret's block: the belly's skin with the
-// round hatch it drops out of underneath. The turret itself, out of its hatch, drawn by its renderer a block lower in
-// two parts that turn toward where it fires: its head (part=head), a dark housing hanging from a stalk, which swings
-// round, and its barrel (part=barrel), steel pointing ahead (north in the model) with the glowing red emitter at its
-// tip, which swings with the head and tilts up and down about the housing's middle. The barrel reaches back to that
-// middle, so tilted any way it still comes out of the housing; as barrel and emitter reach out of the block, their
-// faces take their texture from inside its 16 pixels, the emitter's front the bright middle of its glow. The item is
-// the whole turret, both parts together. The switch, a module of the flight deck drawn with the pilots at its north
-// side: its top pictured with a turret firing a red beam, a big red button, dark until armed and glowing once it is,
-// and the button's guard, shut over it while safe and flipped up behind it when armed.
 {
   write(`assets/${ID}/models/block/laser_turret.json`, {
     parent: "minecraft:block/cube",
@@ -3226,7 +2781,6 @@ function gearLang() {
   dropsItself("laser_turret");
   cubes.laser_turret = null;
 
-  // Safe, clearing the way (glowing red) and holding its fire at blocks low down (glowing amber).
   const looks = { safe: `${ID}:block/jump_light_off`, armed: `${ID}:block/jump_light_red`, holding: `${ID}:block/laser_amber` };
   for (const [look, lens] of Object.entries(looks)) {
     const textures = { plate: `${ID}:block/laser_switch_top`, button: lens, guard: `${ID}:block/thrust_lever_handle` };
@@ -3245,10 +2799,8 @@ function gearLang() {
   dropsItself("laser_switch");
   cubes.laser_switch = null;
 
-  // What a bolt hurts with: no armour scaling, the death message its own.
   write(`data/${ID}/damage_type/laser.json`, { exhaustion: 0.1, message_id: `${ID}.laser`, scaling: "never" });
 }
-// A bolt's hiss and the turret's charging whine, from the turret under the nose.
 function laserSounds() {
   return Object.fromEntries(["laser_hiss", "laser_charge"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
@@ -3269,11 +2821,6 @@ function laserLang() {
   };
 }
 
-// The self-destruct button (see SelfDestructButtonBlock), drawn facing north as its viewer does, against the north side
-// of its block: a plate in a yellow-and-black hazard border, the red button standing out of its middle, and over it a
-// clear lid in a striped frame, so the button shows through it. Shut, the lid covers the button; open, it is flipped up
-// to stand out over it; armed, the button glows red-hot whatever the light round it, as its renderer flashes it. The
-// lid is see-through, so the whole model is drawn translucent.
 {
   const face = (texture, uv, lit) => ({ texture, ...(uv ? { uv } : {}), ...(lit ? { neoforge_data: { block_light: 15, sky_light: 15 } } : {}) });
   const box = (from, to, front, edge, lit, shade = true) => ({
@@ -3283,7 +2830,6 @@ function laserLang() {
   const plate = box([2, 2, 0], [14, 14, 1.5], face("#plate"), face("#plate", [0, 0, 16, 2]));
   const button = (lit) => box([5.5, 5.5, 1.5], [10.5, 10.5, 4], face("#button", null, lit), face("#button", [0, 0, 16, 4], lit), lit, !lit);
   const lidEdge = face("#cover", [0, 0, 16, 3]);
-  // Shut over the button, and flipped up about its top edge to stand out from the wall over it.
   const shut = { from: [4.5, 4.5, 1.5], to: [11.5, 11.5, 5.5], faces: { south: face("#cover"), east: lidEdge, west: lidEdge, up: lidEdge, down: lidEdge } };
   const up = { from: [4.5, 11.5, 1.5], to: [11.5, 12.5, 8.5], faces: { up: face("#cover"), down: face("#cover"), south: lidEdge, east: lidEdge, west: lidEdge } };
   const looks = { shut: [button(false), shut], open: [button(false), up], armed: [button(true), up] };
@@ -3299,11 +2845,6 @@ function laserLang() {
       elements: [plate, ...parts],
     });
   }
-  // On the floor: the same plate, button and lid, laid flat to face up on a slab of the flight deck's console casing,
-  // the plate's underside UNDER pixels up, and all of it tilted toward whoever faces the button by TILT about the
-  // middle of the plate's underside, on top of a pedestal of the casing standing on a hazard-striped plinth; the lid
-  // flipped up stands a little over the top of the block. SelfDestructButtonBlock has the button's flare where the
-  // tilt takes it, and its outline in steps under the tilted head.
   const TILT = 22.5;
   const UNDER = 9.5;
   const flatBox = (from, to, top, edge, shade = true) => ({
@@ -3316,7 +2857,6 @@ function laserLang() {
     from: [4.5, UNDER + 1.5, 4.5], to: [11.5, UNDER + 5.5, 11.5],
     faces: { up: face("#cover"), north: lidEdge, south: lidEdge, east: lidEdge, west: lidEdge },
   };
-  // Flipped up, its striped edge is at its hinge, as on a wall.
   const openCover = face("#cover", [4.5, 8.5, 11.5, 1.5]);
   const flatUp = {
     from: [4.5, UNDER + 1.5, 3.5], to: [11.5, UNDER + 8.5, 4.5],
@@ -3349,8 +2889,6 @@ function laserLang() {
   dropsItself("self_destruct_button");
   cubes.self_destruct_button = null;
 }
-// The self-destruct's sounds (see tools/generate_sounds.mjs): the alarm's siren, heard by everyone aboard wherever they
-// are, and the airliner blowing up, its bang heard far and wide and the rumble after it, played at each listener's ear.
 function selfDestructSounds() {
   const BANG_HEARD = 640;
   return {
@@ -3359,13 +2897,11 @@ function selfDestructSounds() {
     self_destruct_rumble: { subtitle: `subtitles.${ID}.self_destruct_rumble`, sounds: [{ name: `${ID}:self_destruct_rumble`, stream: true }] },
   };
 }
-// The blast's puffs share one soft cloud picture, each kind tinting it.
 function selfDestructParticles() {
   for (const kind of ["fire", "smoke", "wave", "ember"]) {
     write(`assets/${ID}/particles/blast_${kind}.json`, { textures: [`${ID}:blast_puff`] });
   }
 }
-// A stone button and a block of TNT, between yellow and black dye, on a plate of the airframe.
 function selfDestructRecipes() {
   shaped("self_destruct_button", ["YBK", "RTR", " P "], {
     Y: "minecraft:yellow_dye", B: "minecraft:stone_button", K: "minecraft:black_dye", R: "minecraft:redstone", T: "minecraft:tnt", P: `${ID}:airframe_panel`,
@@ -3388,32 +2924,15 @@ function selfDestructLang() {
     "message.skyliners.self_destruct.parachute": "Boom! Your parachute opens by itself: steer it the way you walk",
   };
 }
-// The rocket's centre console's controls, by their block names.
 const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rocket_mode_knob", "rocket_abort_handle", "rocket_launch_key"];
-// The hands-on controls on a rocket's centre console (see RocketControlBlock and its kinds), each a module of the
-// console drawn with the pilots at its north side, whose panel reads the right way up for them, its viewer's left at
-// its east side. Every module is laid out alike, so the console reads as one: its picture plate across the half nearest
-// the pilots, saying what it does and glowing in the colour of what it shows (see rocketControlTextures in
-// generate_textures.mjs), and its control standing on the far half, behind the plate (ConsoleModule.BEHIND_PLATE). The
-// boost button: a short chrome pedestal, a ring of four lamp segments round its foot, and its cap over it, a wide flat
-// round lens in two tiers, glowing as it shows (dark, ready, boosting, resting); the ring's segments light green one by
-// one as it rests, clockwise from the far side as the pilots see it, all green once it is ready again, and orange while
-// it boosts. The stability switch: a guarded toggle leaning back on and forward off, between two guard rails, its
-// yellow lid shut over it or flipped up behind it, hazard stripes painted round it. The flight mode knob: a low black
-// knob on a chrome skirt, the pointer on its top turned to its mode's picture on the plate below it, glowing in its
-// colour (red refused). The abort handle: a red T-handle on a stalk, pulled up a moment as it is pulled. The launch
-// key: a key in its lock, turned a quarter on.
 {
   const lit = (element) => ({ ...element, faces: Object.fromEntries(Object.entries(element.faces).map(([face, value]) =>
     [face, { ...value, neoforge_data: { block_light: 15, sky_light: 15 } }])) });
   const facingOf = (variants) => Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) =>
     variants.map(([key, model]) => [`facing=${facing}${key ? `,${key}` : ""}`, { model: `${ID}:block/${model}`, y }])));
   const plain = { plate: `${ID}:block/panel_side`, chrome: `${ID}:block/pilot_seat_trim`, black: `${ID}:block/thrust_lever_handle` };
-  // Where a control stands, behind its plate: the middle of the module across, this far from its pilots' edge, in
-  // pixels (as ConsoleModule.BEHIND_PLATE).
   const BEHIND = 11.25;
   const at = (x0, y0, z0, x1, y1, z1) => [[x0, y0, BEHIND + z0], [x1, y1, BEHIND + z1]];
-  // The picture plate, a pane across the half nearest the pilots, its picture in the top half of its texture.
   const PANE = {
     from: [2, CONSOLE_HEIGHT, 0.75], to: [14, CONSOLE_HEIGHT + 0.25, 6.75],
     faces: {
@@ -3421,11 +2940,9 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
       north: { texture: "#casing" }, south: { texture: "#casing" }, east: { texture: "#casing" }, west: { texture: "#casing" },
     },
   };
-  // A control's module: its plate showing the picture named, glowing or not, and the control's own parts behind it.
   const controlModule = (name, textures, picture, glowing, parts) => consoleModule(name,
     { ...plain, picture: `${ID}:block/rocket_plate_${picture}`, ...textures }, "#plate", true, [glowing ? lit(PANE) : PANE, ...parts]);
 
-  // The boost button: its looks, and the cap and the segments lit for each.
   const BOOST_LOOKS = ["dark", "ready", "boosting", "cooling_0", "cooling_1", "cooling_2", "cooling_3", "refused"];
   const capOf = (look) => (look.startsWith("cooling") || look === "refused" ? "resting" : look);
   const segmentsLit = (look) => (look === "ready" || look === "boosting" ? 4 : look.startsWith("cooling") ? Number(look.slice(-1)) : 0);
@@ -3453,9 +2970,6 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
   write(`assets/${ID}/blockstates/rocket_boost_button.json`, { variants: facingOf(BOOST_LOOKS.map((look) => [`look=${look}`, `rocket_boost_button_${look}`])) });
   write(`assets/${ID}/models/item/rocket_boost_button.json`, { parent: `${ID}:block/rocket_boost_button_dark` });
 
-  // The stability switch: a guarded toggle, as on an aircraft's panel. A border of hazard stripes painted on the panel
-  // round it, the toggle between two guard rails, and the yellow lid lying on the rails over it, a lip at its front to
-  // lift it by, or flipped up on its hinge at the rails' back, standing behind the toggle with its lip toward the pilots.
   const STABILITY_LAMPS = ["holding", "off", "locked", "refused"];
   const border = [at(4, CONSOLE_HEIGHT, -4, 12, 6.25, -3), at(4, CONSOLE_HEIGHT, 3, 12, 6.25, 4), at(4, CONSOLE_HEIGHT, -3, 5, 6.25, 3),
     at(11, CONSOLE_HEIGHT, -3, 12, 6.25, 3)].map(([from, to]) => solid(from, to, "#stripes"));
@@ -3484,8 +2998,6 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
   });
   write(`assets/${ID}/models/item/rocket_stability_switch.json`, { parent: `${ID}:block/rocket_stability_switch_shut_holding` });
 
-  // The flight mode knob: the pointer on its top turned from the knob's middle toward each mode's picture on the plate,
-  // the arrow up at the viewer's left (east), the arc ahead of them and the snail at their right, in each mode's colour.
   const MODES = { vertical: [-45, "rocket_lamp_blue"], arc: [0, "rocket_lamp_orange"], gentle: [45, "jump_light_green"] };
   for (const [mode, [angle, colour]] of Object.entries(MODES)) {
     for (const refused of [false, true]) {
@@ -3505,7 +3017,6 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
   });
   write(`assets/${ID}/models/item/rocket_mode_knob.json`, { parent: `${ID}:block/rocket_mode_knob_vertical` });
 
-  // The abort handle, its plate lit while it is ready.
   for (const ready of [false, true]) {
     for (const pulled of [false, true]) {
       const rise = pulled ? 3 : 0;
@@ -3523,7 +3034,6 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
   });
   write(`assets/${ID}/models/item/rocket_abort_handle.json`, { parent: `${ID}:block/rocket_abort_handle_dark_in` });
 
-  // The launch key, off and turned a quarter on.
   for (const turned of [false, true]) {
     controlModule(`rocket_launch_key_${turned ? "on" : "off"}`, {}, `key_${turned ? "on" : "off"}`, true, [
       solid(...at(5.5, CONSOLE_HEIGHT, -2.5, 10.5, 6.5, 2.5), "#chrome"),
@@ -3542,10 +3052,6 @@ const ROCKET_CONTROLS = ["rocket_boost_button", "rocket_stability_switch", "rock
     cubes[name] = null;
   }
 }
-// The modules of the rocket's centre console, each on a plate of the airframe: the boost button an orange-dyed stone
-// button, the stability switch a lever between yellow and black dye, the flight mode knob a comparator, the abort
-// handle a tripwire hook between yellow and black dye, and the launch key a tripwire hook with a gold nugget for its
-// key.
 function rocketControlRecipes() {
   const P = `${ID}:airframe_panel`;
   shaped("rocket_boost_button", ["O", "B", "P"], { O: "minecraft:orange_dye", B: "minecraft:stone_button", P }, 1);
@@ -3589,8 +3095,6 @@ function rocketControlLang() {
   };
 }
 
-// The exterior lights: a small lens on the face it is fixed to, pointing the way it shines (up in the model), one
-// model per kind; turned like an end rod for the other directions.
 {
   const kinds = ["red", "green", "white", "strobe", "beacon", "bulb", "fairy_red", "fairy_green", "fairy_gold", "fairy_blue", "star"];
   for (const kind of kinds) {
@@ -3616,7 +3120,6 @@ function rocketControlLang() {
   cubes.nav_light = null;
 }
 
-// The instrument panel: screens on the front, plain panel elsewhere; blank, plain panel all round.
 write(`assets/${ID}/models/block/instrument_panel.json`, {
   parent: "minecraft:block/orientable",
   textures: { front: `${ID}:block/instrument_panel`, side: `${ID}:block/panel_side`, top: `${ID}:block/panel_side` },
@@ -3633,9 +3136,6 @@ write(`assets/${ID}/blockstates/instrument_panel.json`, {
   ])),
 });
 
-// Skydiving: the jump light (a lamp, dark, red or green), the jump switch on the centre console (its lamps lit the
-// same way, facing the pilots), the rack of parachutes by the doors, the landing target (a flat bullseye) and the
-// parachute.
 {
   const loot = (name) => write(`data/${ID}/loot_table/blocks/${name}.json`, {
     type: "minecraft:block",
@@ -3645,14 +3145,11 @@ write(`assets/${ID}/blockstates/instrument_panel.json`, {
   const signals = ["off", "red", "green"];
   for (const signal of signals) {
     write(`assets/${ID}/models/block/jump_light_${signal}.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/jump_light_${signal}` } });
-    // A module of the centre console, its lamps on top and a selector knob pointing at the lamp lit, or between them.
     consoleModule(`jump_switch_${signal}`, { panel: `${ID}:block/jump_switch_${signal}`, knob: `${ID}:block/thrust_lever_knob`, pointer: `${ID}:block/thrust_lever_handle` }, "#panel", true, [
       solid([6.5, CONSOLE_HEIGHT, 3.5], [9.5, 7.5, 6.5], "#knob"),
       solid([7.75, 7.5, 5], [8.25, 8, 8.5], "#pointer", { origin: [8, 7.5, 5], axis: "y", angle: { off: 0, red: 45, green: -45 }[signal] }),
     ]);
   }
-  // Plated, set into the hull beside a door: the light on its north face only, looking into the cabin, the skin's
-  // plating on the others, so it shows nothing outside.
   for (const signal of signals) {
     write(`assets/${ID}/models/block/jump_light_plated_${signal}.json`, {
       parent: "minecraft:block/block",
@@ -3664,8 +3161,6 @@ write(`assets/${ID}/blockstates/instrument_panel.json`, {
       }],
     });
   }
-  // A jump light looks as what it shows; what a jump switch put up by hand set it to (switched, see JumpLightBlock)
-  // changes nothing of its look, so its variants leave it out. Its facing turns only a plated one.
   write(`assets/${ID}/blockstates/jump_light.json`, {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => signals.flatMap((signal) => [false, true].map((plated) =>
       [`facing=${facing},plated=${plated},signal=${signal}`,
@@ -3712,8 +3207,6 @@ write(`assets/${ID}/blockstates/instrument_panel.json`, {
   }
 }
 
-// A model made of boxes, each face of each box showing the given texture over the part of it the box covers; a
-// texture given per face as an object, and a box marked lit glowing at full brightness whatever the light around.
 function boxes(textures, parts) {
   return {
     parent: "minecraft:block/block",
@@ -3727,16 +3220,11 @@ function boxes(textures, parts) {
     })),
   };
 }
-// A block that faces the way it was placed: one model, turned for each facing.
 function facing(name, model = name) {
   write(`assets/${ID}/blockstates/${name}.json`, {
     variants: Object.fromEntries(Object.entries(yRot).map(([facing, y]) => [`facing=${facing}`, { model: `${ID}:block/${model}`, y }])),
   });
 }
-// A console module that can be put up on a floor, a wall or a ceiling (see MountedModule): each of its looks, a
-// model drawn standing on the floor with its face looking up and its viewer at its north side, tipped over onto the
-// wall it looks out from or hung face down under the ceiling, then turned for each facing (TransponderRenderer tips
-// its screen the same way). The looks are [the properties choosing it, its model].
 function mountedVariants(looks) {
   const tilt = { floor: 0, wall: 90, ceiling: 180 };
   return Object.fromEntries(looks.flatMap(([key, model]) => Object.entries(tilt).flatMap(([mount, x]) => Object.entries(yRot).map(([facing, y]) =>
@@ -3745,18 +3233,13 @@ function mountedVariants(looks) {
 function mountedFacing(name) {
   write(`assets/${ID}/blockstates/${name}.json`, { variants: mountedVariants([["", name]]) });
 }
-// A monitor on its stand or hung on a wall (see TowerRadarBlock): its stand's model and its wall model, turned for each
-// facing.
 function monitorFacing(name) {
   write(`assets/${ID}/blockstates/${name}.json`, {
     variants: Object.fromEntries(["floor", "wall"].flatMap((mount) => Object.entries(yRot).map(([facing, y]) =>
       [`facing=${facing},mount=${mount}`, { model: `${ID}:block/${name}${mount === "wall" ? "_wall" : ""}`, y }]))),
   });
 }
-// The tones the rocket's lights glow in (see LightTone).
 const LIGHT_TONES = ["warm", "cool", "pink"];
-// The wall washer and the floor light, the halo light put on a wall or the ground: broken, each gives back the Halo
-// Light it was put up as (see LightFittingItem).
 function dropsHaloLight(name) {
   write(`data/${ID}/loot_table/blocks/${name}.json`, {
     type: "minecraft:block",
@@ -3764,10 +3247,6 @@ function dropsHaloLight(name) {
     random_sequence: `${ID}:blocks/${name}`,
   });
 }
-// An item that keeps what its block showed when broken or picked, drawn as what it keeps (see the client's KeptLooks):
-// for each block state property it keeps, by name, its values in the Java enum's order, and an override for each of
-// their combinations, chosen by how far through each property's values its value is; the plain look, a stack's from
-// the creative tab, is the model's own.
 function keptLooks(item, looks, modelOf, plain) {
   const names = Object.keys(looks);
   const combinations = names.reduce((sofar, name) => sofar.flatMap((combination) => looks[name].map((value) => [...combination, value])), [[]]);
@@ -3779,8 +3258,6 @@ function keptLooks(item, looks, modelOf, plain) {
     })),
   });
 }
-// Something of several blocks, each a state of one block, that gives itself back from only one of them: the state's
-// properties say which, as { half: "lower" } or { part: "0" }.
 function dropsFrom(name, properties) {
   write(`data/${ID}/loot_table/blocks/${name}.json`, {
     type: "minecraft:block",
@@ -3793,8 +3270,6 @@ function dropsFrom(name, properties) {
     random_sequence: `${ID}:blocks/${name}`,
   });
 }
-// What gives itself back keeping a block state property, as picking it does; the plain value is left off, so they
-// stack.
 function dropsKeeping(name, property, plain) {
   const block = `${ID}:${name}`;
   write(`data/${ID}/loot_table/blocks/${name}.json`, {
@@ -3815,7 +3290,6 @@ function dropsKeeping(name, property, plain) {
     random_sequence: `${ID}:blocks/${name}`,
   });
 }
-// How something two blocks tall is held and shown small enough to fit, as the lavatory basin's item is.
 const TALL_ITEM_DISPLAY = {
   gui: { rotation: [30, 225, 0], translation: [0, -3, 0], scale: [0.4, 0.4, 0.4] },
   ground: { rotation: [0, 0, 0], translation: [0, 2, 0], scale: [0.15, 0.15, 0.15] },
@@ -3824,8 +3298,6 @@ const TALL_ITEM_DISPLAY = {
   firstperson_righthand: { rotation: [0, 45, 0], translation: [0, -1, 0], scale: [0.25, 0.25, 0.25] },
   firstperson_lefthand: { rotation: [0, 225, 0], translation: [0, -1, 0], scale: [0.25, 0.25, 0.25] },
 };
-// The item of something two blocks tall, drawn whole: its lower block's model, as already written, with its upper's
-// over it, whose textures keep their own names so that two halves with the same name for different pictures stay apart.
 function tallItem(name, lower, upper) {
   const written = (model) => JSON.parse(readFileSync(resolve(ROOT, `assets/${ID}/models/block/${model}.json`), "utf8"));
   const under = written(lower);
@@ -3853,8 +3325,6 @@ function dropsItself(name) {
     random_sequence: `${ID}:blocks/${name}`,
   });
 }
-// A part of one texture whose faces each take a patch of it as big as the face from the texture's corner, so a part
-// reaching out of its block, over its top, is textured as one inside it would be.
 function patched(from, to, texture, rotation) {
   const [width, height, depth] = [0, 1, 2].map((axis) => Math.min(16, Math.abs(to[axis] - from[axis])));
   const patches = {
@@ -3865,17 +3335,11 @@ function patched(from, to, texture, rotation) {
   if (rotation) element.rotation = rotation;
   return element;
 }
-// A box of a model, every face showing the texture over the part of it the box covers; turned about an axis if a
-// rotation is given.
 function solid(from, to, texture, rotation) {
   const element = { from, to, faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, { texture }])) };
   if (rotation) element.rotation = rotation;
   return element;
 }
-// A module of the flight deck's centre console (see ConsoleModule): a slab CONSOLE_HEIGHT pixels tall the size of the
-// block in the console's casing, its top the control's panel, and the control's own parts on it. The panel reads the
-// right way up for someone at the model's south side, as for the controls that face the nose with the pilots behind
-// them; turned round when the pilots are at its north side, as for the controls whose face looks toward them.
 function consoleModule(name, textures, top, viewedFromNorth, parts) {
   const side = { texture: "#casing" };
   write(`assets/${ID}/models/block/${name}.json`, {
@@ -3895,9 +3359,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
   });
 }
 
-// Speaking to the cabin and the tower. The handset: a module of the centre console with a steel cradle on it and the
-// receiver lying in it, its earpiece and mouthpiece raised at either end, drawn facing north. The tower radio: a radio
-// set with a speaker grille and dials.
 {
   consoleModule("handset", { plate: `${ID}:block/panel_side`, cradle: `${ID}:block/pilot_seat_trim`, receiver: `${ID}:block/handset_receiver` }, "#plate", true, [
     solid([3, CONSOLE_HEIGHT, 4], [13, 7.5, 12], "#cradle"),
@@ -3919,10 +3380,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
   }
 }
 
-// The control tower. The transponder: a module of the centre console, its panel facing whoever it looks at, with two
-// code knobs at the front of it (its picture is drawn on the panel's screen, see TransponderRenderer), standing on a
-// floor or put up on a wall or a ceiling. The radar screen: a monitor on a desk stand, drawn facing north, its screen's
-// face on its north side (the scope is drawn on it, see TowerRadarRenderer).
 {
   consoleModule("transponder", { panel: `${ID}:block/transponder_top`, knob: `${ID}:block/thrust_lever_knob` }, "#panel", true, [
     solid([3.5, CONSOLE_HEIGHT, 1.5], [5.5, 7.5, 3.5], "#knob"),
@@ -3940,7 +3397,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
       { from: [0.5, 3, 6], to: [15.5, 15, 10], faces: { north: { texture: "#screen" }, south: casing, east: casing, west: casing, up: casing, down: casing } },
     ],
   });
-  // Hung on a wall, the monitor alone, its back against the wall (TowerRadarBlock.WALL_SCREEN_BACK).
   write(`assets/${ID}/models/block/tower_radar_wall.json`, {
     parent: "minecraft:block/block",
     textures: { casing: `${ID}:block/tower_radar_casing`, screen: `${ID}:block/tower_radar_screen`, particle: `${ID}:block/tower_radar_casing` },
@@ -3953,9 +3409,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
   write(`assets/${ID}/models/item/launch_pad_blueprint.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/launch_pad_blueprint` } });
   write(`assets/${ID}/models/item/control_tower_blueprint.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/control_tower_blueprint` } });
   write(`assets/${ID}/models/item/runway_blueprint.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/runway_blueprint` } });
-  // The motion sensor: a slim white housing screwed to the face of the wall behind it (south, facing north), low in its
-  // block, so set over a door it sits on the door's head; its lens across its face, the lamp beside the lens lit while
-  // it sees someone. Shifted, it sits half a block to the right as seen facing it, over the middle of a pair of doors.
   const sensorModel = (lit, shifted) => `${ID}:block/motion_sensor${shifted ? "_shifted" : ""}${lit ? "_on" : ""}`;
   for (const lit of [false, true]) {
     for (const shifted of [false, true]) {
@@ -3976,8 +3429,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
       [`facing=${facing},powered=${on},shifted=${shifted}`, { model: sensorModel(on, shifted), y }])))),
   });
   write(`assets/${ID}/models/item/motion_sensor.json`, { parent: `${ID}:block/motion_sensor` });
-  // The lift panel: a slim plate of dark glass in the passenger screen's casing, drawn facing north with its back
-  // against the south side of its block (see LiftPanelBlock); its renderer draws the floors over the glass.
   write(`assets/${ID}/models/block/lift_panel.json`, boxes(
     { screen: `${ID}:block/lift_panel`, casing: `${ID}:block/passenger_screen_casing`, particle: `${ID}:block/passenger_screen_casing` },
     [[[3, 1, 15], [13, 15, 16], { north: "#screen", all: "#casing" }]],
@@ -3990,8 +3441,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
   }
 }
 
-// The control tower's instruments (see ControlTower.instruments). The wind sock: a slim steel pole with a collar round
-// its top; the sock flying from the collar is drawn by WindSockRenderer.
 {
   write(`assets/${ID}/models/block/wind_sock.json`, {
     parent: "minecraft:block/block",
@@ -4000,7 +3449,6 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
   });
   write(`assets/${ID}/blockstates/wind_sock.json`, { variants: { "": { model: `${ID}:block/wind_sock` } } });
   write(`assets/${ID}/models/item/wind_sock.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/wind_sock` } });
-  // The weather screen: the radar screen's monitor and stand; its report is drawn on it by AtisScreenRenderer.
   write(`assets/${ID}/models/block/atis_screen.json`, { parent: `${ID}:block/tower_radar` });
   write(`assets/${ID}/models/block/atis_screen_wall.json`, { parent: `${ID}:block/tower_radar_wall` });
   monitorFacing("atis_screen");
@@ -4009,16 +3457,11 @@ function consoleModule(name, textures, top, viewedFromNorth, parts) {
     dropsItself(name);
     cubes[name] = null;
   }
-  // The flight strip board: a wide screen in the tail camera display's dark glass and casing, upright or tilted; its
-  // strips are drawn on it by FlightStripBoardRenderer.
   wideScreen("flight_strip_board", "tail_camera_display");
 }
-// The tower's instruments stand on the ground, never aboard an airliner (see GROUND).
 function towerInstrumentsGround() {
   return ["wind_sock", "atis_screen", "flight_strip_board"];
 }
-// A wind sock: orange and white wool flown from iron bars. A weather screen: a clock behind blue glass, on iron. A
-// flight strip board: black glass over paper strips and a compass.
 function towerInstrumentsRecipes() {
   shaped("flight_strip_board", ["GGG", "PCP"], { G: "minecraft:black_stained_glass_pane", P: "minecraft:paper", C: "minecraft:compass" }, 1);
   shaped("wind_sock", ["IOW", "I  ", "I  "], { I: "minecraft:iron_bars", O: "minecraft:orange_wool", W: "minecraft:white_wool" }, 1);
@@ -4069,9 +3512,6 @@ function towerInstrumentsLang() {
   };
 }
 
-// Buckling up. The seatbelt sign, dark or lit: lit, it glows at full brightness whatever the light around, a backlit
-// sign that shows in a dark cabin without lighting it up. The seatbelt switch, a module of the centre console facing
-// the pilots: its lamp dark or lit, and a toggle in front of it, pushed away when on.
 {
   write(`assets/${ID}/models/block/seatbelt_sign.json`, {
     parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/seatbelt_sign` },
@@ -4092,8 +3532,6 @@ function towerInstrumentsLang() {
       solid([7.5, 6.5, 3], [8.5, 9, 4], "#toggle", { origin: [8, 6.5, 3.5], axis: "x", angle: lit ? 22.5 : -22.5 }),
     ]);
   }
-  // Plated, set into the hull: the sign on its north face only, looking into the cabin, the skin's plating on the
-  // others, so it is not seen from outside; lit, only the sign glows.
   for (const lit of [false, true]) {
     const sign = { texture: "#sign", cullface: "north" };
     write(`assets/${ID}/models/block/seatbelt_sign_plated${lit ? "_on" : ""}.json`, {
@@ -4111,8 +3549,6 @@ function towerInstrumentsLang() {
       ],
     });
   }
-  // A plaque, hung on the cabin wall: a thin sign two sixteenths deep against the wall behind it, its face looking
-  // north into the cabin; lit, only its face glows.
   for (const lit of [false, true]) {
     const face = { texture: "#sign", uv: [0, 0, 16, 16], ...(lit ? { neoforge_data: { block_light: 15, sky_light: 15 } } : {}) };
     const edge = (uv) => ({ texture: "#sign", uv });
@@ -4149,19 +3585,9 @@ function towerInstrumentsLang() {
   }
 }
 
-// The cabin's lining and lights, drawn facing north. The light strip: a glowing bar along the top of the wall it is
-// fixed to. The pendant light: a slim black cable down to a flat grey shade, glowing underneath; the cable alone for
-// the blocks above it. Both glow at full brightness when bright, are lit only by their own lower light when dimmed,
-// and glow a deep blue at night, and red for a door open in flight (see Brightness.ALARM). The overhead locker: a white bin against the wall, its door facing out, the passenger service
-// panel underneath; open, its door shows the luggage inside.
 {
   const brightness = { bright: ["", "light_strip", true], dim: ["_dim", "light_strip", false], night: ["_night", "light_strip_night", true] };
-  // The pendant light's shade and the glow under it, the glow's underside so many pixels up.
   const pendantShade = (low, lit) => [[[3, low + 0.5, 3], [13, low + 4, 13], "#shade"], [[4, low, 4], [12, low + 0.5, 12], "#glow", lit]];
-  // The pendant light for each way it is put up (see PendantLightBlock.MOUNT), by its model's suffix: hung on its cable
-  // from the ceiling; on the floor a floor lamp, the shade at the top of its block on a slim black pole over a weighted
-  // round base in the shade's grey; and on a wall, its back on the south side of its block, a wall sconce, the shade
-  // hung as low as the pendant's on a short drop of cable from the end of a grey arm out from a small wall plate.
   const pendantMounts = (lit) => ({
     "": [[[7.5, 8, 7.5], [8.5, 16, 8.5], "#cable"], ...pendantShade(4, lit)],
     _floor: [
@@ -4198,7 +3624,6 @@ function towerInstrumentsLang() {
       [`alarm=true,facing=${facing}`, { model: `${ID}:block/light_strip_alarm`, y }],
     ])),
   });
-  // Hung or standing, the pendant light is round and looks the same whichever way it faces; on a wall it faces out.
   const pendantVariants = (mount, keys, turn = {}) => [
     ...Object.entries(brightness).map(([level, [suffix]]) =>
       [`alarm=false,brightness=${level},${keys}`, { model: `${ID}:block/pendant_light${mount}${suffix}`, ...turn }]),
@@ -4227,7 +3652,6 @@ function towerInstrumentsLang() {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => [false, true].map((open) =>
       [`facing=${facing},open=${open}`, { model: `${ID}:block/overhead_bin${open ? "_open" : ""}`, y }]))),
   });
-  // The cabin's strips have no item of their own: only the blueprints put them up, and broken they give an LED strip.
   write(`data/${ID}/loot_table/blocks/light_strip.json`, {
     type: "minecraft:block",
     pools: [{ rolls: 1.0, bonus_rolls: 0.0, entries: [{ type: "minecraft:item", name: `${ID}:led_strip` }], conditions: [{ condition: "minecraft:survives_explosion" }] }],
@@ -4241,20 +3665,13 @@ function towerInstrumentsLang() {
   }
 }
 
-// The rocket's halo light (see HaloLightBlock), drawn as the pendant's cable comes down onto it: a slim black cable to
-// a small dark hub, four fine spokes out from it, and round them a ring of light a little under the hub, glowing at
-// full brightness, warm white, a cool night-light blue or pink. The ring is sixteen short segments round a circle, each
-// turned to run along it: a model's elements turn only in steps of 22.5 degrees, so each lies along one of them, a
-// segment running across (x) turned by up to 45 degrees either way, or one running along (z) where it would need more.
 {
   const HALO = { radius: 5.25, thick: 1.25, low: 6, high: 7.25, length: 2.4, segments: 16 };
-  // The floor light's ring, lower and smaller, round the top of its drum.
   const FLOOR = { radius: 4.25, thick: 1, low: 1.5, high: 2.25, length: 1.9, segments: 16 };
   const ring = (glow, HALO) => Array.from({ length: HALO.segments }, (_, k) => {
     const round = (360 / HALO.segments) * k;
     const x = 8 + HALO.radius * Math.cos((round * Math.PI) / 180);
     const z = 8 + HALO.radius * Math.sin((round * Math.PI) / 180);
-    // Turned this much a segment running across lies along the circle here; out of reach, one running along does.
     const across = ((((90 - round) % 180) + 270) % 180) - 90;
     const alongX = Math.abs(across) <= 45;
     const angle = alongX ? across : ((((across - 90) % 180) + 270) % 180) - 90;
@@ -4283,8 +3700,6 @@ function towerInstrumentsLang() {
   write(`assets/${ID}/models/item/halo_light.json`, { parent: `${ID}:block/halo_light_warm` });
   dropsItself("halo_light");
   cubes.halo_light = null;
-  // The halo light put down on the ground (see FloorLightBlock): a low dark drum, a ring of light round its top and a
-  // glowing lens in its middle, shining up. Broken, it gives back the Halo Light it was put down as.
   for (const tone of LIGHT_TONES) {
     const model = boxes(
       { hub: `${ID}:block/halo_light_hub`, glow: `${ID}:block/halo_light_${tone}`, particle: `${ID}:block/halo_light_hub` },
@@ -4300,12 +3715,6 @@ function towerInstrumentsLang() {
   cubes.floor_light = null;
 }
 
-// The rocket's wall washer (see WallLightBlock), drawn facing north with its back on the south side of its block: a
-// small dark lamp over a narrow slit of light along its top, and over it on the wall, nearly two blocks wide and tall,
-// its fan of light up the wall, drawn flat just off the wall in the tone's colour, fading as it rises and out to
-// its sides; it glows at full brightness, so it shows as light whatever lights the wall. It stands over half a pixel
-// off the wall, too little to see and enough that from across a room the two never fight over the same pixels. The
-// lamp is whole, its back too, unseen against a full block: on glass it was seen hollow from behind.
 {
   for (const tone of LIGHT_TONES) {
     const glow = { block_light: 15, sky_light: 15 };
@@ -4324,10 +3733,6 @@ function towerInstrumentsLang() {
   dropsHaloLight("wall_light");
   cubes.wall_light = null;
 }
-// The rocket's steel girder (see SteelGirderBlock): an I-beam, drawn standing up, two broad flanges, riveted along
-// their edges, either side of a narrow web between them; laid along the way it runs, its flanges top and bottom. Its
-// joints are parts drawn in the same frame, standing up: its ends up and down, its flanges' faces north and south, its
-// open sides, where the web shows between the flanges, east and west; each part is turned with the girder.
 {
   const beamTextures = {
     steel: `${ID}:block/steel_girder`, flange: `${ID}:block/steel_girder_flange`, end: `${ID}:block/steel_girder_end`,
@@ -4339,35 +3744,26 @@ function towerInstrumentsLang() {
     [[1, 0, 13], [15, 16, 15], { south: "#flange", up: "#end", down: "#end", all: "#steel" }],
     [[7, 0, 3], [9, 16, 13], { up: "#end", down: "#end", all: "#steel" }],
   ]);
-  // Its ends, flush with its block's top and bottom, are hidden where it stands on another girder or under one.
   for (const element of model.elements) {
     element.faces.up.cullface = "up";
     element.faces.down.cullface = "down";
   }
   write(`assets/${ID}/models/block/steel_girder.json`, model);
-  // A part's boxes mirrored across its block one way (0 for x, 1 for y, 2 for z), for the same joint on the other side.
   const mirrored = (axis) => ([from, to, texture]) => {
     const [mirroredFrom, mirroredTo] = [[...from], [...to]];
     mirroredFrom[axis] = 16 - to[axis];
     mirroredTo[axis] = 16 - from[axis];
     return [mirroredFrom, mirroredTo, texture];
   };
-  // Bolt heads or nuts at each of the spots given, each box placed by the function given.
   const bolts = (spots, place) => spots.map((spot) => [...place(spot), "#bolt"]);
   const part = (name, parts) => write(`assets/${ID}/models/block/steel_girder_${name}.json`, boxes(textures, parts));
-  // Where another girder meets its side, it is stiffened across between its flanges, a plate each side of its web
-  // just inside each end of its block, in line with the flanges of a beam coming in.
   part("stiffeners", [1, 13].flatMap((y) => [[[1, y, 3], [7, y + 2, 13], "#steel"], [[9, y, 3], [15, y + 2, 13], "#steel"]]));
-  // Another girder's end against its flange's face, or a beam crossing over or under it: a plate as big as that
-  // girder's end between the two, and the nuts of its bolts on the flange's inside, either side of the web.
   const face = [
     [[1, 1, 0], [15, 15, 1], "#steel"],
     ...bolts([[3.5, 5], [11.5, 5], [3.5, 10], [11.5, 10]], ([x, y]) => [[x, y, 3], [x + 1, y + 1, 4]]),
   ];
   part("face_north", face);
   part("face_south", face.map(mirrored(2)));
-  // A beam's end against a column's open side: a fin plate from the column's web out to the beam's, bolted through,
-  // and the beam's flanges carried on to the column's side.
   const column = [
     [[9, 3, 7], [16, 13, 9], "#steel"],
     [[15, 1, 1], [16, 3, 15], "#steel"],
@@ -4376,8 +3772,6 @@ function towerInstrumentsLang() {
   ];
   part("column_east", column);
   part("column_west", column.map(mirrored(0)));
-  // A beam's end against another beam's open side, a tee: the web carried on to the other's web, bolted through, and
-  // the flanges out to its side, so the flanges of the two meet as one.
   const beam = [
     [[9, 7, 3], [16, 9, 13], "#steel"],
     [[15, 1, 1], [16, 15, 3], "#steel"],
@@ -4386,8 +3780,6 @@ function towerInstrumentsLang() {
   ];
   part("beam_east", beam);
   part("beam_west", beam.map(mirrored(0)));
-  // An end bolted to a wall or a ceiling: a fixing plate over it, a little wider than the beam, and the nuts of its
-  // bolts under it in the channels either side of the web.
   const nuts = [[3, 5], [11, 5], [3, 9], [11, 9]];
   const plate = [
     [[0.5, 15, 0.5], [15.5, 16, 15.5], "#steel"],
@@ -4395,8 +3787,6 @@ function towerInstrumentsLang() {
   ];
   part("plate_up", plate);
   part("plate_down", plate.map(mirrored(1)));
-  // A column standing on the ground or on a block: a concrete footing across its block, a base plate on it, and the
-  // nuts of its anchor bolts in the channels; the footing's sides are hidden against a block beside it.
   const foot = boxes(textures, [
     [[0, 0, 0], [16, 3, 16], "#concrete"],
     [[0.5, 3, 0.5], [15.5, 4.5, 15.5], "#steel"],
@@ -4406,7 +3796,6 @@ function towerInstrumentsLang() {
     foot.elements[0].faces[side].cullface = side;
   }
   write(`assets/${ID}/models/block/steel_girder_foot.json`, foot);
-  // For a girder along each axis, its model's turn and which of its model's ways each way of the world is.
   const along = {
     y: [{}, { up: "up", down: "down", north: "north", south: "south", east: "east", west: "west" }],
     z: [{ x: 90 }, { north: "up", south: "down", down: "north", up: "south", east: "east", west: "west" }],
@@ -4430,35 +3819,18 @@ function towerInstrumentsLang() {
   dropsItself("steel_girder");
   cubes.steel_girder = null;
 }
-// The rocket's girder decorations (see GirderDecorBlock), each room's own, drawn running north and south under a girder
-// lying along z and turned a quarter for one along x, so south turns to east; a pair's first block is its northern.
-// What reaches up to the girder stops a pixel over the block, under its lower flange, whose top the hoist trolley's
-// wheels ride on. A loop of string, the fairy lights' wire or the bunting's cord, is tied under the girder at the north
-// edge of its pair, falls across the first block and rises across the second to its next tie: steep by its tie, easing,
-// and flat at its foot, each stretch of it a box turned to an angle a model allows. What glows, the bulbs, the
-// spotlights' lenses and their beams, glows whatever the light around; the beams, faint cones of coloured light, reach
-// down past the block.
-// Put up by hand, each can also be fixed to a wall or stand on the floor, each drawn facing north, its wall to the
-// south, and turned for the way it faces; what runs along a girder runs along its wall or across the floor, the first
-// of a pair on the left as it is faced, drawn in the girder's frame and turned a quarter where that is simpler. Each
-// draws in what holds it there, in the iron it hangs by, the girders' own steel or chrome.
 function girderDecor() {
   const block = (name) => `${ID}:block/${name}`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const SIDES = ["north", "south", "east", "west", "up", "down"];
-  // A box every face of which shows the texture given, or the patch uv of it, glowing if lit, turned if a rotation is
-  // given.
   const part = (from, to, texture, { uv, glowing, rotation } = {}) => ({
     from, to, ...(rotation ? { rotation } : {}), ...(glowing ? { shade: false } : {}),
     faces: Object.fromEntries(SIDES.map((face) => [face, { texture, ...(uv ? { uv } : {}), ...(glowing ? lit : {}) }])),
   });
-  // A flat picture through the block, seen from the east and the west when it stands across x and from the north and
-  // the south when it stands across z, showing the patch uv of its texture on both sides.
   const flat = (from, to, texture, uv, { glowing, rotation } = {}) => ({
     from, to, ...(rotation ? { rotation } : {}), ...(glowing ? { shade: false } : {}),
     faces: Object.fromEntries((from[0] === to[0] ? ["east", "west"] : ["north", "south"]).map((face) => [face, { texture, uv, ...(glowing ? lit : {}) }])),
   });
-  // An element mirrored north for south, so the half of a loop falling toward the south becomes the half rising to it.
   const mirrored = (element) => {
     const faces = { ...element.faces };
     delete faces.north;
@@ -4471,15 +3843,9 @@ function girderDecor() {
     return { ...element, from: [element.from[0], element.from[1], 16 - element.to[2]], to: [element.to[0], element.to[1], 16 - element.from[2]],
       ...(turned ? { rotation: turned } : {}), faces };
   };
-  // A point moved so far along each axis, in pixels; and elements moved so, with what they turn about.
   const shift = ([x, y, z], [dx, dy, dz]) => [x + dx, y + dy, z + dz];
   const moved = (elements, by) => elements.map((element) => ({ ...element, from: shift(element.from, by), to: shift(element.to, by),
     ...(element.rotation ? { rotation: { ...element.rotation, origin: shift(element.rotation.origin, by) } } : {}) }));
-  // An element turned a quarter clockwise seen from above, about the middle of the block, as a blockstate's y of 90
-  // turns a model, north to east: what runs along z in the girder's frame then runs along x, across a wall or the
-  // floor, and what stood by the block's east side stands by its south. Its sides' pictures go round with it and its
-  // top's and bottom's are turned to match; a turn about x becomes one about z, and one about z one about x the other
-  // way.
   const QUARTER_SIDES = { north: "east", east: "south", south: "west", west: "north" };
   const QUARTER_AXES = { x: ["z", 1], y: ["y", 1], z: ["x", -1] };
   const quarterFace = (name, face, [x0, , z0], [x1, , z1]) => {
@@ -4493,8 +3859,6 @@ function girderDecor() {
     ...(element.rotation ? { rotation: quarterRotation(element.rotation) } : {}),
     faces: Object.fromEntries(Object.entries(element.faces).map(([name, face]) => quarterFace(name, face, element.from, element.to))) });
   const turned = (elements) => elements.map(quarter);
-  // A bar between two points through the middle of the block across x, each [z, y], so thick, at the angle between
-  // them, which must be one a model allows, reaching half its thickness past each into what it joins: a brace.
   const strut = ([za, ya], [zb, yb], thick, texture) => {
     const steep = Math.abs(yb - ya) >= Math.abs(zb - za);
     const [up, out] = steep ? [yb - ya, zb - za] : [zb - za, ya - yb];
@@ -4505,17 +3869,11 @@ function girderDecor() {
     return part(from, to, texture, angle ? { rotation: { angle, axis: "x", origin: [8, y, z] } } : {});
   };
 
-  // The loop of string: how high its tie is, in pixels over the block's foot, how thick the string is, and its
-  // stretches across the first block, each where it starts along the block, how far along it runs and how steeply it
-  // falls, in degrees.
   const TIE = 15.5;
   const STRING = 0.5;
   const STRETCHES = [[0, 2.5, 45], [2.5, 6, 22.5], [8.5, 7.5, 0]];
-  // How far a stretch has fallen so far along it.
   const fallen = (along, run, angle) => Math.min(Math.max(along, 0), run) * Math.tan((angle * Math.PI) / 180);
-  // How high the middle of the string is so far along the first block of its pair, in pixels.
   const stringAt = (z) => STRETCHES.reduce((y, [from, run, angle]) => y - fallen(z - from, run, angle), TIE);
-  // The string across the first block, and the clip it is tied to the girder by.
   const strand = (texture) => STRETCHES.map(([from, run, angle]) => {
     const middle = stringAt(from);
     const length = run / Math.cos((angle * Math.PI) / 180) + (angle ? STRING / 2 : 0);
@@ -4523,41 +3881,25 @@ function girderDecor() {
       angle ? { rotation: { angle, axis: "x", origin: [8, middle, from] } } : {});
   });
   const clip = part([7.5, TIE - 0.5, 0], [8.5, 17, 0.75], "#iron");
-  // Along each block, where the bulbs or the pennants hang from the string.
   const ALONG = [2, 6, 10, 14];
-  // A loop's two halves: the string and what it is tied by, the girder's clip unless something else is given, and what
-  // hangs from it at each place along it, given how high the string's foot is there and which along the block it is.
   const loop = (texture, hung, tie = [clip]) => ({
     first: [...strand(texture), ...tie, ...ALONG.map((z, k) => hung(z, stringAt(z) - STRING / 2, k))],
     second: [...[...strand(texture), ...tie].map(mirrored), ...ALONG.map((z, k) => hung(z, stringAt(16 - z) - STRING / 2, k))],
   });
-  // A fairy light's bulb so far across and along the block, warm white and amber by turns; one under a loop, in the
-  // middle across it; a pennant, in the pool's four colours in turn.
   const bulbAt = (x, z, y, k) => part([x - 0.6, y - 1.6, z - 0.6], [x + 0.6, y, z + 0.6], "#bulbs", { uv: k % 2 === 0 ? [0, 0, 8, 16] : [8, 0, 16, 16], glowing: true });
   const bulb = (z, y, k) => bulbAt(8, z, y, k);
   const pennant = (z, y, k) => flat([8, y - 5, z - 1.75], [8, y + 0.25, z + 1.75], "#pennants", [8 * (k % 2), 8 * (k >> 1), 8 * (k % 2) + 8, 8 * (k >> 1) + 8]);
-  // On a wall a loop hangs along it a pixel and a quarter off it, tied at each end of its pair to a hook in the wall:
-  // drawn in the girder's frame with the wall to the east, moved up to it and turned. How far the loop is moved, in
-  // pixels from the middle of the block.
   const LOOP_OFF_WALL = 6.75;
   const wallHook = part([7.75, TIE - 0.5, 0], [16 - LOOP_OFF_WALL, TIE + 0.5, 0.75], "#iron");
   const alongWall = ({ first, second }) => ({ first: turned(moved(first, [LOOP_OFF_WALL, 0, 0])), second: turned(moved(second, [LOOP_OFF_WALL, 0, 0])) });
-  // On the floor bunting runs between two chrome posts, one at the outer end of each block of its pair, each on a
-  // weighted foot, so where two pairs meet end to end their posts stand side by side as one.
   const post = [part([7.5, 1, 0], [8.5, 15.25, 1], "#post"), part([7.25, 15.25, 0], [8.75, 16, 1.25], "#post"), part([6, 0, 0], [10, 1, 2.5], "#iron")];
-  // On the floor fairy lights glow coiled in a glass jar under its copper lid, the battery in the lid: three turns of
-  // wire up inside it, each turned its own way, a bulb hanging from the middle of each side of each turn, warm white
-  // and amber by turns, and the wire up into the lid. How high each turn is, in pixels, and how far it is turned, in
-  // degrees; half a turn's width and how thick the wire is, in pixels.
   const JAR_TURNS = [[3, 22.5], [5.75, -22.5], [8.5, 45]];
   const COIL = 2.25;
   const WIRE = 0.35;
-  // A point so far across and along from the middle of the block, turned so far about it as a model turns.
   const aroundY = ([x, z], degrees) => {
     const angle = (degrees * Math.PI) / 180;
     return [8 + x * Math.cos(angle) + z * Math.sin(angle), 8 - x * Math.sin(angle) + z * Math.cos(angle)];
   };
-  // The middles of the four sides of a turn, and each side as it lies before the turn is turned.
   const COIL_SIDES = [[0, -COIL], [0, COIL], [-COIL, 0], [COIL, 0]];
   const coilSide = ([x, z], y) => (x === 0
     ? [[8 - COIL, y, 8 + z - WIRE / 2], [8 + COIL, y + WIRE, 8 + z + WIRE / 2]]
@@ -4566,7 +3908,6 @@ function girderDecor() {
     ...COIL_SIDES.map((side) => part(...coilSide(side, y), "#wire", { rotation: { angle, axis: "y", origin: [8, y, 8] } })),
     ...COIL_SIDES.map((side, k) => bulbAt(...aroundY(side, angle), y, k + turn)),
   ];
-  // The jar: its glass, its shoulder and neck, and the lid screwed on over them.
   const jar = [
     part([4.5, 0, 4.5], [11.5, 9.5, 11.5], "#glass"),
     part([5.25, 9.5, 5.25], [10.75, 10.25, 10.75], "#glass"),
@@ -4576,25 +3917,19 @@ function girderDecor() {
     part([8 - WIRE / 2, 8.5, 8 - WIRE / 2], [8 + WIRE / 2, 10.75, 8 + WIRE / 2], "#wire"),
   ];
 
-  // A banner on its rod, hung from two clips, a mission patch on it.
   const banner = [
     part([7.5, 15, 2], [8.5, 16, 14], "#iron"),
     part([7.75, 16, 3.5], [8.25, 17, 4.5], "#iron"),
     part([7.75, 16, 11.5], [8.25, 17, 12.5], "#iron"),
     flat([8, 1, 2], [8, 15, 14], "#patch", [2, 1, 14, 15]),
   ];
-  // A banner's rod or crossbar so far along the block, a knob on each end.
   const rod = (z) => [part([1.5, 15, z - 0.5], [14.5, 16, z + 0.5], "#iron"), part([1, 14.75, z - 0.75], [2, 16, z + 0.75], "#iron"),
     part([14, 14.75, z - 0.75], [15, 16, z + 0.75], "#iron")];
-  // On a wall the banner hangs flat from its rod a pixel and a half off the wall, the rod held out on two brackets,
-  // each fixed by a plate.
   const wallBanner = [
     ...rod(14.5),
     ...[4, 12].flatMap((x) => [part([x - 0.5, 15.25, 15], [x + 0.5, 15.75, 15.75], "#iron"), part([x - 0.75, 14.5, 15.75], [x + 0.75, 16, 16], "#iron")]),
     flat([2, 1, 14.5], [14, 15, 14.5], "#patch", [2, 1, 14, 15]),
   ];
-  // On the floor it hangs from the crossbar of a banner stand, the stand's pole behind it on a collar and a weighted
-  // foot.
   const standBanner = [
     ...rod(8),
     part([7.25, 1, 8.5], [8.75, 16, 10], "#iron"),
@@ -4602,16 +3937,12 @@ function girderDecor() {
     part([5, 0, 6.25], [11, 0.75, 12.25], "#iron"),
     flat([2, 1, 8], [14, 15, 8], "#patch", [2, 1, 14, 15]),
   ];
-  // A length of chain hanging at a place across the block, between two heights, drawn as the game's own chain is; so
-  // far along the block, or through its middle.
   const chain = (x, low, high, z = 8) => [
     { from: [x - 1.5, low, z], to: [x + 1.5, high, z], rotation: { angle: 45, axis: "y", origin: [x, 8, z] },
       faces: { north: { texture: "#chain", uv: [0, 0, 3, high - low] }, south: { texture: "#chain", uv: [0, 0, 3, high - low] } } },
     { from: [x, low, z - 1.5], to: [x, high, z + 1.5], rotation: { angle: 45, axis: "y", origin: [x, 8, z] },
       faces: { east: { texture: "#chain", uv: [3, 0, 6, high - low] }, west: { texture: "#chain", uv: [3, 0, 6, high - low] } } },
   ];
-  // A hoist hanging from the height given, so far along the block: its casing and its end covers, its lifting chain
-  // down to the yellow hook, whose foot is so high, and its hand chain.
   const hoistBody = (top, z, foot = 0) => [
     part([5, top - 5.5, z - 2.5], [11, top, z + 2.5], "#casing"),
     part([4, top - 4.5, z - 1.5], [5, top - 1, z + 1.5], "#iron"),
@@ -4623,8 +3954,6 @@ function girderDecor() {
     part([7.5, foot, z - 2], [8.5, foot + 1, z + 1], "#hook"),
     part([7.5, foot + 1, z - 2], [8.5, foot + 2, z - 1], "#hook"),
   ];
-  // The chain hoist: its trolley's side plates either side of the girder's flange and the wheels on it, the plate
-  // across under it, and the hoist under that.
   const hoist = [
     part([0.25, 13.5, 5], [1, 19.5, 11], "#iron"),
     part([15, 13.5, 5], [15.75, 19.5, 11], "#iron"),
@@ -4632,8 +3961,6 @@ function girderDecor() {
     part([1, 13.5, 6], [15, 15, 10], "#iron"),
     ...hoistBody(13.5, 8),
   ];
-  // On a wall the hoist hangs by a shackle from an eye under the end of a jib arm, a short steel beam out from a plate
-  // on the wall, braced from under it by a strut at 45 degrees, a stop across its end.
   const jibHoist = [
     part([5.5, 7, 15], [10.5, 16, 16], "#iron"),
     part([6.5, 14, 2], [9.5, 16, 15], "#girder"),
@@ -4643,10 +3970,6 @@ function girderDecor() {
     part([7.5, 12.5, 5.25], [8.5, 13.25, 5.75], "#iron"),
     ...hoistBody(12.5, 5.5),
   ];
-  // On the floor it hangs by its shackle from an eye under the beam of a little A-frame gantry, each frame two steel
-  // legs splayed from its apex to pads on the floor and a tie across them, the hook a pixel clear of the floor. How
-  // high the frames' apexes are, in pixels; and how long their legs are, each short of the floor by as much as its
-  // splay drops its outer edge, so none reaches through it, and how far out to the side their feet stand.
   const APEX = 15;
   const GANTRY_LEG = APEX / Math.cos(Math.PI / 8) - 0.75 * Math.tan(Math.PI / 8);
   const GANTRY_SPLAY = APEX * Math.tan(Math.PI / 8);
@@ -4663,25 +3986,18 @@ function girderDecor() {
     part([7.5, 13, 7.75], [8.5, 13.75, 8.25], "#iron"),
     ...hoistBody(13, 8, 1),
   ];
-  // The pot rack: its bar, from its knob in the first block to its knob in the second, hung on a rod in each; on hooks,
-  // a pot and a frying pan in the first and a little pan and a smaller pot in the second.
   const hook = (z) => part([7.75, 9.5, z - 0.25], [8.25, 11, z + 0.25], "#iron");
-  // A pot so far along, so wide either side of its middle and between two heights, its rim's patch of the copper the
-  // band along the texture's foot, its handle up to its hook.
   const pot = (z, half, low, high) => [
     part([8 - half, low, z - half], [8 + half, high, z + half], "#copper"),
     part([7.5 - half, high, z - half - 0.5], [8.5 + half, high + 0.5, z + half + 0.5], "#copper", { uv: [0, 14, 16, 16] }),
     part([7.75, high + 0.5, z - 0.25], [8.25, 9.5, z + 0.25], "#iron"),
     hook(z),
   ];
-  // A pan so far along, so wide, its round face to either side, hanging by its handle from its hook.
   const pan = (z, size) => [
     flat([8, 6.5 - size, z - size / 2], [8, 6.5, z + size / 2], "#pan", [0, 0, 16, 16]),
     part([7.6, 6.5, z - 0.4], [8.4, 9.5, z + 0.4], "#iron"),
     hook(z),
   ];
-  // Each half of the rack: its bar and the knob on its end, how far along the block its rod and its end are, and what
-  // hangs from it; and a shape made of each half.
   const RACK = {
     first: { bar: [part([7.5, 11, 2.5], [8.5, 12, 16], "#iron"), part([7.25, 10.75, 2], [8.75, 12.25, 3], "#iron")], rodAt: 5.5, end: 2.5,
       hung: [...pot(7.5, 2.5, 4, 8.5), ...pan(12.5, 6.5)] },
@@ -4690,9 +4006,6 @@ function girderDecor() {
   };
   const halves = (shape) => Object.fromEntries(Object.entries(RACK).map(([half, rack]) => [half, shape(rack)]));
   const rack = halves(({ bar, rodAt, hung }) => [...bar, part([7.75, 12, rodAt - 0.5], [8.25, 17, rodAt + 0.5], "#iron"), ...hung]);
-  // On a wall the rack is a rail along it, three pixels off it on two brackets, each fixed by a plate, the pots against
-  // the wall and the pans' faces to the room: drawn in the girder's frame with the wall to the east, moved up to it and
-  // turned. How far the rail is moved, in pixels from the middle of the block.
   const RAIL_OFF_WALL = 4.5;
   const wallRack = halves(({ bar, rodAt, hung }) => turned(moved([
     ...bar,
@@ -4700,8 +4013,6 @@ function girderDecor() {
     part([15.75 - RAIL_OFF_WALL, 10, rodAt - 1], [16 - RAIL_OFF_WALL, 13, rodAt + 1], "#iron"),
     ...hung,
   ], [RAIL_OFF_WALL, 0, 0])));
-  // On the floor it is a standing rack, the bar held up at its ends on an upright each, a knob on top and a foot across
-  // under it, the pots and pans raised clear of the floor, by so many pixels.
   const RACK_RAISED = 3;
   const standingRack = halves(({ bar, end, hung }) => turned([
     ...moved([...bar, ...hung], [0, RACK_RAISED, 0]),
@@ -4709,18 +4020,12 @@ function girderDecor() {
     part([7, 15, end - 1], [9, 16, end + 1], "#iron"),
     part([3, 0, end - 0.75], [13, 1, end + 0.75], "#iron"),
   ]));
-  // The hanging basket: its hook and ring, four cords down to its rim, the basket and its narrower foot, a tuft of
-  // leaves over it and trailing stems hanging down its four sides, each side's its own stretch of them. A cord runs
-  // from a height so far down to the rim.
   const cord = (axis, angle, top = 16, drop = 7) => part([7.8, top - drop / Math.cos(Math.PI / 8), 7.8], [8.2, top, 8.2], "#cord",
     { rotation: { angle, axis, origin: [8, top, 8] } });
-  // Two flat pictures crossed through the middle of the block, as the game draws a flower, between two corners across
-  // it and two heights.
   const crossed = (from, to, texture, uv) => [
     flat([from[0], from[1], 8], [to[0], to[1], 8], texture, uv, { rotation: { angle: 45, axis: "y", origin: [8, 8, 8] } }),
     flat([8, from[1], from[0]], [8, to[1], to[0]], texture, uv, { rotation: { angle: 45, axis: "y", origin: [8, 8, 8] } }),
   ];
-  // What a basket hangs by, from the height given, its cords so far down to its rim; and the basket itself.
   const basketGear = (top, drop) => [
     part([7.5, top, 7.5], [8.5, top + 1, 8.5], "#iron"),
     part([7, top - 0.5, 7], [9, top, 9], "#iron"),
@@ -4736,10 +4041,6 @@ function girderDecor() {
     flat([11.6, 0, 4.5], [11.6, 9.25, 11.5], "#trailing", [2, 0, 9, 16]),
   ];
   const basket = [...basketGear(16, 7), ...basketBody];
-  // On a wall the basket hangs from the end of a curled wall bracket: an arm out from a plate on the wall, a knob on
-  // its end, and under it a brace curving up from the plate to the arm, a quarter circle drawn as two straight lengths.
-  // How far along the block the basket hangs, its middle, in pixels; and the brace's circle, the middle of it along and
-  // up, and its radius, in pixels, and a point on it so far round, in degrees, from the plate.
   const BASKET_AT = 7;
   const CURL = { z: 9.75, y: 9.5, radius: 5.5 };
   const curlAt = (degrees) => [CURL.z + CURL.radius * Math.cos((degrees * Math.PI) / 180), CURL.y + CURL.radius * Math.sin((degrees * Math.PI) / 180)];
@@ -4751,8 +4052,6 @@ function girderDecor() {
     strut(curlAt(45), curlAt(90), 0.75, "#iron"),
     ...moved([...basketGear(14, 5), ...basketBody], [0, 0, BASKET_AT - 8]),
   ];
-  // On the floor the basket sits on a plant stand, raised by so many pixels so its stems trail clear of the floor: a
-  // square iron frame under its foot on four legs, and a second frame low between them.
   const BASKET_RAISED = 3;
   const frame = (low, high) => [
     part([5, low, 5], [11, high, 5.75], "#iron"), part([5, low, 10.25], [11, high, 11], "#iron"),
@@ -4764,8 +4063,6 @@ function girderDecor() {
     ...[[5, 5], [10.25, 5], [5, 10.25], [10.25, 10.25]].map(([x, z]) => part([x, 0, z], [x + 0.75, 6.75, z + 0.75], "#iron")),
     ...moved(basketBody, [0, BASKET_RAISED, 0]),
   ];
-  // A stage spotlight's head: its yoke and the can turned in it so far about its pivot, its lens glowing and a cone of
-  // light from it.
   const spotHead = (angle) => {
     const tilt = { angle, axis: "x", origin: [8, 10, 8] };
     return [
@@ -4778,20 +4075,13 @@ function girderDecor() {
       flat([3, -12, 8], [13, 5.6, 8], "#beam", [0, 0, 16, 16], { glowing: true, rotation: tilt }),
     ];
   };
-  // A stage spotlight: its clamp on the girder's flange, its stem, and its head angled down along the girder: pink
-  // angled north in the first, cyan south in the second.
   const spotlight = (angle) => [part([6, 15, 6], [10, 17, 10], "#iron"), part([7.25, 13, 7.25], [8.75, 15, 8.75], "#iron"), ...spotHead(angle)];
-  // On a wall it hangs from a clamp on an arm out from a plate on the wall, angled down and out into the room.
   const wallSpot = [
     part([6, 11.5, 15.25], [10, 15.5, 16], "#iron"),
     part([7.25, 13.5, 8], [8.75, 15, 15.25], "#iron"),
     part([6.25, 13, 6.75], [9.75, 15.5, 9.25], "#iron"),
     ...spotHead(45),
   ];
-  // On the floor it stands on a short tripod, two legs splayed to its sides and one behind, from a collar up its
-  // column, angled up away from whoever stood it there, its cone of light reaching up past the block. How high the legs
-  // meet the column, in pixels; and how long they are, each short of the floor by as much as its splay drops its outer
-  // edge, so none reaches through it, and how far out their feet stand.
   const HUB = 4.5;
   const TRIPOD_LEG = HUB / Math.cos(Math.PI / 4) - 0.5 * Math.tan(Math.PI / 4);
   const TRIPOD_SPLAY = HUB;
@@ -4810,10 +4100,6 @@ function girderDecor() {
     flat([8, 15.9, 3], [8, 32, 13], "#beam", [0, 16, 16, 0], { glowing: true, rotation: upward }),
     flat([3, 15.9, 8], [13, 32, 8], "#beam", [0, 16, 16, 0], { glowing: true, rotation: upward }),
   ];
-  // The cable tray, a ladder of it, so its cables show from below between its rungs: a trapeze of two rods from the
-  // girder and a bar across under it, its two rails and its rungs, the rungs as far apart across a block's edge as
-  // within it, the cables bundled on them, each its colour's patch of the cables' texture, and a white tie round them,
-  // the whole way along the block.
   const RUNGS = [1.5, 5.5, 9.5, 13.5];
   const cable = (x0, y0, size, colour) => part([x0, y0, 0], [x0 + size, y0 + size, 16], "#cables", { uv: [2 * colour, 0, 2 * colour + 2, 16] });
   const trayRun = [
@@ -4825,9 +4111,6 @@ function girderDecor() {
     part([5, 9.15, 7.75], [10.85, 11.85, 8.25], "#cables", { uv: [14, 0, 16, 16] }),
   ];
   const tray = [part([3, 7.5, 7], [13, 8.5, 9], "#iron"), part([3, 8.5, 7.5], [3.75, 17, 8.25], "#iron"), part([12.25, 8.5, 7.5], [13, 17, 8.25], "#iron"), ...trayRun];
-  // On a wall the tray runs along it half a pixel off it on a bracket, an arm under it out from a plate on the wall,
-  // braced from under by a strut at 45 degrees: the tray drawn in the girder's frame with the wall to the east, moved
-  // up to it, by so many pixels, and turned.
   const TRAY_OFF_WALL = 3.5;
   const wallTray = [
     ...turned(moved(trayRun, [TRAY_OFF_WALL, 0, 0])),
@@ -4835,9 +4118,6 @@ function girderDecor() {
     part([6.5, 2.5, 15.25], [9.5, 9, 16], "#iron"),
     strut([15.25, 3], [10.75, 7.5], 1, "#iron"),
   ];
-  // On the floor the cables cross under a cable cover: a yellow lid over two channels in a black rubber hump, a cable
-  // in each, showing at its ends, and a ramp down to the floor along each side, a plate thin enough that tipped down
-  // from the hump it meets the floor and goes no further; it runs across the block, so covers laid end to end make one.
   const coverCable = (z, colour) => part([0, 0.1, z], [16, 1.6, z + 1.5], "#cables", { uv: [2 * colour, 0, 2 * colour + 2, 16] });
   const ramp = (z0, z1, angle, edge) => part([0, 1.5, z0], [16, 2.5, z1], "#iron", { rotation: { angle, axis: "x", origin: [8, 2.5, edge] } });
   const cableCover = [
@@ -4910,8 +4190,6 @@ function girderDecor() {
       textures: { iron: block("girder_decor_iron"), particle: block("girder_decor_iron"), ...textures }, elements,
     });
   }
-  // Each kind's model for each of a pair, hung under a ceiling unless a mount is given, the same for both of a pair
-  // where the kind has only one there.
   const modelOf = (kind, half, mount = "ceiling") => {
     const shape = mount === "ceiling" ? kind : `${kind}_${mount}`;
     return `${ID}:block/girder_decor_${models[`${shape}_${half}`] ? `${shape}_${half}` : shape}`;
@@ -4919,15 +4197,12 @@ function girderDecor() {
   const KINDS = ["mission_patches", "chain_hoist", "pot_rack", "fairy_lights", "hanging_basket", "bunting", "spotlight", "cable_tray"];
   const HALVES = ["first", "second"];
   const LOOKS = KINDS.flatMap((kind) => HALVES.map((half) => [kind, half]));
-  // Hung under a ceiling a decoration is turned by the way it runs; fixed to a wall or standing on the floor, by the
-  // way it faces.
   const hanging = ["x", "z"].flatMap((axis) => LOOKS.map(([kind, half]) =>
     [`axis=${axis},kind=${kind},mount=ceiling,part=${half}`, { model: modelOf(kind, half), ...(axis === "x" ? { y: 270 } : {}) }]));
   const standing = ["wall", "floor"].flatMap((mount) => Object.entries(yRot).flatMap(([facing, y]) => LOOKS.map(([kind, half]) =>
     [`facing=${facing},kind=${kind},mount=${mount},part=${half}`, { model: modelOf(kind, half, mount), ...(y ? { y } : {}) }])));
   write(`assets/${ID}/blockstates/girder_decor.json`, { variants: Object.fromEntries([...hanging, ...standing]) });
   keptLooks("girder_decor", { kind: KINDS, part: HALVES }, modelOf, ["chain_hoist", "first"]);
-  // Broken, a decoration keeps its kind and which of a pair it is; a chain hoist's first is left off, so they stack.
   const decorId = `${ID}:girder_decor`;
   write(`data/${ID}/loot_table/blocks/girder_decor.json`, {
     type: "minecraft:block",
@@ -4950,8 +4225,6 @@ function girderDecor() {
   cubes.girder_decor = null;
 }
 girderDecor();
-// The girder decorations are fitted into the rocket rather than built into her: light like the rest, but no part of
-// her frame, and breakable.
 function girderDecorFittings() {
   return ["girder_decor"];
 }
@@ -4960,7 +4233,6 @@ function girderDecorLang() {
     "block.skyliners.girder_decor": "Girder Decoration",
   };
 }
-// A block that faces the way it was placed and comes in tones: a model for each tone, turned for each facing.
 function facingWithTones(name, tones) {
   write(`assets/${ID}/blockstates/${name}.json`, {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => tones.map((tone) =>
@@ -4968,8 +4240,6 @@ function facingWithTones(name, tones) {
   });
 }
 
-// The passenger screen: a slim seat-back display, drawn facing north with its back against the south side of its
-// block, dark glass in a thin grey bezel; its renderer draws the flight information over the glass.
 write(`assets/${ID}/models/block/passenger_screen.json`, boxes(
   { screen: `${ID}:block/passenger_screen`, casing: `${ID}:block/passenger_screen_casing`, particle: `${ID}:block/passenger_screen_casing` },
   [[[1, 3, 14], [15, 13, 16], { north: "#screen", all: "#casing" }]],
@@ -4978,10 +4248,6 @@ facing("passenger_screen");
 write(`assets/${ID}/models/item/passenger_screen.json`, { parent: `${ID}:block/passenger_screen` });
 dropsItself("passenger_screen");
 cubes.passenger_screen = null;
-// The stand a zeppelin's promenade screen stands on (see ScreenStandBlock): a brass foot along the back of its block
-// and a teak post up from it, past the block's top into the casing of the screen standing over it, drawn as the
-// screen it carries is, facing north with its back to the south side. Its post rises past its block, so it is drawn
-// without ambient occlusion, or aboard anything assembled it draws black.
 write(`assets/${ID}/models/block/screen_stand.json`, {
   parent: "minecraft:block/block",
   ambientocclusion: false,
@@ -4993,8 +4259,6 @@ write(`assets/${ID}/models/item/screen_stand.json`, { parent: `${ID}:block/scree
 dropsItself("screen_stand");
 cubes.screen_stand = null;
 
-// The signal flare: a red paper tube stuck in the ground, its tip burning bright whatever the light around. Burnt or
-// broken, it leaves nothing.
 write(`assets/${ID}/models/block/signal_flare.json`, boxes(
   { tube: `${ID}:block/signal_flare`, tip: `${ID}:block/signal_flare_tip`, particle: `${ID}:block/signal_flare` },
   [
@@ -5005,9 +4269,6 @@ write(`assets/${ID}/models/block/signal_flare.json`, boxes(
 write(`assets/${ID}/blockstates/signal_flare.json`, { variants: { "": { model: `${ID}:block/signal_flare` } } });
 write(`assets/${ID}/models/item/signal_flare.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/signal_flare` } });
 
-// The drop bay: hatch doors in yellow-and-black hazard stripes, shut, or open on a dark shaft with the loads' rails;
-// the drop release, a module of the centre console: its red button under a striped cover, shut when safe and flipped
-// up when armed.
 for (const open of [false, true]) {
   write(`assets/${ID}/models/block/drop_bay${open ? "_open" : ""}.json`, {
     parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/drop_bay${open ? "_open" : ""}` },
@@ -5034,8 +4295,6 @@ for (const name of ["drop_bay", "drop_release"]) {
   cubes[name] = null;
 }
 
-// The jet bridge: a steel tread plate set into the terminal floor, a white arrow on it pointing the way the bridge
-// reaches out (north, as drawn) inside a hazard border; hazard stripes along the top of its sides.
 write(`assets/${ID}/models/block/jet_bridge.json`, {
   parent: "minecraft:block/cube_top",
   textures: { top: `${ID}:block/jet_bridge_top`, side: `${ID}:block/jet_bridge_side` },
@@ -5045,8 +4304,6 @@ write(`assets/${ID}/models/item/jet_bridge.json`, { parent: `${ID}:block/jet_bri
 dropsItself("jet_bridge");
 cubes.jet_bridge = null;
 
-// Villager passengers. The check-in desk: a blue counter with a boarding pass on its front, a screen and the pass
-// printer's slot on top. The boarding pass: a flat icon.
 write(`assets/${ID}/models/block/check_in_desk.json`, {
   parent: "minecraft:block/orientable",
   textures: { front: `${ID}:block/check_in_desk_front`, side: `${ID}:block/check_in_desk_side`, top: `${ID}:block/check_in_desk_top` },
@@ -5057,9 +4314,6 @@ dropsItself("check_in_desk");
 cubes.check_in_desk = null;
 write(`assets/${ID}/models/item/boarding_pass.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/boarding_pass` } });
 
-// Cabin service. The galley is drawn with the galley units below, as their trolley bay. The trolley, drawn as its
-// item's model in the world as in the hand: an aluminium cart with drawers at both ends, a red stripe and small dark
-// wheels. The meals, pretzels, ice cream and coffee: flat icons.
 cubes.galley = null;
 write(`assets/${ID}/models/item/trolley.json`, boxes(
   { side: `${ID}:item/trolley_side`, end: `${ID}:item/trolley_end`, top: `${ID}:item/trolley_top`, wheel: `${ID}:block/light_cable`,
@@ -5076,8 +4330,6 @@ for (const food of ["chicken_meal", "pasta_meal", "pretzels", "ice_cream", "airl
   write(`assets/${ID}/models/item/${food}.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/${food}` } });
 }
 
-// The care package's crate: wooden, an orange parachute stencilled on its sides and a red cross on top, its front
-// (the way it is sent off) with a slatted door. Broken, it keeps what is packed in it, as a shulker box does.
 write(`assets/${ID}/models/block/cargo_crate.json`, {
   parent: "minecraft:block/orientable",
   textures: { front: `${ID}:block/cargo_crate_front`, side: `${ID}:block/cargo_crate_side`, top: `${ID}:block/cargo_crate_top` },
@@ -5099,9 +4351,6 @@ write(`data/${ID}/loot_table/blocks/cargo_crate.json`, {
   random_sequence: `${ID}:blocks/cargo_crate`,
 });
 
-// The hold and the tail: their fittings, recipes and names are in the functions below, which the shared lists
-// further down take in. The floor hatch down to the hold: vanilla's trapdoor shapes over the hatch's own plate,
-// turned with the way it faces so its ladder runs along the airliner.
 {
   const hatch = "floor_hatch";
   for (const part of ["bottom", "top", "open"]) {
@@ -5117,10 +4366,6 @@ write(`data/${ID}/loot_table/blocks/cargo_crate.json`, {
   dropsItself(hatch);
   cubes[hatch] = null;
 }
-// The secret bookshelf door, a door underneath: shut, its lower half is vanilla's bookshelf with the glowing book
-// drawn over both faces along the way it faces, at full brightness, and its upper half is vanilla's bookshelf; open,
-// vanilla's door leaf shapes with the bookshelf on them, turned as vanilla turns its doors'. Only the lower half drops
-// the door, as with doors.
 {
   const door = "secret_bookshelf";
   const book = { texture: "#book", neoforge_data: { block_light: 15, sky_light: 15 } };
@@ -5157,7 +4402,6 @@ write(`data/${ID}/loot_table/blocks/cargo_crate.json`, {
   dropsFromLowerHalf(door);
   cubes[door] = null;
 }
-// A door's loot: only its lower half gives it back, as with doors.
 function dropsFromLowerHalf(door) {
   write(`data/${ID}/loot_table/blocks/${door}.json`, {
     type: "minecraft:block",
@@ -5172,12 +4416,6 @@ function dropsFromLowerHalf(door) {
     random_sequence: `${ID}:blocks/${door}`,
   });
 }
-// The freighter's smugglers' hold (see FreighterSmugglerDen). The secret panel, a door underneath: shut, a whole block
-// of its own darker, scuffed plate front and back, riveted hull plate round its edges like the wall it stands in, one
-// model for either half; open, vanilla's door leaf shapes in its plate, turned as vanilla turns its doors'. The loose
-// rivet, drawn on the floor as a lit button is and turned as one: a brass head, its crown gleaming at full brightness
-// whatever the light round it; pressed, nearly flush; in the hand, bigger. Its loot: the stash in the den's chest and
-// the contraband in its barrel.
 {
   const panel = "secret_panel";
   const face = { texture: "#panel" };
@@ -5267,7 +4505,6 @@ function dropsFromLowerHalf(door) {
     random_sequence: `${ID}:chests/smuggler_contraband`,
   });
 }
-// Two riveted hull plates hinged on redstone; a gold nugget on a stone button.
 function smugglerHoldRecipes() {
   shaped("secret_panel", ["P", "R", "P"], { P: `${ID}:hull_plate_riveted`, R: "minecraft:redstone" }, 1);
   shaped("loose_rivet", ["G", "B"], { G: "minecraft:gold_nugget", B: "minecraft:stone_button" }, 1);
@@ -5278,26 +4515,17 @@ function smugglerHoldLang() {
     "block.skyliners.loose_rivet": "Loose Rivet",
   };
 }
-// The freighter's bowling lane (see FreighterBowling). A pin, drawn facing north with its bowler at its north side:
-// white, turned from boxes, foot, belly, shoulder, neck and head, two red stripes round its neck; upright, wobbling
-// tipped away from the bowler on its foot, or lying fallen away from them; on its block's middle or shifted half a
-// block to the bowler's right, to the west; and each on the floor or on a square of the lane's boards, raised by them.
-// The lane's boards: maple a pixel thick, running north and south. The ball return, its front to the north: on a floor,
-// a navy casing under a domed hood, chrome rails across its front with three marbled balls on them; on a wall to its
-// south, a chrome shelf on a back plate with the three balls on it. The ball in the hand: a flat icon.
 {
   const pinParts = [
     [[6.5, 0, 6.5], [9.5, 1, 9.5], "#body"], [[6, 1, 6], [10, 5, 10], "#body"], [[6.5, 5, 6.5], [9.5, 7, 9.5], "#body"],
     [[7, 7, 7], [9, 8, 9], "#stripe"], [[7.25, 8, 7.25], [8.75, 9, 8.75], "#body"], [[7.25, 9, 7.25], [8.75, 9.75, 8.75], "#stripe"],
     [[6.75, 9.75, 6.75], [9.25, 13, 9.25], "#body"],
   ];
-  // Lying, its foot at the block's middle and its head out to the south, resting on its belly's side.
   const BELLY_RADIUS = 2;
   const FOOT_AT = 3;
   const lying = ([[x0, y0, z0], [x1, y1, z1], texture]) =>
     [[x0, z0 - 8 + BELLY_RADIUS, y0 + FOOT_AT], [x1, z1 - 8 + BELLY_RADIUS, y1 + FOOT_AT], texture];
   const moved = (dx, dy) => ([[x0, y0, z0], [x1, y1, z1], texture]) => [[x0 + dx, y0 + dy, z0], [x1 + dx, y1 + dy, z1], texture];
-  // Tipped away from the bowler, toward the south, on the far edge of its foot.
   const WOBBLE = { axis: "x", angle: 22.5 };
   const FOOT_EDGE = 9.5;
   const pinTextures = { body: "minecraft:block/white_concrete", stripe: "minecraft:block/red_concrete", lane: `${ID}:block/bowling_lane`,
@@ -5329,7 +4557,6 @@ function smugglerHoldLang() {
   facing("bowling_lane");
   write(`assets/${ID}/models/item/bowling_lane.json`, { parent: `${ID}:block/bowling_lane` });
 
-  // A ball on the return, round enough from two crossed boxes, its middle at the point given.
   const ball = ([x, y, z], texture) => [[[x - 2, y - 1.5, z - 1.5], [x + 2, y + 1.5, z + 1.5], texture], [[x - 1.5, y - 2, z - 2], [x + 1.5, y + 2, z + 2], texture]];
   const BALLS = [[4, "#purple"], [8, "#red"], [12, "#teal"]];
   const returnTextures = { casing: `${ID}:block/ball_return`, chrome: "minecraft:block/iron_block", purple: `${ID}:block/bowling_ball_purple`,
@@ -5354,8 +4581,6 @@ function smugglerHoldLang() {
     cubes[name] = null;
   }
 }
-// A pin from birch planks and red dye; a ball from deepslate and amethyst; maple boards from birch slabs; a ball return
-// from iron round a ball.
 function bowlingRecipes() {
   shaped("bowling_pin", [" P ", " D ", " P "], { P: "minecraft:birch_planks", D: "minecraft:red_dye" }, 3);
   shaped("bowling_ball", [" D ", "DAD", " D "], { D: "minecraft:polished_deepslate", A: "minecraft:amethyst_shard" }, 1);
@@ -5371,8 +4596,6 @@ function bowlingLang() {
     "entity.skyliners.bowling_ball": "Bowling Ball",
   };
 }
-// The ball pit: a plain cube of balls, its faces shown inside it too, so someone sunk in it sees balls all round. It
-// sounds its own steps from inside, as powder snow does.
 {
   write(`assets/${ID}/blockstates/ball_pit.json`, { variants: { "": { model: `${ID}:block/ball_pit` } } });
   write(`assets/${ID}/models/block/ball_pit.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/ball_pit` } });
@@ -5381,9 +4604,6 @@ function bowlingLang() {
   dropsItself("ball_pit");
   cubes.ball_pit = null;
 }
-// Fairy lights, drawn fixed to the north wall like the light strip they are: a black wire along the top of the wall,
-// four bulbs hanging from it. Bright, the bulbs glow at full brightness; dimmed, they are lit only by their own lower
-// light; at night they glow dim.
 {
   for (const [suffix, bulbs, lit] of [["", "fairy_lights", true], ["_dim", "fairy_lights", false], ["_night", "fairy_lights_night", true]]) {
     write(`assets/${ID}/models/block/fairy_lights${suffix}.json`, boxes(
@@ -5403,21 +4623,8 @@ function bowlingLang() {
   dropsItself("fairy_lights");
   cubes.fairy_lights = null;
 }
-// The den's bunk (see BunkBlock), drawn facing north, its open side to the north and its back to the south, in two
-// halves, the head's end to the east and the foot's to the west. Both: a white frame, the mattress on it, quilted, and
-// the blanket over it, tinted to the bunk's colour (tintindex 0). The head: the blanket folded back under a white
-// cuff short of the pillow, the headboard at its end, and along its open side the rail, its padding tinted like the
-// blanket under a white top bar on a post; on the headboard's inside a chrome arm holding the reading light over the
-// pillow, its shade lit at full brightness while it is on. The foot: the blanket drawn right over it and hanging down
-// its front, and the footboard at its end. In the hand both halves side by side, smaller. Only the head drops the bunk,
-// in its colour. In a bunk bed (its tier) the lower bunk's corner posts at its ends run up two blocks, and the upper
-// bunk's, three blocks over the lower, carry on from them up past its guards: a tall padded rail along all of its
-// open side and its back, under a white top bar, and its headboard raised as high; its foot end is left open, the
-// way in from its ladder.
 {
   const block = (name) => `${ID}:block/${name}`;
-  // A box, every face showing the texture over the part of it the box covers, tinted if the blanket's colour; a face
-  // given its own texture in faces.
   const part = (from, to, texture, tinted = false, faces = {}) => ({
     from, to,
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((side) => [side, {
@@ -5428,7 +4635,6 @@ function bowlingLang() {
     frame: block("bunk_frame"), mattress: block("bunk_mattress"), blanket: block("bunk_blanket"), pillow: block("bunk_pillow"),
     rail: block("bunk_rail"), chrome: block("lavatory_basin_chrome"), lamp: block(lit ? "bunk_lamp_lit" : "bunk_lamp"), particle: block("bunk_blanket"),
   });
-  // The reading light's head: chrome, its shade's underside and its side toward the foot the light, glowing while lit.
   const lamp = (lit) => {
     const element = part([11.5, 10.5, 11], [14, 12.5, 14], "#chrome", false, { down: "#lamp", west: "#lamp" });
     if (lit) {
@@ -5450,7 +4656,6 @@ function bowlingLang() {
     part([13, 12.5, 12.5], [15, 13.25, 13.25], "#chrome"),
     lamp(lit),
   ];
-  // The foot's half: under an upper bunk's guard its blanket does not hang down the open side, where the guard is.
   const foot = (guarded) => [
     part([1, 0, 1], [16, 3, 16], "#frame"),
     part([1, 3, 1.5], [16, 7, 15.5], "#mattress"),
@@ -5458,22 +4663,16 @@ function bowlingLang() {
     ...(guarded ? [] : [part([1, 4, 1], [16, 7.75, 1.5], "#blanket", true)]),
     part([0, 0, 1], [1, 10, 16], "#frame"),
   ];
-  // A part reaching out of its block, textured as one inside it would be (see patched), tinted if the blanket's colour.
   const tall = (from, to, texture, tinted = false) => {
     const element = patched(from, to, texture);
     if (tinted) Object.values(element.faces).forEach((face) => { face.tintindex = 0; });
     return element;
   };
-  // How far the posts and the guards stand proud of the bed's parts they wrap round, in pixels, so no two faces lie
-  // in one plane, flickering through each other.
   const PROUD = 0.05;
-  // A bunk bed's corner posts at a head's end (to the east) or a foot's (to the west), from so far up to so far.
   const posts = (atHead, from, to) => {
     const [x0, x1] = atHead ? [14.5 - PROUD, 16 + PROUD] : [-PROUD, 1.5 + PROUD];
     return [tall([x0, from, -PROUD], [x1, to, 1.5 + PROUD], "#frame"), tall([x0, from, 14.5 - PROUD], [x1, to, 16 + PROUD], "#frame")];
   };
-  // An upper bunk's guards along a half, from so far along to so far: its padded rail up over the head's own, on the
-  // open side and the back, each under a top bar; and at the head, the headboard raised as high.
   const GUARD_TOP = 19;
   const guards = (atHead) => {
     const [x0, x1] = atHead ? [1.5, 14.5] : [1.5, 16];
@@ -5484,8 +4683,6 @@ function bowlingLang() {
     }
     return atHead ? [...along, tall([15, 14, 1.5], [16, GUARD_TOP, 14.5], "#frame")] : along;
   };
-  // Each tier's extra parts for a half: the lower's posts up two blocks over its floor; the upper's down the block
-  // under it to meet them and up past its guards, and the guards.
   const TIERS = {
     single: () => [],
     lower: (atHead) => posts(atHead, 0, 32),
@@ -5508,8 +4705,6 @@ function bowlingLang() {
         model: `${ID}:block/bunk_${half === "head" && lit ? "head_lit" : half}${tierSuffix(tier)}`, ...(y ? { y } : {}),
       }]))))),
   });
-  // In the hand the halves side by side, the foot to the west of the head, both moved east half a block so the bunk is
-  // held by its middle.
   const shifted = (elements, dx) => elements.map((element) => ({ ...element, from: [element.from[0] + dx, element.from[1], element.from[2]], to: [element.to[0] + dx, element.to[1], element.to[2]] }));
   write(`assets/${ID}/models/item/bunk.json`, {
     parent: "minecraft:block/block",
@@ -5547,9 +4742,6 @@ function bowlingLang() {
   });
   cubes.bunk = null;
 
-  // The bean bag (see BeanBagBlock), drawn facing north, the sitter's back to the south: the bag squashed out over the
-  // floor, bulging at its middle, slumped into a seat with its sides bunched up either side and its back heaped up
-  // behind, all of it tinted to its colour; a dark carrying strap across the top of the back.
   write(`assets/${ID}/models/block/bean_bag.json`, {
     parent: "minecraft:block/block",
     textures: { fabric: block("bean_bag"), strap: block("bean_bag_strap"), particle: block("bean_bag") },
@@ -5586,18 +4778,9 @@ function bowlingLang() {
   });
   cubes.bean_bag = null;
 }
-// The den's disco ball (see DiscoBallBlock): the ball itself, turning, is drawn by its renderer over its mirror tile's
-// texture (see DiscoBallRenderer), so the block's model is only what holds it, on or off: hung, a slim cable from the
-// top of the block down to a chrome cap on top of the ball. On the floor (its middle 9.5 pixels up, see
-// DiscoBallBlock.centre) it turns on a small motor stand: a dark round foot, a squat steel motor on it and a chrome
-// spindle up to a cap under the ball. On a wall, drawn facing north with the wall on the south side of its block (its
-// middle 9 pixels out from the wall), it hangs from the motor at the end of a dark arm out from a wall plate, the
-// motor over a chrome cap on top of the ball. Its particles are the ball's mirror tiles; in the hand, a picture of the
-// ball.
 {
   const cap = `${ID}:block/lavatory_basin_chrome`;
   const particle = `${ID}:block/disco_ball`;
-  // What holds the ball on the floor or a wall: a dark foot or bracket, a steel motor and chrome.
   const holds = { bracket: `${ID}:block/halo_light_hub`, motor: `${ID}:block/shelf_steel`, cap, particle };
   write(`assets/${ID}/models/block/disco_ball.json`, boxes(
     { rod: `${ID}:block/light_cable`, cap, particle },
@@ -5620,7 +4803,6 @@ function bowlingLang() {
     [[6, 13.5, 5], [10, 15.5, 9], "#motor"],
     [[7, 12.5, 6], [9, 13.5, 8], "#cap"],
   ]));
-  // Hung or standing, the ball looks the same whichever way it faces; on a wall it faces out.
   write(`assets/${ID}/blockstates/disco_ball.json`, {
     variants: {
       "mount=ceiling": { model: `${ID}:block/disco_ball` },
@@ -5632,13 +4814,9 @@ function bowlingLang() {
   dropsItself("disco_ball");
   cubes.disco_ball = null;
 }
-// The den's furniture is fitted into it rather than built into the airliner: breakable, and no part of the airframe.
 function denFurnitureFittings() {
   return ["bunk", "bean_bag", "disco_ball"];
 }
-// A bunk: light blue wool on birch planks, with glowstone for the reading light. A bean bag: orange wool round a
-// handful of cocoa beans. A disco ball: glass panes round an amethyst shard, on glowstone for its light, hung from an
-// iron nugget.
 function denFurnitureRecipes() {
   shaped("bunk", ["G  ", "WWW", "PPP"], { G: "minecraft:glowstone_dust", W: "minecraft:light_blue_wool", P: "minecraft:birch_planks" }, 1);
   shaped("bean_bag", ["WCW", "WWW"], { W: "minecraft:orange_wool", C: "minecraft:cocoa_beans" }, 1);
@@ -5653,7 +4831,6 @@ function denFurnitureLang() {
     "block.skyliners.disco_ball": "Disco Ball",
   };
 }
-// The den's treasure chest: cookies, a golden apple, a signal flare, a basketball and three twinkling star rockets.
 write(`data/${ID}/loot_table/chests/den_treasure.json`, {
   type: "minecraft:chest",
   pools: [
@@ -5679,8 +4856,6 @@ write(`data/${ID}/loot_table/chests/den_treasure.json`, {
   }]),
   random_sequence: `${ID}:chests/den_treasure`,
 });
-// Suitcases, drawn facing north: a hard shell standing on its end, a black handle on top; one model per shell colour,
-// and the golden suitcase's, whatever its colour. Broken, a suitcase gives itself back and spills what is in it.
 {
   const colours = ["red", "blue", "green", "purple"];
   for (const name of [...colours.map((colour) => `suitcase_${colour}`), "golden_suitcase"]) {
@@ -5706,9 +4881,6 @@ write(`data/${ID}/loot_table/chests/den_treasure.json`, {
     cubes[name] = null;
   }
 }
-// What is packed in the hold. A suitcase: two to four of socks, paper, a book, cookies, string, leather, berries, a
-// dye, a clock or a spyglass. A golden suitcase: gold, golden carrots, a diamond and two golden star rockets. A care
-// package: bread, apples, torches, steak and a signal flare to mark where it lands.
 {
   const entry = (name, min = 1, max = min, weight = 1) => ({
     type: "minecraft:item", name, weight,
@@ -5744,8 +4916,6 @@ write(`data/${ID}/loot_table/chests/den_treasure.json`, {
     entry(`${ID}:signal_flare`),
   ]));
 }
-// Lost and Found, in the First Flight tab: one criterion for each of the hold's golden suitcases (GOLDEN_SUITCASES in
-// SuitcaseBlockEntity), granted as each is first opened; it is done once all three are found.
 write(`data/${ID}/advancement/first_flight/lost_and_found.json`, {
   parent: `${ID}:first_flight/root`,
   display: {
@@ -5756,11 +4926,9 @@ write(`data/${ID}/advancement/first_flight/lost_and_found.json`, {
   },
   criteria: Object.fromEntries([1, 2, 3].map((index) => [`suitcase_${index}`, { trigger: "minecraft:impossible" }])),
 });
-// What of the hold's and the tail's is fitted rather than built in: breakable, and no part of the airframe.
 function holdAndTailFittings() {
   return ["floor_hatch", "secret_bookshelf", "ball_pit", "fairy_lights", "suitcase", "golden_suitcase"];
 }
-// The secret door's creak is a wooden door's, deep and slow; the ball pit's plop a chicken's egg or a pop.
 function holdAndTailSounds() {
   return {
     secret_bookshelf_open: {
@@ -5782,7 +4950,6 @@ function holdAndTailRecipes() {
   shaped("secret_bookshelf", ["BG", "BL"], { B: "minecraft:bookshelf", G: "minecraft:glowstone_dust", L: "minecraft:lever" }, 1);
   shaped("ball_pit", ["RYB", "WWW"], { R: "minecraft:red_dye", Y: "minecraft:yellow_dye", B: "minecraft:blue_dye", W: "minecraft:white_wool" }, 3);
   shaped("fairy_lights", ["RYB", "SGS"], { R: "minecraft:red_dye", Y: "minecraft:yellow_dye", B: "minecraft:blue_dye", S: "minecraft:string", G: "minecraft:glowstone_dust" }, 6);
-  // A golden suitcase is found, not made.
   shaped("suitcase", [" N ", "LCL"], { N: "minecraft:iron_nugget", L: "minecraft:leather", C: "minecraft:chest" }, 1);
 }
 function holdAndTailLang() {
@@ -5804,12 +4971,6 @@ function holdAndTailLang() {
   };
 }
 
-// The cargo net (see CargoNetBlock), each part drawn for the arm toward the north and turned for the others, as a
-// pane's are: the webbing, a sheet half a pixel thick down the middle of the block from its middle to its edge, seen
-// through between its straps; along the arm's top the steel track the net hangs from, and along its foot a steel bar
-// with a double-stud fitting locked into the floor, each only where no net is joined above or below. Wherever the net
-// does not run on through the block (a free end, a corner, a net on its own), an edge strap down the middle with a
-// steel fitting at its top and its foot. In the hand, the webbing.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { net: block("cargo_net"), strap: block("cargo_net_strap"), steel: block("cargo_net_steel"), particle: block("cargo_net") };
@@ -5823,7 +4984,6 @@ function holdAndTailLang() {
   model("cargo_net_strap_top", [solid([6.75, 14.5, 6.75], [9.25, 16, 9.25], "#steel")]);
   model("cargo_net_strap_foot", [solid([6.75, 0, 6.75], [9.25, 1.5, 9.25], "#steel")]);
   const turned = (side) => (yRot[side] ? { y: yRot[side] } : {});
-  // The edge strap: wherever neither the north and south arms nor the east and west ones are both joined.
   const strap = (extra) => ({
     OR: [["north", "east"], ["north", "west"], ["south", "east"], ["south", "west"]].map(([a, b]) => ({ [a]: "false", [b]: "false", ...extra })),
   });
@@ -5843,11 +5003,9 @@ function holdAndTailLang() {
   dropsItself("cargo_net");
   cubes.cargo_net = null;
 }
-// The net is fitted into the hold rather than built into the airliner: breakable, and no part of the airframe.
 function cargoNetFittings() {
   return ["cargo_net"];
 }
-// String webbing on iron nugget fittings.
 function cargoNetRecipes() {
   shaped("cargo_net", ["N N", "SSS", "SSS"], { N: "minecraft:iron_nugget", S: "minecraft:string" }, 6);
 }
@@ -5857,11 +5015,6 @@ function cargoNetLang() {
   };
 }
 
-// The hold's floor (see CargoFloorBlock), drawn with its tie-down rail along the north edge: a panel of anti-slip
-// plating a pixel thick; on it, along the north edge, the yellow seat track half a pixel proud, its slot and round
-// cut-outs along it; and down the middle the steel roller track a pixel proud between two lips, its rollers across it.
-// The ball mat (see BallMatBlock): the same plating, and on it sixteen polished steel balls in rows of four, standing
-// a pixel proud in their sockets. Both run on into the next panel along them, and are held as a carpet is.
 {
   const block = (name) => `${ID}:block/${name}`;
   const plate = (texture) => ({
@@ -5871,7 +5024,6 @@ function cargoNetLang() {
       ...Object.fromEntries(["north", "south", "east", "west"].map((side) => [side, { texture, uv: [0, 15, 16, 16], cullface: side }])),
     },
   });
-  // A strip along the panel from its west edge to its east, its ends against the next panel's.
   const strip = (from, to, texture, top, side) => ({
     from, to,
     faces: {
@@ -5907,11 +5059,9 @@ function cargoNetLang() {
     cubes[name] = null;
   }
 }
-// The floor panels are laid in the hold rather than built into the airliner: breakable, and no part of the airframe.
 function cargoFloorFittings() {
   return ["cargo_floor", "ball_mat"];
 }
-// Smooth stone plating with iron nuggets for its rollers or its balls, and the rail's yellow paint.
 function cargoFloorRecipes() {
   shaped("cargo_floor", ["NYN", "SSS"], { N: "minecraft:iron_nugget", Y: "minecraft:yellow_dye", S: "minecraft:smooth_stone_slab" }, 3);
   shaped("ball_mat", ["NNN", "SSS"], { N: "minecraft:iron_nugget", S: "minecraft:smooth_stone_slab" }, 3);
@@ -5923,27 +5073,17 @@ function cargoFloorLang() {
   };
 }
 
-// The ULD container (see UldContainerBlock), an LD3 of eight blocks, one for each corner, each drawn facing north and
-// worked out in the container's own frame, thirty-two pixels each way: its door at the north, its contour along the
-// west. Each corner is its part of the container's box, and shows only the container's outside: the door, the back
-// and the flat east side each one picture over the whole face (see the textures), the top and the contour's upright
-// part the ribbed sheet. At the lower corners on the contour side the box steps in toward the base, under a plate
-// turned 22.5 degrees about the container's length, the contour's slant: from 5.8 pixels in at the base out to the
-// full width 14 pixels up. The upper corners on the flat side carry the stencilled id, one model for each serial. In
-// the hand, the whole container; only the corner at the door's foot on the flat side drops it.
 {
   const block = (name) => `${ID}:block/${name}`;
   const SLANT_FOOT = 5.8;
   const SLANT_TOP = 14;
   const STEP = 2;
   const slantIn = (y) => SLANT_FOOT * (1 - y / SLANT_TOP);
-  // A face's uv on a picture spread over the container's whole face, as seen from outside, for a box's corners.
   const spread = (face, [x0, y0, z0], [x1, y1, z1]) => ({
     north: [(32 - x1) / 2, (32 - y1) / 2, (32 - x0) / 2, (32 - y0) / 2],
     south: [x0 / 2, (32 - y1) / 2, x1 / 2, (32 - y0) / 2],
     east: [(32 - z1) / 2, (32 - y1) / 2, (32 - z0) / 2, (32 - y0) / 2],
   })[face];
-  // A box of the container, in its frame, with the faces of it on the container's outside.
   const box = (from, to) => {
     const faces = {};
     if (from[2] === 0) faces.north = { texture: "#door", uv: spread("north", from, to) };
@@ -5954,8 +5094,6 @@ function cargoFloorLang() {
     if (from[1] === 0) faces.down = { texture: "#sheet" };
     return { from, to, faces };
   };
-  // A corner's boxes in the container's frame: its whole block, or at the foot of the contour the steps in to the base
-  // and the slant over them, whose ends show the frame at the door and the back.
   const corner = (upper, front, contour) => {
     const [x, y, z] = [contour ? 0 : 16, upper ? 16 : 0, front ? 0 : 16];
     if (upper || !contour) return [box([x, y, z], [x + 16, y + 16, z + 16])];
@@ -5972,7 +5110,6 @@ function cargoFloorLang() {
     });
     return elements;
   };
-  // The elements moved by an offset, from the container's frame into a block's or the hand's.
   const moved = (elements, [dx, dy, dz]) => elements.map((element) => ({
     ...element,
     from: [element.from[0] + dx, element.from[1] + dy, element.from[2] + dz],
@@ -6006,7 +5143,6 @@ function cargoFloorLang() {
         { model: block(name(half === "upper", front, contour, number)), ...(y ? { y } : {}) },
       ])))))),
   });
-  // In the hand the whole container, its middle at the middle of the block, so it turns about it.
   const whole = [false, true].flatMap((upper) => [true, false].flatMap((front) => [false, true].flatMap((contour) => corner(upper, front, contour))));
   write(`assets/${ID}/models/item/uld_container.json`, {
     parent: "minecraft:block/block",
@@ -6036,11 +5172,9 @@ function cargoFloorLang() {
   });
   cubes.uld_container = null;
 }
-// The container is loaded into the hold rather than built into the airliner: breakable, and no part of the airframe.
 function uldContainerFittings() {
   return ["uld_container"];
 }
-// Aluminium (iron) round a cargo net for its door.
 function uldContainerRecipes() {
   shaped("uld_container", ["III", "INI", "III"], { I: "minecraft:iron_ingot", N: `${ID}:cargo_net` }, 1);
 }
@@ -6050,14 +5184,9 @@ function uldContainerLang() {
   };
 }
 
-// Rubber ducks: their fittings, sound, recipes and names are in the functions below, which the shared lists further
-// down take in. The duck, drawn facing north from RubberDuckBlock.BOXES: a yellow body with its head on the front, an
-// eye either side of the head, an orange beak and a cocked tail. Its renderer draws it, sitting or afloat, so one model
-// serves every state; in the hand and the inventory it is drawn bigger, as it fills only a corner of its block.
 {
   const duck = `${ID}:block/rubber_duck`;
   const all = (texture) => Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, { texture }]));
-  // The head's sides show the eye in the middle of their three pixels square, the same on both.
   const eye = { texture: "#eye", uv: [0, 0, 3, 3] };
   write(`assets/${ID}/models/block/rubber_duck.json`, {
     parent: "minecraft:block/block",
@@ -6079,7 +5208,6 @@ function uldContainerLang() {
   });
   facing("rubber_duck");
   write(`assets/${ID}/models/item/rubber_duck.json`, { parent: duck });
-  // Only a duck put down by hand gives itself back: one hidden aboard an airliner is part of the hunt.
   write(`data/${ID}/loot_table/blocks/rubber_duck.json`, {
     type: "minecraft:block",
     pools: [{
@@ -6094,17 +5222,12 @@ function uldContainerLang() {
   });
   cubes.rubber_duck = null;
 }
-// The giant rubber duck, its blocks drawn by the renderer of the one in the middle, from the rubber duck's model: the
-// blocks themselves show nothing but the duck's yellow as they break. In the hand it is the rubber duck; broken, it
-// gives itself back by its block's own hand, whichever part was broken (see GiantRubberDuckBlock.playerDestroy).
 {
   write(`assets/${ID}/blockstates/giant_rubber_duck.json`, { variants: { "": { model: `${ID}:block/giant_rubber_duck` } } });
   write(`assets/${ID}/models/block/giant_rubber_duck.json`, { textures: { particle: `${ID}:block/rubber_duck` } });
   write(`assets/${ID}/models/item/giant_rubber_duck.json`, { parent: `${ID}:item/rubber_duck` });
   cubes.giant_rubber_duck = null;
 }
-// Duck Hunt, in the First Flight tab: one criterion for each of the ducks hidden aboard a furnished airliner
-// (HIDDEN_DUCKS in RubberDuckBlock), granted as each is first found; it is done once all five are found.
 write(`data/${ID}/advancement/first_flight/duck_hunt.json`, {
   parent: `${ID}:first_flight/root`,
   display: {
@@ -6115,18 +5238,15 @@ write(`data/${ID}/advancement/first_flight/duck_hunt.json`, {
   },
   criteria: Object.fromEntries([1, 2, 3, 4, 5].map((index) => [`duck_${index}`, { trigger: "minecraft:impossible" }])),
 });
-// What of the ducks is fitted rather than built in: breakable, and no part of the airframe.
 function rubberDuckFittings() {
   return ["rubber_duck", "giant_rubber_duck"];
 }
-// The squeak, two quick squeezes of a rubber duck, and the giant duck's, long and deep (see tools/generate_sounds.mjs).
 function rubberDuckSounds() {
   return {
     rubber_duck_squeak: { subtitle: `subtitles.${ID}.rubber_duck_squeak`, sounds: [{ name: `${ID}:rubber_duck_squeak` }] },
     giant_rubber_duck_squeak: { subtitle: `subtitles.${ID}.giant_rubber_duck_squeak`, sounds: [{ name: `${ID}:giant_rubber_duck_squeak` }] },
   };
 }
-// A duck of yellow wool with a beak of orange dye.
 function rubberDuckRecipes() {
   shaped("rubber_duck", ["O", "W"], { O: "minecraft:orange_dye", W: "minecraft:yellow_wool" }, 2);
 }
@@ -6144,14 +5264,6 @@ function rubberDuckLang() {
   };
 }
 
-// The coffee machine: its fittings, sounds, recipe and names are in the functions below, which the shared lists
-// further down take in. Drawn facing north, its back against the south side of its block: steel sides either side of
-// a gloss black body, its head over the cup bay with the display lit on its front, the spout under the head, a drip
-// tray sticking out in front, the steam wand beside the bay and the bean hopper on top. From grinding on, the drink's
-// cup stands on the tray under the spout: the small espresso cup on its saucer, the wider cappuccino cup with its
-// foam, the mocha's tall glass, or the babycino's little glass of frothed milk; while it pours, a stream of coffee runs
-// down into it. One model for each step and drink (one for ready, with no cup), turned for each facing. The coffees
-// are the drinks Barista asks for; the babycino, with no coffee in it, is not one of them.
 const COFFEE_STEPS = ["ready", "grinding", "pouring", "steaming", "done"];
 const COFFEE_DRINKS = ["espresso", "cappuccino", "mocha"];
 const MACHINE_DRINKS = [...COFFEE_DRINKS, "babycino"];
@@ -6165,7 +5277,6 @@ const MACHINE_DRINKS = [...COFFEE_DRINKS, "babycino"];
     cream: block("mocha_cream"), stream: block("coffee_stream"), particle: block("coffee_machine_steel"),
     milk: block("babycino_glass"), froth: block("babycino_froth"),
   };
-  // Each drink's cup, and the height its top reaches, where the stream from the spout meets it.
   const cups = {
     espresso: [3.5, [
       [[6.5, 1, 3.5], [9.5, 1.5, 6.5], "#cup"],
@@ -6198,7 +5309,6 @@ const MACHINE_DRINKS = [...COFFEE_DRINKS, "babycino"];
     for (const drink of step === "ready" ? [null] : MACHINE_DRINKS) {
       const [top, cup] = drink ? cups[drink] : [0, []];
       const stream = step === "pouring" ? [[[7.75, top, 4.75], [8.25, 6, 5.25], "#stream"]] : [];
-      // The display, a hair proud of the head's front, glowing whatever the light around.
       const display = [[[4, 8, 2.9], [12, 13, 3], "#display", true]];
       write(`assets/${ID}/models/block/coffee_machine_${drink ? `${step}_${drink}` : step}.json`, boxes(
         { ...textures, display: block(`coffee_machine_display_${step}`) },
@@ -6217,8 +5327,6 @@ const MACHINE_DRINKS = [...COFFEE_DRINKS, "babycino"];
     write(`assets/${ID}/models/item/${drink}.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/${drink}` } });
   }
 }
-// Barista, in the First Flight tab: one criterion for each of the coffee machine's drinks, granted as each is first
-// taken from under its spout (see CoffeeMachineBlock); it is done once all three have been.
 write(`data/${ID}/advancement/first_flight/barista.json`, {
   parent: `${ID}:first_flight/root`,
   display: {
@@ -6229,17 +5337,13 @@ write(`data/${ID}/advancement/first_flight/barista.json`, {
   },
   criteria: Object.fromEntries(COFFEE_DRINKS.map((drink) => [drink, { trigger: "minecraft:impossible" }])),
 });
-// What of the coffee machine is fitted rather than built in: breakable, and no part of the airframe.
 function coffeeMachineFittings() {
   return ["coffee_machine"];
 }
-// The grinder, the pump pouring, the steam frothing the milk and the chime of a drink ready (see
-// tools/generate_sounds.mjs).
 function coffeeMachineSounds() {
   return Object.fromEntries(["coffee_grind", "coffee_pour", "coffee_steam", "coffee_ready"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// Steel round a display of black glass, a bucket for the water tank and cocoa beans for the hopper.
 function coffeeMachineRecipes() {
   shaped("coffee_machine", [" C ", "IGI", "IBI"], {
     C: "minecraft:cocoa_beans", I: "minecraft:iron_ingot", G: "minecraft:black_stained_glass_pane", B: "minecraft:bucket",
@@ -6263,15 +5367,6 @@ function coffeeMachineLang() {
   };
 }
 
-// Basketball, drawn facing north. The hoop: an orange ring with its net hanging below, as high in its block on a wall
-// as on the floor (see HoopBlock); the side it counts for does not show. On a wall, a dark bracket
-// to the wall or backboard behind it. On the floor, a little backboard along the north side of the block behind the
-// ring, a pane of the glass backboard's glass in its aluminium frame with the red shooter's square over the ring and a
-// short dark bracket under the ring to it, on top of a steel pole standing in a dark weighted base. Under a ceiling,
-// the same board and ring hung HUNG_DROP pixels lower in the block (HoopBlock's HUNG_DROP, so a ball has room over the
-// ring), from the ceiling on two steel rods, each with a plate where it meets it. Those two are drawn translucent, for
-// the glass. The scoreboard: a dark face, the score drawn over it by its renderer. The ball
-// rack: a steel frame of balls. The ball: an item sprite, drawn the same in flight.
 {
   const ring = [
     [[2, 10, 2], [14, 11, 3.5], "#rim"],
@@ -6279,7 +5374,6 @@ function coffeeMachineLang() {
     [[2, 10, 3.5], [3.5, 11, 12.5], "#rim"],
     [[12.5, 10, 3.5], [14, 11, 12.5], "#rim"],
   ];
-  // The net: four sides hanging from the ring, seen from inside and out.
   const net = [
     [[3, 4, 3.5], [13, 10, 3.5], ["north", "south"]],
     [[3, 4, 12.5], [13, 10, 12.5], ["north", "south"]],
@@ -6290,8 +5384,6 @@ function coffeeMachineLang() {
   const hoop = { ...boxes(hoopTextures, [...ring, [[7, 9, 0], [9, 11, 2], "#bracket"]]), render_type: "minecraft:cutout" };
   hoop.elements.push(...net);
   write(`assets/${ID}/models/block/hoop.json`, hoop);
-  // The little backboard from under the ring up to the top given: its frame round it, the square on its front over the
-  // ring and the bracket under the ring to it; its pane goes in on its own, glass seen through from either side.
   const BOARD_BOTTOM = 9;
   const littleBoard = (top) => [
     [[1, top - 1, 0], [15, top, 2], "#frame"],
@@ -6353,19 +5445,13 @@ function coffeeMachineLang() {
   write(`assets/${ID}/models/item/basketball.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/basketball` } });
 }
 
-// Duty free and the paper plane. The paper plane: a flat icon, folded into shape by its renderer in flight.
 write(`assets/${ID}/models/item/paper_plane.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/paper_plane` } });
-// The laser pointer (see LaserPointerItem): a flat icon, held like a tool.
 write(`assets/${ID}/models/item/laser_pointer.json`, { parent: "minecraft:item/handheld", textures: { layer0: `${ID}:item/laser_pointer` } });
 function laserPointerLang() {
   return {
     "item.skyliners.laser_pointer": "Laser Pointer",
   };
 }
-// Souvenirs. The pilot's cap, drawn as it sits on the head: worn, it is drawn there as its own model, the way a carved
-// pumpkin is, the model's box a little bigger than the head. A black band round the brow, a navy crown over it flaring
-// out at the top, a black peak drooping forward over the eyes, a gold cord across the front and a gold badge with
-// wings above it. In the inventory it is shown a little lower, as it only fills the top of its box.
 {
   const cap = boxes(
     { crown: `${ID}:item/pilot_cap_crown`, band: `${ID}:item/pilot_cap_band`, gold: `${ID}:item/pilot_cap_gold`, particle: `${ID}:item/pilot_cap_crown` },
@@ -6378,7 +5464,6 @@ function laserPointerLang() {
       [[4.6, 12.2, 0.8], [11.4, 12.7, 1], "#gold"],
     ],
   );
-  // The peak reaches out past the front of the model's box, so its faces are given a patch of the texture of their own.
   cap.elements.push({
     from: [3.5, 9.6, -2.6], to: [12.5, 10.2, 1.2],
     rotation: { origin: [8, 10, 1.2], axis: "x", angle: -22.5 },
@@ -6387,11 +5472,6 @@ function laserPointerLang() {
   cap.display = { gui: { rotation: [30, 225, 0], translation: [0, -3, 0], scale: [0.625, 0.625, 0.625] } };
   write(`assets/${ID}/models/item/pilot_cap.json`, cap);
 }
-// The pilot's helmet: a flat icon everywhere but on the head, where it is drawn as its own model, as the cap is. The
-// model: a white shell round the crown, back and ears, stepped in toward the top, with the stripe over its middle; a
-// bulge for each ear cup and the airline's roundel above it; the visor down over the eyes, wrapping back round the
-// sides of the face, under the cover it slides up into, with a knob to pull it by; and a microphone on a boom from the
-// right ear cup round to the mouth.
 {
   const crown = { up: "#stripe", north: "#stripe", south: "#stripe", all: "#shell" };
   const helmet = boxes(
@@ -6417,7 +5497,6 @@ function laserPointerLang() {
   );
   const [, , , , , , , , , knob, visor] = helmet.elements;
   visor.faces.north.uv = [0, 0, 16, 16];
-  // The knob stands out past the front of the model's box, so its faces are given a patch of the texture of their own.
   Object.values(knob.faces).forEach((face) => (face.uv = [0, 0, 2, 2]));
   for (const [x0, x1, angle, side] of [[1, 1.8, -22.5, "west"], [14.2, 15, 22.5, "east"]]) {
     helmet.elements.push({
@@ -6431,8 +5510,6 @@ function laserPointerLang() {
     helmet.elements.push({ from: [x0, 9, 5.6], to: [x1, 13, 9.6], faces: { [side]: { texture: "#logo", uv: [0, 0, 16, 16] } } });
   }
   write(`assets/${ID}/models/item/pilot_helmet_worn.json`, helmet);
-  // A generated model's flat layers are only made when it is baked as an item model of its own, so the icon is made by
-  // NeoForge's item layers instead; its parent still gives it an item's transforms in the hand and on the ground.
   write(`assets/${ID}/models/item/pilot_helmet.json`, {
     loader: "neoforge:separate_transforms",
     gui_light: "front",
@@ -6443,11 +5520,6 @@ function laserPointerLang() {
     perspectives: { head: { parent: `${ID}:item/pilot_helmet_worn` } },
   });
 }
-// The rocket crew's space helmet: a flat icon everywhere but on the head, where it is drawn as its own model, as the
-// pilot helmet is, a round bubble well bigger than the head. The model: a white shell rounded off in steps toward its
-// crown and its foot, the dark ring at its neck under it, the big gold visor over the face in a pale gasket, its
-// corners rounded off to show the gasket, and the mission patch on its left side. Most of it reaches out past the
-// model's box, so every face takes a patch of its texture from the texture's corner.
 {
   const helmet = {
     parent: "minecraft:block/block",
@@ -6484,8 +5556,6 @@ function laserPointerLang() {
     perspectives: { head: { parent: `${ID}:item/space_helmet_worn` } },
   });
 }
-// The model airliner on its stand, drawn nose north: a white fuselage with a blue cheat line, swept wings with an
-// engine under each, a tailplane and a blue fin, on a black pole and base.
 {
   const model = boxes(
     { white: `${ID}:block/airframe_panel`, blue: `${ID}:block/livery_panel`, engine: `${ID}:block/engine_intake`, stand: `${ID}:block/light_cable`,
@@ -6505,7 +5575,6 @@ function laserPointerLang() {
       [[7.75, 10, 13.5], [8.25, 11.5, 15], "#blue"],
     ],
   );
-  // The wings sweep back from the fuselage.
   model.elements[5].rotation = { origin: [7, 6.75, 8], axis: "y", angle: 22.5 };
   model.elements[6].rotation = { origin: [9, 6.75, 8], axis: "y", angle: -22.5 };
   write(`assets/${ID}/models/block/model_airliner.json`, model);
@@ -6514,9 +5583,6 @@ function laserPointerLang() {
   dropsItself("model_airliner");
   cubes.model_airliner = null;
 }
-// The souvenir model zeppelin, nose north: a silver cigar on a slim stand, built up of boxes stepping in toward its
-// rounded nose and tapering tail, its four fins in a cross at the tail and its glazed control car under the bow. The
-// blueprint's preview draws it too, without its stand (see BlueprintPreview), so the stand alone is light cable.
 {
   const fabric = "#fabric";
   const model = {
@@ -6544,9 +5610,6 @@ function laserPointerLang() {
   dropsItself("model_zeppelin");
   cubes.model_zeppelin = null;
 }
-// The souvenir model rocket, standing on its fins, its front (where its door is) north: a white body built up of boxes
-// stepping in to its pointed nose, a band of cockpit glass under the nose, and four fins out at its foot between the
-// four ways, drawn as four plates. It needs no stand: the blueprint's preview draws it whole.
 {
   const body = "#body";
   const model = {
@@ -6563,7 +5626,6 @@ function laserPointerLang() {
       solid([9.5, 0, 7.75], [12.5, 5, 8.25], body),
     ],
   };
-  // Its fins stand between the four ways, as the rocket's do.
   for (const fin of model.elements.slice(4)) {
     fin.rotation = { origin: [8, 2.5, 8], axis: "y", angle: 45 };
   }
@@ -6573,9 +5635,6 @@ function laserPointerLang() {
   dropsItself("model_rocket");
   cubes.model_rocket = null;
 }
-// The souvenir model freighter, prongs north: a grey saucer stepping in to her top and her belly, her two prongs
-// reaching ahead either side of the loading gap, her cockpit's tube and pod out on her right, her top turret's dome
-// and her radar dish, on a slim stand of light cable, as the zeppelin's is (the blueprint's preview leaves it out).
 {
   const hull = "#hull";
   const model = {
@@ -6602,8 +5661,6 @@ function laserPointerLang() {
   dropsItself("model_freighter");
   cubes.model_freighter = null;
 }
-// The duty-free counter, drawn facing north: a cabinet ten pixels tall, and on it a glass showcase with the goods on
-// show inside, lying on the cabinet's top; the glass is see-through, so the whole counter is drawn translucent.
 {
   const counter = boxes(
     { front: `${ID}:block/duty_free_counter_front`, side: `${ID}:block/duty_free_counter_side`, top: `${ID}:block/duty_free_counter_top`,
@@ -6613,7 +5670,6 @@ function laserPointerLang() {
       [[0.5, 10, 0.5], [15.5, 15, 15.5], "#glass"],
     ],
   );
-  // The showcase stands on the cabinet: it has no floor of its own.
   delete counter.elements[1].faces.down;
   counter.render_type = "minecraft:translucent";
   write(`assets/${ID}/models/block/duty_free_counter.json`, counter);
@@ -6643,9 +5699,6 @@ const DUTY_FREE_LANG = {
   "subtitles.skyliners.space_helmet_breath": "Helmet air hisses",
 };
 
-// The cabin controls: modules of the centre console, drawn facing north, their top showing the setting. The cabin
-// lights' dimmer: bright, dim or night, its knob turned to match. The window shades' control: open or closed, its
-// toggle pushed away when they are closed.
 {
   const textures = (name) => ({ panel: `${ID}:block/${name}`, knob: `${ID}:block/thrust_lever_knob`, dark: `${ID}:block/thrust_lever_handle` });
   for (const level of ["bright", "dim", "night"]) {
@@ -6674,8 +5727,6 @@ const DUTY_FREE_LANG = {
   }
 }
 
-// The cabin window with its shade up or down, on its own or joined to the windows above and below it into one tall
-// window; its plain blockstate, from the cubes above, gives way to one for them all.
 const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", false, true], ["_middle", true, true]];
 {
   const variants = {};
@@ -6692,9 +5743,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   }
   write(`assets/${ID}/blockstates/cabin_window.json`, { variants });
 }
-// The same window cut to the hull's curve, every pane of it baked for every shape by the "shell" loader, with the
-// flat window's textures; with its shade down, its outside shows the shade behind its glass. It gives back a cabin
-// window.
 {
   const variants = {};
   for (const [joins, up, down] of WINDOW_JOINS) {
@@ -6716,25 +5764,9 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   });
   cubes.cabin_window_shell = null;
 }
-// The rocket's oval window (see OvalWindowBlock): each block of it at each step of its dimming, the inner half of its
-// block, its glass a dome over the oval in a steel collar and a recess lined with steel, baked by the mod's own
-// "oval_window" loader (see OvalWindowModel), its frame and its edges the cover's undoped weave, tinted in the ship's
-// livery as the cover is, and inside the wall round the oval the weave too or, in a room finished its own way, that
-// room's wall. Every block takes its share of the glass from one texture over the whole window. Each model is NeoForge's
-// composite of two parts: the glass, drawn translucent, and the rest cut out, so the clear hole in the inner face, cut
-// out, never hides the steel behind it as a translucent face would wherever it is drawn first. Modelled looking north,
-// turned for the other ways. A piece of hers gives back glass. Set into a wall by hand (wall=matched), both its parts
-// are marked as set by hand: it fills its whole block, its frame on the block's outer side and its glass standing out
-// of it, and its frame looks like the wall beside it (see OvalWindowWall), keeping the weave where no wall is found;
-// the whole window, taken away, gives back the window itself from the middle of its bottom row. Set by hand into an
-// opening too small for hers, it is a smaller window, a block of its own (see below). In the hand: its icon.
-// The porthole (see PortholeBlock), a block across and round, is drawn by the same loader at its own size (the
-// model's "window"), always as one set by hand, and lying flat as the oval window does; it gives itself back.
 {
   const variants = {};
   const edge = `${ID}:block/zeppelin_skin`;
-  // A window block's model: its glass and the rest, from its textures, the wall round its oval inside tinted or not,
-  // at the size named (the rocket's window's if none).
   const ovalWindowModel = (column, row, { glass, ...rest }, insideTint, setByHand = false, window = undefined) => ({
     loader: "neoforge:composite",
     textures: { particle: glass },
@@ -6768,7 +5800,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
         for (const [facing, y] of Object.entries(yRot)) {
           variants[`column=${column},dim=${dim},facing=${facing},row=${row},wall=matched`] = { model: `${ID}:block/${name}_matched`, y };
         }
-        // In a room finished its own way, the wall round the oval inside is that room's, untinted.
         for (const finish of WINDOW_FINISHES) {
           write(`assets/${ID}/models/block/${name}_${finish}.json`, ovalWindowModel(column, row, {
             glass, frame: `${ID}:block/oval_window_${column}_${row}_frame`, inside: `${ID}:block/oval_window_${column}_${row}_inside_${finish}`,
@@ -6782,8 +5813,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
     }
   }
   write(`assets/${ID}/blockstates/oval_window.json`, { variants });
-  // Lying flat in a floor or a roof (see FlatOvalWindowBlock), the same pieces as set into a wall by hand, turned to
-  // look up or down, their top row along the way given.
   const flatVariants = {};
   for (let column = 0; column < 3; column++) {
     for (let row = 0; row < 4; row++) {
@@ -6823,12 +5852,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   });
   write(`assets/${ID}/models/item/oval_window.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/oval_window` } });
   cubes.oval_window = null;
-  // The oval window set by hand at its smaller sizes, where an opening or a hole has no room for hers (see
-  // SmallOvalWindowBlock and FlatSmallOvalWindowBlock): each state a piece one of its windows really has, numbered by
-  // size as they are tried (kept in step with OvalWindowBlock.Span), then column by column from the left as seen from
-  // outside and down each column from the top, as SmallOvalWindowBlock.PIECES numbers them; each piece at each step of
-  // its dimming with models of its own, named by the size's blocks. Each gives back the Oval Window from the middle of
-  // its bottom row.
   const SMALLER_SPANS = [[3, 3], [2, 4], [2, 3], [3, 2], [1, 4], [2, 2], [1, 3], [3, 1], [1, 2], [2, 1]];
   const smallerPieces = SMALLER_SPANS.flatMap(([columns, rows]) => Array.from({ length: columns * rows },
     (_, i) => ({ columns, rows, column: Math.floor(i / rows), row: i % rows })));
@@ -6892,12 +5915,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   write(`assets/${ID}/models/item/porthole.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/porthole` } });
   cubes.porthole = null;
 }
-// The rocket's lift (see LiftMachineBlockEntity). Its machine: a steel housing over the shaft. Its landing doors: a
-// pane of smoked glass in a steel frame across the middle of the doorway, a block wide and two tall; open, it has slid
-// aside into the shaft's wall by the doorway, so it is drawn reaching into the next block. Its picture boards: the slim
-// screen of the camera display and the livery selector, a block wide and two tall, its renderer drawing the floors. The
-// floor laid under its car at a landing is not drawn, so its model has nothing in it but the glass's crumbs for its
-// particles, and only the lift lays it, so it has no item and gives nothing back; the rest give themselves back.
 {
   write(`assets/${ID}/models/block/lift_machine.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/lift_machine` } });
   write(`assets/${ID}/blockstates/lift_machine.json`, { variants: { "": { model: `${ID}:block/lift_machine` } } });
@@ -6927,8 +5944,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
       }
     }
   }
-  // While a door slides, its block entity's renderer draws the pane on its way (see LiftDoorRenderer), and its block
-  // is drawn empty.
   write(`assets/${ID}/models/block/lift_door_sliding.json`, { textures: { particle: `${ID}:block/lift_door_lower` } });
   write(`assets/${ID}/blockstates/lift_door.json`, { variants });
   tallItem("lift_door", "lift_door_lower", "lift_door_upper");
@@ -6942,20 +5957,9 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   write(`assets/${ID}/models/item/lift_board.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/lift_board` } });
   dropsFrom("lift_board", { part: "0" });
   cubes.lift_board = null;
-  // The call button beside each landing's doors (see LiftCallButtonBlock), its cap showing a lift's arrows up and down.
   litButton("lift_call_button");
 }
 
-// The rocket's LED strips (see LedStripBlock): a thin bar along each side of its block that her skin stands on, lying
-// on the floor or fixed under the ceiling, its faces glowing whatever the light around and tinted in its story's colour
-// (see the client's LedLights); one model for each, drawn along the north side and turned for the others, the bars of
-// a strip along two sides meeting in its corner. Its bar is whole, its back and the face it lies on too: where the
-// skin beside it is glass, as round the freighter's cockpit, it is seen from behind and below, and a bar left open
-// there shows as a hollow line. Those two faces go unseen against a full block, so they are left out there. The panel
-// by each story's lift door and the console in her cockpit are slim screens of dark glass that their renderers draw
-// over (see LedPanelRenderer and LedConsoleRenderer), so in the hand each is a picture of its own, as the strip is,
-// which is lit only by its tint. All of them give themselves back; fitted into her, so breakable, and light as the
-// rest of her is (see FITTINGS).
 {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const face = (uv, cullface) => ({ texture: "#strip", uv, tintindex: 0, ...lit, ...(cullface ? { cullface } : {}) });
@@ -6982,8 +5986,6 @@ const WINDOW_JOINS = [["", false, false], ["_bottom", true, false], ["_top", fal
   write(`assets/${ID}/models/item/led_strip.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/led_strip` } });
   dropsItself("led_strip");
   cubes.led_strip = null;
-  // A strip is a thin bar of LEDs, next to nothing beside her skin: it weighs a twentieth of a block, overriding the
-  // airframe's quarter (sable:super_light), so her many hundreds of strips hardly add to her weight.
   write(`data/${ID}/physics_block_properties/led_strip.json`, {
     priority: 1004,
     selector: `${ID}:led_strip`,
@@ -7006,15 +6008,6 @@ function ledStripFittings() {
   return ["led_strip", "led_strip_line", "led_panel", "led_console"];
 }
 
-// An LED strip as a player lays it (see LedStripLineBlock and StripPath): a thin glowing bar lying on a face of its
-// block through the face's middle, joining the strips beside it as train track does. Each path through its block, out
-// at two ends, each lying on a face at the middle of one of its edges, is the bars from the middle of each face it lies
-// on out to its ends, and on two faces to the edge they share; numbered in the block state as StripPath numbers them:
-// every end by face and then edge in Minecraft's order of directions, and every pair that makes a path, by its first
-// end and then its second. One model for each bar, and one for each short piece past an end filling the corner where a
-// strip goes on round the outside of a block, which WRAP_FIRST and WRAP_SECOND turn on. The faces all take the same
-// bright middle of the strip's texture, so bars meeting at a block's middle or a corner show as one; the face against
-// what it lies on is left out where a full block hides it. Broken, it gives an LED strip back.
 function ledStripLine(lit) {
   const DIRECTIONS = ["down", "up", "north", "south", "west", "east"];
   const AXIS = { down: 1, up: 1, north: 2, south: 2, west: 0, east: 0 };
@@ -7028,8 +6021,6 @@ function ledStripLine(lit) {
   ends.forEach((one, i) => ends.slice(i + 1).forEach((other) => makesPath(one, other) && paths.push([one, other])));
   const arms = ([one, other]) => one.face === other.face ? [one, other]
     : [one, { face: one.face, edge: other.face }, { face: other.face, edge: one.face }, other];
-  // A bar lying on a face from its middle out to the edge toward a side, or the piece past that edge, as
-  // LedStripLineBlock.arm draws it.
   const box = ({ face, edge }, past) => {
     const from = [8 - BAR / 2, 8 - BAR / 2, 8 - BAR / 2];
     const to = [8 + BAR / 2, 8 + BAR / 2, 8 + BAR / 2];
@@ -7078,10 +6069,6 @@ function ledStripLine(lit) {
   cubes.led_strip_line = null;
 }
 
-// The window dimmer by each of the rocket's lift doors (see WindowDimmerBlock): the LED panel's slim screen of dark
-// glass, its model and all, its four oval windows drawn by its renderer (see WindowDimmerRenderer), so in the hand it
-// is a picture of its own. It gives itself back; fitted into her, so breakable, and light as the rest of her is (see
-// FITTINGS).
 wideScreen("window_dimmer", "led_panel");
 function windowDimmerFittings() {
   return ["window_dimmer"];
@@ -7090,8 +6077,6 @@ function windowDimmerLang() {
   return { "block.skyliners.window_dimmer": "Window Dimmer" };
 }
 
-// The invisible limit of the rocket's planetarium (see DomeLimitBlock): no model of its own to draw, and next to no
-// weight, overriding the airframe's quarter as a strip does.
 write(`assets/${ID}/blockstates/dome_limit.json`, { variants: { "": { model: `${ID}:block/dome_limit` } } });
 write(`assets/${ID}/models/block/dome_limit.json`, { textures: { particle: `${ID}:block/zeppelin_skin` } });
 cubes.dome_limit = null;
@@ -7100,8 +6085,6 @@ write(`data/${ID}/physics_block_properties/dome_limit.json`, {
   selector: `${ID}:dome_limit`,
   properties: { "sable:mass": 0.05 },
 });
-// The freighter's canopy lining (see CanopyLiningBlock): no model of its own to draw, its renderer drawing the canopy's
-// inside, and next to no weight, as the dome's limit.
 write(`assets/${ID}/blockstates/canopy_lining.json`, {
   variants: Object.fromEntries(Object.keys(yRot).map((facing) => [`facing=${facing}`, { model: `${ID}:block/canopy_lining` }])),
 });
@@ -7122,17 +6105,10 @@ function ledStripLang() {
   };
 }
 
-// The rocket's space posters and the fleet's paintings (see SpacePosterBlock), each so many blocks wide and tall, as
-// SpacePoster has them. Each block of a poster is a sheet of board a pixel thick, a quarter pixel clear of the back of
-// its block, its piece of the picture on its front and plain board behind it and round its edges, drawn evenly lit
-// whichever way it faces.
-// Modelled facing north, turned for the other ways; a state past the edge of its poster, which nothing places, shows
-// the poster's nearest piece.
 const SPACE_POSTERS = {
   black_hole: [4, 3], solar_system: [5, 2], quasar: [3, 4], earthrise: [4, 3],
   airliner: [5, 3], zeppelin: [5, 3], rocket: [5, 3], freighter: [5, 3],
 };
-// Those that are the fleet's paintings, and the item that puts each picture up, named for what it is.
 const FLEET_PAINTINGS = new Set(["airliner", "zeppelin", "rocket", "freighter"]);
 const spacePosterItem = (poster) => `${poster}_${FLEET_PAINTINGS.has(poster) ? "painting" : "poster"}`;
 {
@@ -7175,8 +6151,6 @@ const spacePosterItem = (poster) => `${poster}_${FLEET_PAINTINGS.has(poster) ? "
   }
   write(`assets/${ID}/blockstates/space_poster.json`, { variants });
   cubes.space_poster = null;
-  // Each poster rolled up, to put up by hand (see SpacePosterItem), its icon its own picture; a poster taken down gives
-  // it back from its top left piece alone, so once whatever piece is broken.
   for (const poster of Object.keys(SPACE_POSTERS)) {
     const item = spacePosterItem(poster);
     write(`assets/${ID}/models/item/${item}.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/${item}` } });
@@ -7196,8 +6170,6 @@ const spacePosterItem = (poster) => `${poster}_${FLEET_PAINTINGS.has(poster) ? "
     random_sequence: `${ID}:blocks/space_poster`,
   });
 }
-// The posters and paintings are hung on a ship rather than built into her: light like the rest, but no part of her
-// frame, and breakable.
 function spacePosterFittings() {
   return ["space_poster"];
 }
@@ -7215,30 +6187,10 @@ function spacePosterLang() {
   };
 }
 
-// What each of the rocket's rooms hangs on the outside of her lift shaft (see ShaftDecorBlock and RocketShaftDecor),
-// each piece drawn facing north, the shaft's glass behind it to the south, and turned for the other ways; nothing of it
-// comes nearer the glass than a quarter pixel, so the two are never drawn in one plane. A piece of a pair, as the
-// right-hand curtain is, is the left-hand one turned over. The observation deck's curtains: falls of velvet, a shallow
-// hollow across their width and the crests of their folds standing out from it, gathered toward the corner girder
-// they hang before, narrowing to a gold rope a third of the way up with a tassel hanging from it and flaring again to
-// a hem on the floor; over each a box-pleated pelmet with its gold braid and fringe, a gold rosette at its outer end;
-// and between them, over the glass, the valance's swags, each dipping across its block, fringed in gold along their
-// hems. The boards (the entry's departures, lit; the cargo bay's load chart; the
-// mess's chalkboard; the lab's whiteboard): their picture on a panel against the glass and their frame's rim round
-// the board's edge, the chalkboard with a ledge of oak and its chalk and eraser, the whiteboard with a tray of
-// aluminium and its markers and eraser. The cargo bay's rubber guards, an angle of them round each corner girder, the
-// right-hand one reaching round the corner to meet the left-hand one of the next face, a dark cap on top. The fairy
-// lights: their wire dipping across each block from hooks on the girders, warm bulbs under it and strands of them
-// hanging down into the row under it, each its own length. The ivy: two layers of leaves, a pixel apart. The life
-// ring: red and white quarters round its hole, its grab line along the red, on a chrome hook through it. The neon:
-// a tube a pixel and a half off the glass, black clips holding it and black caps at its ends where its cable goes into
-// the glass. All of it is fitted into the rocket rather than built into her (see shaftDecorFittings); broken, a piece
-// gives itself back as it was, but the plain curtain piece its item places, so those stack.
 {
   const block = (name) => `${ID}:block/${name}`;
   const ALONGS = ["outer_left", "left", "middle", "right", "outer_right"];
   const ROWS = ["bottom", "lower", "middle", "upper", "top"];
-  // How far back toward the glass a piece reaches, in pixels.
   const BACK = 15.75;
   const glow = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const decorModel = (name, textures, elements, cutout = false) => write(`assets/${ID}/models/block/shaft_decor_${name}.json`, {
@@ -7248,7 +6200,6 @@ function spacePosterLang() {
     textures: { particle: Object.values(textures)[0], ...textures },
     elements,
   });
-  // A part turned over left to right: the model's east side its west, and a patch given of its texture turned over too.
   const mirrored = (element) => ({
     ...element,
     from: [16 - element.to[0], element.from[1], element.from[2]],
@@ -7259,24 +6210,18 @@ function spacePosterLang() {
       return [turned, flipped];
     })),
   });
-  // A small part every face of which shows the same patch of its texture, so a bulb or a wire looks the same from all
-  // round, and glowing if asked.
   const tiny = (from, to, texture, uv, lit = false) => ({
     from, to, ...(lit ? { shade: false } : {}),
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((side) => [side, { texture, uv, ...(lit ? glow : {}) }])),
   });
 
-  // The observation deck's curtains and valance.
   {
     const textures = {
       velvet: block("shaft_decor_velvet"), crest: block("shaft_decor_velvet_crest"), valance: block("shaft_decor_valance"),
       swag: block("shaft_decor_swag"), gold: block("shaft_decor_gold"), fringe: block("shaft_decor_fringe"),
     };
-    // How far out from the glass a fall's hollow and its folds' crests stand, in pixels from the block's front.
     const HOLLOW = 14;
     const CREST = 12.5;
-    // A fall of curtain between two rows, so many pixels wide from the girder's side (the model's east, the viewer's
-    // left), so much further out than its folds stand: its hollow across it, and a crest two pixels wide every four.
     const fall = (y0, y1, width, out = 0) => {
       const parts = [furniture([16 - width, y0, HOLLOW - out], [16, y1, BACK], "#velvet")];
       for (let x = 14; x + 2 > 16 - width; x -= 4) {
@@ -7286,7 +6231,6 @@ function spacePosterLang() {
       }
       return parts;
     };
-    // A curtain's bands from the bottom up, each its rows and how wide it hangs, and how much further out it stands.
     const bands = (list) => list.flatMap(([y0, y1, width, out]) => fall(y0, y1, width, out));
     const TIE = 6;
     const curtain = {
@@ -7311,8 +6255,6 @@ function spacePosterLang() {
       decorModel(`observation_left_${row}`, textures, parts, true);
       decorModel(`observation_right_${row}`, textures, parts.map(mirrored), true);
     }
-    // The swag's hem, step by step across its block: from and to, and how low it hangs, at the block's edges level with
-    // the bottom of the fringe under the pelmets beside it.
     const SWAG = [[0, 1.5, 11], [1.5, 3.5, 9.5], [3.5, 5.5, 7.5], [5.5, 10.5, 6], [10.5, 12.5, 7.5], [12.5, 14.5, 9.5], [14.5, 16, 11]];
     decorModel("observation_swag", textures, [
       furniture([0, 11, 10.5], [16, 16, BACK], "#valance"),
@@ -7321,7 +6263,6 @@ function spacePosterLang() {
     ], true);
   }
 
-  // The boards, each piece of one its picture's block on a panel and its frame's rim along the board's edge.
   const BOARDS = {
     entry: { frame: "shaft_decor_casing", lit: true, ledge: [] },
     cargo: { frame: "shaft_decor_hazard", lit: false, ledge: [] },
@@ -7337,7 +6278,6 @@ function spacePosterLang() {
       tiny([4, 1, 12.25], [9, 2.5, 14], "#ledge", [8, 8, 12, 12]),
     ] },
   };
-  // Which ledge parts go on which piece of the bottom row: the chalk and the eraser, or the markers and the eraser.
   const LEDGES = { mess: { left: [], middle: [1], right: [2] }, lab: { left: [3], middle: [], right: [1, 2] } };
   for (const [kind, { frame, lit, ledge }] of Object.entries(BOARDS)) {
     for (const along of ["left", "middle", "right"]) {
@@ -7361,9 +6301,6 @@ function spacePosterLang() {
     }
   }
 
-  // The cargo bay's corner guards: an angle of striped rubber before the girder's outer half, from the floor up to
-  // their top under a dark cap, the right-hand one reaching round the corner; the stripes run on from one row to the
-  // next and down the corner.
   for (const [side, x0, x1] of [["left", 9, 16], ["right", -2, 7]]) {
     for (const [row, top] of [["bottom", 16], ["top", 10]]) {
       const v0 = 16 - top;
@@ -7379,12 +6316,8 @@ function spacePosterLang() {
     }
   }
 
-  // The patches of the fairy lights' textures their parts show: the wire's dark green, and a bulb's warm middle.
   const WIRE = [0, 0, 1, 1];
   const LIGHT = [6, 6, 8, 8];
-  // The bunk room's fairy lights: the wire's height at each pixel across its block, dipping between the hooks at its
-  // edges; where its bulbs hang from it; and the strands hanging from it in each block, where across and how far down
-  // they reach in pixels, their bulbs every few pixels and one at the end.
   {
     const wire = (x) => 10.5 + 3.5 * ((x - 8) / 8) ** 2;
     const BULBS = [2, 6, 10, 14];
@@ -7423,8 +6356,6 @@ function spacePosterLang() {
     }
   }
 
-  // The greenhouse's ivy: its leaves and stems on a plane a quarter pixel off the glass and more leaves on another a
-  // pixel in front of it, both seen from behind as well; the right-hand column the left one turned over.
   {
     const plane = (z, texture, flipped) => {
       const uv = flipped ? [16, 0, 0, 16] : [0, 0, 16, 16];
@@ -7443,7 +6374,6 @@ function spacePosterLang() {
     }
   }
 
-  // The pool's life ring, its quarters and grab line the same on its stand (below) as on its hook.
   const RING_TEXTURES = { red: block("shaft_decor_ring_red"), white: block("shaft_decor_ring_white"), hook: block("lavatory_basin_chrome") };
   const RING = [
     furniture([5.5, 11.5, 13.5], [10.5, 14.5, 15.25], "#red"),
@@ -7463,8 +6393,6 @@ function spacePosterLang() {
     furniture([7.25, 11, 12.5], [8.75, 12.5, 13.25], "#hook"),
   ]);
 
-  // The club's neon tubes, a pink one and a cyan one: a middle row's tube with a clip round it halfway up, and its
-  // ends, where the tube stops at a cap whose cable runs back into the glass.
   for (const colour of ["pink", "cyan"]) {
     const textures = { tube: block(`neon_${colour}`), holder: block("neon_backer") };
     const tube = (y0, y1) => furniture([7, y0, 12], [9, y1, 14], "#tube", {}, true);
@@ -7477,28 +6405,12 @@ function spacePosterLang() {
     decorModel(`club_${colour}_top`, textures, [tube(0, 13.5), ...cap(13.5, 15)]);
   }
 
-  // Each room's own small decoration, whole in one block, for where a piece of one several blocks wide would make no
-  // sense: standing on a floor (its model's name ending in _floor) or hung under a ceiling (_ceiling), drawn facing
-  // north, toward whoever put it up, with what holds it there. The departures board: a screen in its graphite casing,
-  // its small picture lit behind a bezel, on a chrome pole from a weighted foot; or hung on two chrome rods and lit on
-  // both sides, the other two destinations on its back. The mess's menu: an A-frame sandwich board, its two oak frames
-  // leaning together and held apart by a steel stay either side, the burger chalked on both; or a board in an oak
-  // frame hung on two small chains, the noodles on both its sides. The bunk room's fairy lights: strands of warm bulbs
-  // hanging from two wires clipped under the ceiling. The greenhouse's ivy: heaped in a terracotta pot and trailing
-  // over its rim down its sides; or a mat of it clinging under the ceiling, its garlands trailing down from it. The
-  // pool's life ring, a quarter smaller, on a chrome hook from a chrome post on its foot plate. The club's neon: two
-  // tubes standing on black stands, the pink one taller; or hung level on black wires, the pink over the cyan. The
-  // lab's whiteboard: a mobile one, between two aluminium uprights on castored feet, its marker tray along its foot,
-  // its back wiped clean.
   {
-    // A flat picture of a cutout texture, seen from both sides: standing across x or across z, or lying level.
     const sheet = (from, to, texture, uv, rotation) => ({
       from, to, ...(rotation ? { rotation } : {}),
       faces: Object.fromEntries((from[0] === to[0] ? ["east", "west"] : from[2] === to[2] ? ["north", "south"] : ["up", "down"])
         .map((side) => [side, { texture, uv }])),
     });
-    // A part turned half round about the block's upright middle, as the back of something is its front seen from
-    // behind: its north face its south and its east its west, leaning the other way; its top and underside as before.
     const AROUND = { north: "south", south: "north", east: "west", west: "east", up: "up", down: "down" };
     const turned = (element) => ({
       ...element,
@@ -7508,7 +6420,6 @@ function spacePosterLang() {
         origin: [16 - element.rotation.origin[0], element.rotation.origin[1], 16 - element.rotation.origin[2]] } } : {}),
       faces: Object.fromEntries(Object.entries(element.faces).map(([side, face]) => [AROUND[side], face])),
     });
-    // A length of the game's chain at half its size, hanging at a place between two heights, its two strips crossed.
     const chain = (x, z, low, high) => [
       { from: [x - 0.75, low, z], to: [x + 0.75, high, z], rotation: { angle: 45, axis: "y", origin: [x, 8, z] },
         faces: Object.fromEntries(["north", "south"].map((side) => [side, { texture: "#chain", uv: [0, 0, 3, 2 * (high - low)] }])) },
@@ -7516,11 +6427,8 @@ function spacePosterLang() {
         faces: Object.fromEntries(["east", "west"].map((side) => [side, { texture: "#chain", uv: [3, 0, 6, 2 * (high - low)] }])) },
     ];
     const lit = (uv) => ({ texture: "#picture", uv, ...glow });
-    // A patch of the neon's black holder clear of the grey screws at its corners, for small black parts.
     const BLACK = [4, 4, 8, 8];
 
-    // The departures board's screen, its foot at a height: its casing, ten pixels tall, and the picture behind the
-    // bezel of its front and, if asked, of its back.
     const SCREEN = 10;
     const bezel = (foot, z0, z1) => [
       furniture([1, foot + SCREEN - 1, z0], [15, foot + SCREEN, z1], "#frame"),
@@ -7547,8 +6455,6 @@ function spacePosterLang() {
       ...[4, 12].flatMap((x) => [furniture([x - 0.5, 13, 7.5], [x + 0.5, 15.5, 8.5], "#chrome"), furniture([x - 1, 15.5, 7], [x + 1, 16, 9], "#chrome")]),
     ]);
 
-    // The sandwich board's front frame, leaning out at its foot from the top, where its back frame meets it: its two
-    // legs and its rails, the chalkboard set back between them; and the steel stays from one frame to the other.
     const LEAN = { angle: 22.5, axis: "x", origin: [8, 15, 8] };
     const sandwich = [
       furniture([2, -1.2, 6.75], [3, 15, 8], "#frame"),
@@ -7573,8 +6479,6 @@ function spacePosterLang() {
       ...[4, 12].flatMap((x) => [tiny([x - 0.5, 13, 7.75], [x + 0.5, 13.5, 8.25], "#steel", [0, 0, 2, 2]), ...chain(x, 8, 13.5, 16)]),
     ], true);
 
-    // The fairy lights under a ceiling: along each wire, how far back it runs and where across its strands hang and
-    // how far down, in pixels; how high the wires' underside is, and how far apart the bulbs hang down a strand.
     const WIRES = [[5.5, [[3, 8], [8, 13], [13, 10]]], [10.5, [[5.5, 11], [10.5, 6]]]];
     const UNDER = 15.25;
     const APART = 4;
@@ -7593,14 +6497,8 @@ function spacePosterLang() {
       ...strands.flatMap(([x, length]) => strand(x, z, length)),
     ]));
 
-    // The ivy in its pot: the pot, narrowing to its foot, its rim round the soil; the leaves heaped over the soil, two
-    // pictures crossed and another a pixel out from one of them; and down each side from the rim a strand trailing
-    // over it, leaves along it.
     const heap = block("shaft_decor_ivy_column_middle");
     const CROSSED = { angle: 45, axis: "y", origin: [8, 8, 8] };
-    // Down each side of the pot, which strands trail and from how far across their picture the patch shown starts,
-    // where a strand runs down it, a quarter pixel out from the rim, eight pixels wide and reaching nearly to the
-    // floor.
     const DRAPES = { north: ["left", 0], south: ["middle", 3], west: ["right", 3], east: ["right", 8] };
     const drape = (side, along, u) => {
       const [from, to] = {
@@ -7627,8 +6525,6 @@ function spacePosterLang() {
       sheet([2, 6.5, 7], [14, 13, 7], "#heapFront", [2, 5, 14, 11.5], CROSSED),
       ...Object.entries(DRAPES).map(([side, [along, u]]) => drape(side, along, u)),
     ], true);
-    // The ivy under a ceiling: a mat of its leaves a quarter pixel under it, and two garlands hanging from it, crossed
-    // through the block's middle, their trailing stems along the ceiling and their strands hanging down.
     decorModel("greenhouse_ceiling", {
       heap, middle: block("shaft_decor_ivy_garland_middle"), left: block("shaft_decor_ivy_garland_left"),
     }, [
@@ -7637,8 +6533,6 @@ function spacePosterLang() {
       sheet([8, 3, 1], [8, 16, 15], "#left", [1, 3, 15, 16]),
     ], true);
 
-    // The life ring on its stand: the ring a quarter smaller, its middle nine pixels up, hung in front of the post; the
-    // post on its foot plate, capped, and the hook out from it through the ring's hole, turned up in front of it.
     const onStand = ([x, y, z]) => [2 + 0.75 * x, 3 + 0.75 * y, 0.75 * z - 1.6875];
     decorModel("pool_floor", RING_TEXTURES, [
       ...RING.map((part) => ({ ...part, from: onStand(part.from), to: onStand(part.to) })),
@@ -7649,9 +6543,6 @@ function spacePosterLang() {
       furniture([7.5, 11.625, 7.75], [8.5, 12.625, 8.25], "#hook"),
     ]);
 
-    // The neon standing: a tube on its stand, its middle at a place on the floor, so many pixels tall over the stand's
-    // collar, capped. Hung: a tube level along the block at a height and a place across it, in a cap at each end, and a
-    // wire up from each cap to a clip on the ceiling.
     const neon = { pink: block("neon_pink"), cyan: block("neon_cyan"), holder: block("neon_backer") };
     const standing = (tube, x, z, tall) => [
       furniture([x - 2.5, 0, z - 2.5], [x + 2.5, 1, z + 2.5], "#holder"),
@@ -7670,9 +6561,6 @@ function spacePosterLang() {
     decorModel("club_floor", neon, [...standing("#pink", 5, 6, 11.5), ...standing("#cyan", 11, 10.5, 8)]);
     decorModel("club_ceiling", neon, [...hanging("#pink", 9, 5), ...hanging("#cyan", 5, 11)]);
 
-    // The mobile whiteboard: the board in its aluminium frame, its picture on its front and its back wiped clean; each
-    // upright with its black pivot knob, its foot and the black castors under it; the bar between the uprights, and
-    // the tray along the board's foot with a red marker, a blue one and the eraser on it.
     decorModel("lab_floor", {
       picture: block("shaft_decor_lab_small"), frame: block("shaft_decor_aluminium"), ledge: block("shaft_decor_markers"), black: block("neon_backer"),
     }, [
@@ -7695,8 +6583,6 @@ function spacePosterLang() {
     ]);
   }
 
-  // Which model each piece is, by its room, where across the face it is and its row; a state nothing places shows the
-  // nearest piece of its room's that is.
   const side = (along) => (along.endsWith("left") ? "left" : "right");
   const inner = (along) => along.replace("outer_", "");
   const outer = (along) => along.startsWith("outer_");
@@ -7714,9 +6600,6 @@ function spacePosterLang() {
     lab: (along, row) => `lab_${inner(along)}_${high(row)}`,
     observation: (along, row) => (outer(along) ? `observation_${side(along)}_${row}` : "observation_swag"),
   };
-  // Which rooms have a small decoration of their own standing on a floor and hung under a ceiling (see
-  // ShaftDecorBlock's STANDING and HUNG), the same whatever piece it is; a room with none for a mount shows its middle
-  // piece there, as nothing puts it up so.
   const SMALL = { floor: ["entry", "mess", "greenhouse", "pool", "club", "lab"], ceiling: ["entry", "mess", "bunks", "greenhouse", "club"] };
   write(`assets/${ID}/blockstates/shaft_decor.json`, {
     variants: Object.fromEntries([
@@ -7750,8 +6633,6 @@ function spacePosterLang() {
   });
   cubes.shaft_decor = null;
 }
-// The shaft's decorations are hung on the rocket rather than built into her: light like the rest, but no part of her
-// frame, and breakable.
 function shaftDecorFittings() {
   return ["shaft_decor"];
 }
@@ -7761,14 +6642,6 @@ function shaftDecorLang() {
   };
 }
 
-// The rocket's snack machine in her cafeteria (see SnackMachineBlock), two blocks tall, drawn facing north: a
-// midnight-blue cabinet a pixel in from its sides and back, the front of its upper block crowned with its orange badge,
-// a chrome kick plate along its foot. Its showcase of snacks, lit, runs down from the upper block into the lower,
-// with the control column beside it on the right as one faces it: the lamp and the keypad above, the card reader
-// below; under the showcase, the flap a snack drops into, lit green with the packet in it once one has. The lamp's
-// colour is the step it is at: cyan ready, blinking amber while the spiral turns, green with a snack in the flap. One
-// model for each block and step (the lower block shows only whether a snack waits), turned for each facing. Its lower
-// block gives it back.
 {
   const block = (name) => `${ID}:block/${name}`;
   const cabinet = { side: block("snack_machine_side"), top: block("snack_machine_top"), trim: block("snack_machine_trim"), particle: block("snack_machine_side") };
@@ -7807,12 +6680,9 @@ function shaftDecorLang() {
   dropsFrom("snack_machine", { half: "lower" });
   cubes.snack_machine = null;
 }
-// The snack machine is fitted into the rocket rather than built into her: light like the rest, but no part of her
-// frame, and breakable.
 function snackMachineFittings() {
   return ["snack_machine"];
 }
-// The whirr of its spiral turning and the clunk of a snack dropping into its flap (see tools/generate_sounds.mjs).
 function snackMachineSounds() {
   return Object.fromEntries(["snack_machine_whirr", "snack_machine_clunk"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
@@ -7824,14 +6694,6 @@ function snackMachineLang() {
     "subtitles.skyliners.snack_machine_clunk": "Snack drops",
   };
 }
-// The rocket's rover bay (see RoverHatchBlock and RoverPanelBlock). Its door's parts are drawn only by the bay's
-// renderer (see RoverBayRenderer), door, platform, boom and all, so their model is only a particle texture. Its panel
-// is a board two sixteenths thick at the back of its block, as the skywriting board is, its face in the colour of how
-// the bay stands. Only the blueprint places them, so neither has an item or drops anything, and both are part of her
-// frame, which only a wrench takes apart, as her other controls are. The invisible plates the folded-down door is
-// walked on (see RoverPlatformBlock) only give the particles feet kick up off its deck; the bay lays and takes them up,
-// so they have no item and drop nothing, light as the rest of her but no part of her frame (see roverFittings). The
-// rover's remote: its antenna's tip lit green once it is paired (see RoverClient).
 {
   write(`assets/${ID}/blockstates/rover_hatch.json`, { variants: { "": { model: `${ID}:block/rover_hatch` } } });
   write(`assets/${ID}/models/block/rover_hatch.json`, { textures: { particle: `${ID}:block/airframe_panel` } });
@@ -7868,7 +6730,6 @@ function snackMachineLang() {
 function roverFittings() {
   return ["rover_platform"];
 }
-/** The rover's motor, its beeps on and off, its horn and the warning near the edge of its range. */
 function roverSounds() {
   return Object.fromEntries(["rover_motor", "rover_start", "rover_stop", "rover_horn", "rover_range"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
@@ -7904,17 +6765,6 @@ function roverLang() {
   };
 }
 
-// The rocket's lab (see RocketLab). The glass of her tardigrade's tank (see HabitatGlassBlock): a pane a pixel thick on
-// each side of its block that looks out of the tank, drawn along the north side and turned for the others, so a block
-// at a corner has two; on its lowest row moss over the floor of its block and a steel kerb along the pane's foot, on
-// its highest a soft light along the pane's top, inside. Its feeding hatch: a pane with a steel-framed opening in its
-// middle and a steel flap over it, slid aside when open. The instruments, each modelled facing north: a microscope in
-// white enamel on a charcoal foot, its eyepieces tilted up toward whoever uses it and its stage lit from under; a rack
-// of five vials, their liquids glowing; a scan screen on a stand; and the vitals screen, a panel of the tank's wall,
-// beating, asleep beating slowly under a moon, or, curled up, still. The tank's floor patches lie on the floor as a
-// carpet does: the pool, rippling water over gravel; the pebbles, smooth stones in moss. All give themselves back, the
-// instruments, the patches and the glass keeping their kind or row, as picking them does; the glass and the hatch are
-// built into her, the rest fitted (see labFittings).
 {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const pane = { texture: "#glass" };
@@ -7967,8 +6817,6 @@ function roverLang() {
   cubes.habitat_hatch = null;
 
   const instrument = { white: `${ID}:block/lab_white`, dark: `${ID}:block/lab_dark`, chrome: `${ID}:block/lab_chrome`, particle: `${ID}:block/lab_white` };
-  // Its foot, its arm and head, its stage, the objective under the head, the focus knobs, the lamp under the stage, and
-  // the eyepieces tilted up toward its front.
   const microscope = boxes(instrument, [
     [[4.5, 0, 5], [11.5, 1, 13], "#dark"],
     [[7, 1, 10.5], [9, 10, 12.5], "#white"],
@@ -8010,8 +6858,6 @@ function roverLang() {
   write(`assets/${ID}/models/block/lab_vitals_dormant.json`, screen("vitals", "lab_screen_dormant"));
   write(`assets/${ID}/models/block/lab_vitals_asleep.json`, screen("vitals", "lab_screen_asleep"));
   write(`assets/${ID}/models/block/lab_vitals_away.json`, screen("vitals", "lab_screen_away"));
-  // The vitals screen with stars streaming past while it is away, else curled up still, else asleep slow, else beating;
-  // every other instrument as it is.
   const instrumentModel = (kind, dormant, asleep, away = false) => {
     if (kind !== "vitals") return `lab_${kind}`;
     if (away) return "lab_vitals_away";
@@ -8028,7 +6874,6 @@ function roverLang() {
     }
   }
   write(`assets/${ID}/blockstates/lab_instrument.json`, { variants });
-  // In the Java enum's order (see keptLooks).
   keptLooks("lab_instrument", { kind: ["microscope", "samples", "scan", "vitals", "specimens"] },
     (kind) => `${ID}:block/${instrumentModel(kind, false, false)}`, ["microscope"]);
   dropsKeeping("lab_instrument", "kind", "microscope");
@@ -8056,14 +6901,9 @@ function roverLang() {
   cubes.habitat_floor = null;
 }
 foodLabModels();
-// The lab's instruments and its tank's floor patches are fitted into the rocket rather than built into her: light like
-// the rest, but no part of her frame, and breakable.
 function labFittings() {
   return ["lab_instrument", "habitat_floor"];
 }
-// The rocket's dome (see RocketDome): the orrery's mount, a brass rose against her skin at the tip of her nose, a boss
-// under it for the rod; the rest of the orrery, its rod, its sun and its planets, is drawn by its block entity from a
-// sheet of its own (see OrreryRenderer), so in the hand it is a picture of its own. It gives itself back.
 {
   const brass = "#brass";
   write(`assets/${ID}/models/block/orrery.json`, {
@@ -8076,20 +6916,16 @@ function labFittings() {
   dropsItself("orrery");
   cubes.orrery = null;
 }
-// The orrery is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function domeFittings() {
   return ["orrery"];
 }
 function domeLang() {
   return { "block.skyliners.orrery": "Orrery" };
 }
-// Her tardigrade's purr, soft and low now and then, the bloop as it curls up into its tun, its snore asleep, its slurp
-// sucking in what is thrown into its tank and its burp after, and its jump through the spore drive and its return.
 function labSounds() {
   return Object.fromEntries(["tardigrade_mrrp", "tardigrade_bloop", "tardigrade_snore", "tardigrade_slurp", "tardigrade_burp", "tardigrade_jump",
     "tardigrade_return"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// Her greenhouse's air and the bee buzzing past, her pool's water and its bigger slaps (see RoomAmbience).
 function roomSounds() {
   return Object.fromEntries(["greenhouse_air", "greenhouse_bee", "pool_water", "pool_slap"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
@@ -8101,22 +6937,11 @@ function roomLang() {
     "subtitles.skyliners.pool_slap": "Water slaps",
   };
 }
-// Her greenhouse (see RocketGreenhouse): its raised beds, a block of soil in a frame of spruce boards that runs round
-// the outside of beds standing together (see GardenBedBlock), the soil dry or wet, a board on each side no bed joins
-// and a post at each corner where two such sides meet; the grow lights hung over them, a slim dark bar with a strip of
-// LEDs underneath glowing magenta (see GrowLightBlock); the sprinklers in them, a brass head on a copper riser in a box
-// of boards over gravel, the head popped up on a taller riser while it sprays, its arm drawn turning with the jet (see
-// SprinklerBlock and SprinklerRenderer); and
-// the irrigation valve, a copper standpipe on its flange, a tap at its front over a sight glass, dark, or lit blue while
-// the water is on, and on top a red hand wheel, turned an eighth while it is (see IrrigationValveBlock). All are fitted,
-// so breakable, and each gives itself back.
 {
   const planks = "minecraft:block/spruce_planks";
   const brass = `${ID}:block/zeppelin_brass`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const soil = { from: [0, 0, 0], to: [16, 15, 16], faces: { up: { texture: "#top" }, down: { texture: "#dirt", cullface: "down" } } };
-  // Its corner posts rise past its block, so it is drawn without ambient occlusion, or aboard anything assembled they
-  // draw black. A multipart block takes that from its first model, the soil, so each of its models says so.
   for (const moist of [false, true]) {
     write(`assets/${ID}/models/block/garden_bed_soil${moist ? "_moist" : ""}.json`, {
       parent: "minecraft:block/block",
@@ -8129,8 +6954,6 @@ function roomLang() {
     .map((face) => [face, { texture: face === "up" || face === "down" ? "#end" : "#post" }])) });
   const bedTextures = { board: planks, post: "minecraft:block/stripped_spruce_log", end: "minecraft:block/stripped_spruce_log_top", particle: planks };
   write(`assets/${ID}/models/block/garden_bed_board.json`, { parent: "minecraft:block/block", ambientocclusion: false, textures: bedTextures, elements: [solid([0, 0, 0], [16, 16, 2], "#board")] });
-  // The corner post stands proud of the boards it meets by a twentieth of a pixel, so its sides and theirs never lie in
-  // one plane, flickering through each other.
   const PROUD = 0.05;
   write(`assets/${ID}/models/block/garden_bed_post.json`, {
     parent: "minecraft:block/block", ambientocclusion: false, textures: bedTextures, elements: [post([-PROUD, 0, -PROUD], [3 + PROUD, 17, 3 + PROUD])],
@@ -8177,8 +7000,6 @@ function roomLang() {
   ];
   for (const spraying of [false, true]) {
     const riser = spraying ? 19 : 12;
-    // No smooth lighting: a part above its block, in a block that is solid to the touch, draws black with it aboard
-    // anything assembled.
     write(`assets/${ID}/models/block/sprinkler${spraying ? "_spraying" : ""}.json`, {
       parent: "minecraft:block/block",
       ambientocclusion: false,
@@ -8232,12 +7053,9 @@ function roomLang() {
 function greenhouseFittings() {
   return ["garden_bed", "grow_light", "sprinkler", "irrigation_valve"];
 }
-// The irrigation valve's wheel squeaking round and the water rushing up its pipe, and the sprinklers' hiss and tick.
 function greenhouseSounds() {
   return Object.fromEntries(["irrigation_valve", "sprinkler_spray"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// Spruce planks round dirt; a copper riser under a gold nugget in planks; a copper pipe under a red wheel; and glowstone
-// under an iron bar, magenta-tinted.
 function greenhouseRecipes() {
   shaped("garden_bed", ["P P", "PDP"], { P: "minecraft:spruce_planks", D: "minecraft:dirt" }, 2);
   shaped("sprinkler", [" N ", "PCP"], { N: "minecraft:gold_nugget", C: "minecraft:copper_ingot", P: "minecraft:spruce_planks" }, 2);
@@ -8273,19 +7091,6 @@ function labLang() {
   };
 }
 
-// The lab's food lab (see LabPlan). Its bioreactor, each half drawn facing north at each stage of growth (see
-// BioreactorBlock): a dark steel plinth with a panel on its front whose bars light one by one as the steak grows, a
-// vessel of pink broth glowing and bubbling over it, a white scaffold rod up its middle with the steak on it, from a
-// tuft at its foot to a mass filling the vessel, a steel pipe up its back, and over the broth a little clear headspace
-// under a steel cap and hub, a pipe stub on top for the ceiling's pipe to meet. The hydroponic rack: a chrome frame of
-// four shelves, open front and back, each a white trough of lettuce heads, basil or strawberry plants under a bar of
-// violet grow light, lit. The algae column: a glass tube of glowing green algae on a steel foot, bubbles rising, under a
-// chrome cap. The sample centrifuge: a white drum, its lid's round window over the rotor's coloured tubes, or a blur
-// while it spins, and on its front a dial and a lamp, green or amber. The partition: glass through the middle of its
-// block between steel mullions, its foot a kick plate, its middle row frosted at eye height, its top a head rail. The
-// pipe: a steel joint at its middle and an arm out to each way it runs. The lab instrument's specimen jars: three jars
-// on a tray, a tentacle, an eye and a sprouting potato, each in its own glowing liquid under a cork. And the steak, an
-// item as drawn.
 function foodLabModels() {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const face = (texture, extra = {}) => ({ texture, ...extra });
@@ -8296,8 +7101,6 @@ function foodLabModels() {
   const glassBox = (from, to, texture, faces) => ({ from, to, faces: Object.fromEntries(faces.map((side) => [side, face(texture)])) });
   const steel = { steel: `${ID}:block/lab_dark`, chrome: `${ID}:block/lab_chrome`, white: `${ID}:block/lab_white` };
 
-  // The steak on its rod at each stage: none, a tuft at the rod's foot, half grown, and filling the vessel into the
-  // upper half, rounded over its top.
   const lowerMeat = [[], [[6, 3, 6], [10, 6.5, 10]], [[5, 3, 5], [11, 12, 11]], [[4, 3, 4], [12, 16, 12]]];
   const upperMeat = [[], [], [], [[4, 0, 4], [12, 7, 12], [5, 7, 5], [11, 8.5, 11]]];
   const meat = (boxes) => {
@@ -8343,7 +7146,6 @@ function foodLabModels() {
   dropsFrom("bioreactor", { half: "lower" });
   cubes.bioreactor = null;
 
-  // A shelf of the rack: its plate, its trough, and what grows in it under a bar of grow light so far over it.
   const cross = (x, y, z, width, height, texture) => [45, -45].map((angle) => ({
     from: [x - width / 2, y, z], to: [x + width / 2, y + height, z], shade: false,
     rotation: { angle, axis: "y", origin: [x, y, z] },
@@ -8441,7 +7243,6 @@ function foodLabModels() {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => Object.keys(partition).map((row) =>
       [`facing=${facing},row=${row}`, { model: `${ID}:block/lab_partition_${row}`, y }]))),
   });
-  // In the Java enum's order (see keptLooks).
   keptLooks("lab_partition", { row: ["bottom", "middle", "top"] }, (row) => `${ID}:block/lab_partition_${row}`, ["middle"]);
   dropsKeeping("lab_partition", "row", "middle");
   cubes.lab_partition = null;
@@ -8460,7 +7261,6 @@ function foodLabModels() {
   dropsItself("lab_pipe");
   cubes.lab_pipe = null;
 
-  // The specimen jars: each its liquid, its cork and what floats in it.
   const jar = (from, to, liquid, contents) => [
     { from, to, shade: false, faces: Object.fromEntries(["north", "south", "east", "west", "up"].map((side) => [side, face(liquid, lit)])) },
     solid([from[0] - 0.25, to[1], from[2] - 0.25], [to[0] + 0.25, to[1] + 1, to[2] + 0.25], "#cork"),
@@ -8486,12 +7286,9 @@ function foodLabModels() {
 
   write(`assets/${ID}/models/item/lab_grown_steak.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/lab_grown_steak` } });
 }
-// The food lab's machines and fittings are fitted into the rocket rather than built into her: light like the rest, but
-// no part of her frame, and breakable.
 function foodLabFittings() {
   return ["bioreactor", "hydroponic_rack", "algae_column", "sample_centrifuge", "lab_partition", "lab_pipe"];
 }
-// The bioreactor's cap hissing open on a harvest, and the centrifuge's whir and the ding as it stops.
 function foodLabSounds() {
   return Object.fromEntries(["bioreactor_harvest", "centrifuge_spin", "centrifuge_ding"].map((name) =>
     [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
@@ -8512,19 +7309,8 @@ function foodLabLang() {
   };
 }
 
-// The rocket's rooms' furniture (see RocketRoom), each drawn facing north. The shelf unit (see ShelfUnitBlock): a steel
-// plinth, birch end panels and two birch shelves under a birch top, open front and back, and what each room keeps on
-// it: the entry's boots in pairs under a pair of white helmets, gold visors to the front; the bunk room's books, tall
-// and short, one leaning, under a row more and a potted fern; the mess's jars of tomatoes, honey, pickles and plum jam
-// with white labels; the pool's fat rolled towels and a pile of folded ones; and the cargo bay's red toolbox and yellow
-// case under a coil of cable and spray cans. The pallet rack (see PalletRackBlock): blue uprights at its corners,
-// orange beams front and back at its foot under a pine pallet, and its load on the pallet: taped cardboard boxes, a
-// blue drum and a yellow one, two wooden crates one on the other, or nothing. Both are placed only by the blueprint, so
-// they have no items and give nothing back (see rocketRoomFittings).
 function rocketRoomFurniture() {
   const block = (name) => `${ID}:block/${name}`;
-  // A box of a model, every face showing the texture given: its front (north) face the patch of it given, if any, and its
-  // other faces the patch given for them, or else the front's; turned about an axis if a rotation is given.
   const part = (from, to, texture, front, sides = front, rotation = undefined) => ({
     from, to, ...(rotation ? { rotation } : {}),
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => {
@@ -8540,19 +7326,13 @@ function rocketRoomFurniture() {
     part([1, 8, 3.5], [15, 9, 12.5], "#wood"),
     part([1, 15, 3], [15, 16, 13], "#wood"),
   ];
-  // Something kept on a shelf: across from and to, up from and how tall, deep from and to, and the patches of the kind's
-  // texture its front and its other faces show (see rocketRoomTextures); the lower shelf's top is at 2 and the upper's
-  // at 9.
   const goods = (x0, x1, y0, height, z0, z1, front, sides = front, rotation = undefined) =>
     part([x0, y0, z0], [x1, y0 + height, z1], "#goods", front, sides, rotation);
   const LOW = 2;
   const HIGH = 9;
-  // The boots' shafts over their feet, a charcoal pair and a white pair; the helmets' fronts, their sides plain white.
   const boot = (x, z, shaft, foot) => [goods(x, x + 2.5, LOW, 1.5, z, z + 5.5, foot), goods(x, x + 2.5, LOW + 1.5, 3.5, z + 3, z + 5.5, shaft)];
   const helmet = [8, 0, 13.5, 5];
   const helmetSide = [14, 0, 16, 2];
-  // A fat rolled towel lying from front to back, its spiral end to the front, the rest of it its colour's terry with a
-  // stripe; and a folded one, its fold to the front.
   const ROLL = 4.5;
   const roll = (x, y, z0, z1, colour) => goods(x, x + ROLL, y, ROLL, z0, z1, [5 * colour, 0, 5 * colour + 5, 5], [5 * colour, 10, 5 * colour + 5, 15]);
   const folded = (y, z0, z1, colour) => goods(10, 14.5, y, 1.5, z0, z1, [5 * colour, 6, 5 * colour + 5, 8]);
@@ -8602,7 +7382,6 @@ function rocketRoomFurniture() {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => Object.keys(kinds).map((kind) =>
       [`facing=${facing},kind=${kind}`, { model: `${ID}:block/shelf_unit_${kind}`, y }]))),
   });
-  // In the Java enum's order (see keptLooks).
   keptLooks("shelf_unit", { kind: ["boots", "books", "jars", "towels", "tools"] }, (kind) => `${ID}:block/shelf_unit_${kind}`, ["books"]);
   dropsKeeping("shelf_unit", "kind", "books");
   cubes.shelf_unit = null;
@@ -8640,8 +7419,6 @@ function rocketRoomFurniture() {
   cubes.pallet_rack = null;
 }
 rocketRoomFurniture();
-// The rocket's rooms' furniture is fitted into her rather than built into her: light like the rest, but no part of
-// her frame, and breakable.
 function rocketRoomFittings() {
   return ["shelf_unit", "pallet_rack"];
 }
@@ -8652,10 +7429,6 @@ function rocketRoomLang() {
   };
 }
 
-// The rocket's airlock panel (see AirlockPanelBlock), drawn facing north: a steel foot and post under its head, the
-// head tilted back so its screen looks up at whoever stands at it, the screen glowing whatever the light around, its
-// picture the middle band of its texture, twice as wide as it is tall; one model for each way the airlock stands, its
-// screen's picture showing it (see airlockPanelTextures).
 function airlockPanel() {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const tilt = { angle: 22.5, axis: "x", origin: [8, 9, 10] };
@@ -8678,11 +7451,9 @@ function airlockPanel() {
   cubes.airlock_panel = null;
 }
 airlockPanel();
-// The panel is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function airlockPanelFittings() {
   return ["airlock_panel"];
 }
-// Its cycle, the latches' clunk and the air's hiss, and the chime as it clears (see tools/generate_sounds.mjs).
 function airlockPanelSounds() {
   return Object.fromEntries(["airlock_cycle", "airlock_clear"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
@@ -8693,9 +7464,6 @@ function airlockPanelLang() {
     "subtitles.skyliners.airlock_clear": "Airlock chimes clear",
   };
 }
-// The blocks of the rocket's front doorway where her sliding airlock doors close (see AirlockDoorBlock): drawn whole
-// by her stairs button's renderer (see RocketStairsRenderer), so the model only gives the particles, in her steel.
-// Placed only by her blueprint, so no item and no loot; part of her hull, in its tags (see cubes).
 write(`assets/${ID}/blockstates/airlock_door.json`, { variants: { "": { model: `${ID}:block/airlock_door` } } });
 write(`assets/${ID}/models/block/airlock_door.json`, { textures: { particle: `${ID}:block/airlock_casing` } });
 cubes.airlock_door = null;
@@ -8705,17 +7473,10 @@ function airlockDoorLang() {
   };
 }
 
-// The cargo bay's parcel scanner (see ParcelScannerBlock), drawn facing north: a graphite cabinet as high as a table,
-// its screen on its front, a conveyor belt for its top and a hazard-striped gantry over the belt, its posts just outside
-// the block either side so a crate on the belt stands between them; the screen and the lamps glow whatever the light
-// around: one under the gantry's bar and a strip down each post, front, back and outside, which still shows with a crate
-// standing on the belt and hiding the bar's. One model for each step of a scan, its screen's picture and its lamps'
-// colour showing it; while it scans, a curtain of red laser light hangs from the bar to the belt.
 function parcelScanner() {
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const block = (name) => `${ID}:block/${name}`;
   const glowing = (faces) => Object.fromEntries(faces.map((face) => [face, { texture: "#lamp", ...lit }]));
-  // A post's lamp strips, either side of it from across to across: on its front and its back, and on its outside.
   const strips = (x0, x1, outside, outsideX) => [
     { from: [x0, 15, 6.9], to: [x1, 27, 7], shade: false, faces: glowing(["north"]) },
     { from: [x0, 15, 9], to: [x1, 27, 9.1], shade: false, faces: glowing(["south"]) },
@@ -8749,35 +7510,26 @@ function parcelScanner() {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => ["ready", "scanning", "packed", "empty"].map((scan) =>
       [`facing=${facing},scan=${scan}`, { model: `${ID}:block/parcel_scanner_${scan}`, y }]))),
   });
-  // Its gantry stands over the top of its block, so it is shown as something two blocks tall is.
   write(`assets/${ID}/models/item/parcel_scanner.json`, { parent: `${ID}:block/parcel_scanner_ready`, display: TALL_ITEM_DISPLAY });
   dropsItself("parcel_scanner");
   cubes.parcel_scanner = null;
 }
 parcelScanner();
-// The scanner is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function parcelScannerFittings() {
   return ["parcel_scanner"];
 }
-// Its whirr as it scans, its bright double beep for a packed crate and its low buzz for anything else.
 function parcelScannerSounds() {
   return Object.fromEntries(["scanner_sweep", "scanner_pass", "scanner_fail"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// The galley's fridge (see GalleyFridgeBlock), drawn facing north: a stainless body as high as a worktop, its door on
-// its front with a steel handle and a blue light by it. Open, the door has swung out a quarter turn on its hinge at the
-// left as seen from the front, showing the bins and bottles on its inside, and the body is a lit cavity: white walls,
-// two glass shelves and what is kept on them, each thing a patch of the food sheet (see galleyFridgeTextures).
 function galleyFridge() {
   const block = (name) => `${ID}:block/${name}`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
   const textures = { steel: block("fridge_steel"), door: block("fridge_door"), inside: block("fridge_inside"), food: block("fridge_food"),
     bins: block("fridge_door_inside"), particle: block("fridge_steel") };
-  // Something kept in the fridge, its box and the patch of the food sheet every face of it shows, lit with the inside.
   const food = (from, to, u, v) => ({ from, to, shade: false,
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, { texture: "#food", uv: [u, v, u + 4, v + 4], ...lit }])) });
   const glowing = (from, to, texture, faces) => ({ from, to, shade: false,
     faces: Object.fromEntries(faces.map((face) => [face, { texture, ...lit }])) });
-  // A box of steel whose face toward the inside, the way given, is the lit inside's.
   const wall = (from, to, inward) => {
     const box = solid(from, to, "#steel");
     box.faces[inward] = { texture: "#inside", ...lit };
@@ -8813,11 +7565,9 @@ function galleyFridge() {
   cubes.galley_fridge = null;
 }
 galleyFridge();
-// The fridge is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function galleyFridgeFittings() {
   return ["galley_fridge"];
 }
-// Its door's pop as its seal lets go, with the hum of its cooling swelling behind it, and its soft thud shut.
 function galleyFridgeSounds() {
   return Object.fromEntries(["fridge_open", "fridge_close"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
@@ -8829,13 +7579,9 @@ function galleyFridgeLang() {
     "subtitles.skyliners.fridge_close": "Fridge shuts",
   };
 }
-// The pool's wave machine (see WaveMachineBlock): a chrome foot, a white post and head, a ring round the head's top and a
-// big blue button in it, a wave drawn on the button. Idle, the button stands proud and the ring is a soft blue; running,
-// the button is pressed down, both glowing whatever the light around, the wave on it rolling.
 function waveMachine() {
   const block = (name) => `${ID}:block/${name}`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
-  // A box every face of which shows the texture given, glowing where it runs.
   const part = (from, to, texture, glowing) => ({ from, to, ...(glowing ? { shade: false } : {}),
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) => [face, { texture, ...(glowing ? lit : {}) }])) });
   for (const running of [false, true]) {
@@ -8860,11 +7606,9 @@ function waveMachine() {
   cubes.wave_machine = null;
 }
 waveMachine();
-// The wave machine is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function waveMachineFittings() {
   return ["wave_machine"];
 }
-// Its pumps starting with a rising whine and the waves washing through the channel (see tools/generate_sounds.mjs).
 function waveMachineSounds() {
   return { wave_surge: { subtitle: `subtitles.${ID}.wave_surge`, sounds: [{ name: `${ID}:wave_surge` }] } };
 }
@@ -8874,10 +7618,6 @@ function waveMachineLang() {
     "subtitles.skyliners.wave_surge": "Waves surge",
   };
 }
-// The club's fog machine (see FogMachineBlock), drawn facing north: a black flight case on the floor, a handle on its
-// top and a little light by it, and a chrome nozzle out of its front. One model for each way it stands: its light green
-// ready, white as it pumps, its nozzle's mouth glowing too, and amber as it heats up; the light glows whatever the light
-// around.
 function fogMachine() {
   const block = (name) => `${ID}:block/${name}`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
@@ -8906,11 +7646,9 @@ function fogMachine() {
   cubes.fog_machine = null;
 }
 fogMachine();
-// The fog machine is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function fogMachineFittings() {
   return ["fog_machine"];
 }
-// Its hiss as it pumps fog, its pump sputtering under it (see tools/generate_sounds.mjs).
 function fogMachineSounds() {
   return { fog_hiss: { subtitle: `subtitles.${ID}.fog_hiss`, sounds: [{ name: `${ID}:fog_hiss` }] } };
 }
@@ -8921,21 +7659,8 @@ function fogMachineLang() {
   };
 }
 
-// The club's bar (see DrinkTapBlock, NeonSignBlock and CocktailTableBlock), drawn facing north. The drink tap: a chrome
-// drip tray, its grate over it, and a chrome column on a foot plate, a little badge on its front, under a head across
-// the top of it, three spouts reaching forward out of the head over the tray; on each spout a chrome ferrule, a tall
-// neon handle, pink, cyan or lime, and a white knob, both glowing whatever the light around. One model for each way it
-// stands: its handles upright, or one of them pulled, tipped down toward whoever pulls it, and a stream of Star Fizz
-// glowing from its spout down to the grate. The neon signs: a black backing board against the back of the block and
-// the tubes of the picture standing half a pixel off it, a pixel thick, one box for each run of tube of a colour; lit,
-// the tubes glow in their colours, and off they are dark glass. The cocktail table: a round foot, a chrome pole up to
-// a plate under the top, a ring of LED light glowing under the rim, and the round top of dark glass.
-//
-// The neon signs' pictures (see NeonSignBlock.Design), a character to a pixel of the sign as seen from in front, its
-// top row first: a dot where there is no tube, a letter the colour of the tube there (see NEON_COLOURS).
 const NEON_COLOURS = { c: "cyan", g: "lime", p: "pink", r: "red", v: "violet", a: "amber", y: "yellow", w: "white" };
 const NEON_SIGNS = {
-  // A martini glass, an olive on a pick in it, the red of its pimento at its middle.
   cocktail: [
     "................",
     ".............p..",
@@ -8954,7 +7679,6 @@ const NEON_SIGNS = {
     "....ccccccc.....",
     "................",
   ],
-  // Two quavers beamed together, pink, their round heads violet.
   note: [
     "................",
     "................",
@@ -8973,7 +7697,6 @@ const NEON_SIGNS = {
     "................",
     "................",
   ],
-  // A planet, amber, tilted in its cyan ring, the ring passing in front of it and round behind it; a star either side.
   planet: [
     "................",
     "..y.............",
@@ -8992,7 +7715,6 @@ const NEON_SIGNS = {
     ".............y..",
     "................",
   ],
-  // A rocket, white, its porthole cyan and its fins red, an amber and yellow flame under it.
   rocket: [
     "................",
     ".......ww.......",
@@ -9011,7 +7733,6 @@ const NEON_SIGNS = {
     ".......aa.......",
     "................",
   ],
-  // A pair of lips, red, a pink line between them.
   lips: [
     "................",
     "................",
@@ -9030,7 +7751,6 @@ const NEON_SIGNS = {
     "................",
     "................",
   ],
-  // A lightning bolt, yellow.
   bolt: [
     "................",
     "........yyyyyy..",
@@ -9050,8 +7770,6 @@ const NEON_SIGNS = {
     "................",
   ],
 };
-// The boxes a picture's tubes are drawn with: from each pixel of tube not drawn yet, a run of its colour to the right,
-// carried on down the rows under it for as long as they have the same run.
 function neonTubes(rows) {
   const drawn = rows.map((row) => [...row].map((pixel) => pixel === "."));
   const tubes = [];
@@ -9060,8 +7778,6 @@ function neonTubes(rows) {
   }
   return tubes;
 }
-// The runs starting in a row of a picture, each marked drawn as it is found: its colour's letter, and its first and
-// last column and row.
 function neonRuns(rows, drawn, top) {
   const runs = [];
   for (let left = 0; left < rows[top].length; left++) {
@@ -9084,19 +7800,16 @@ function neonRun(rows, drawn, top, left) {
 }
 function clubBar() {
   const block = (name) => `${ID}:block/${name}`;
-  // Where each handle and its spout are across the tower, in pixels (DrinkTapBlock.Pour).
   const HANDLES = { pink: 4, cyan: 8, lime: 12 };
   const tap = {
     chrome: block("lavatory_basin_chrome"), grate: block("drink_tap_grate"), badge: block("drink_tap_badge"), knob: block("neon_white"),
     stream: block("star_fizz_stream"), ...Object.fromEntries(Object.keys(HANDLES).map((colour) => [colour, block(`neon_${colour}`)])),
     particle: block("lavatory_basin_chrome"),
   };
-  // A spout reaching forward out of the head, its nozzle pointing down over the tray (DrinkTapBlock.SPOUT_Z).
   const spout = (across) => [
     furniture([across - 0.5, 6.5, 3.5], [across + 0.5, 7.5, 7], "#chrome"),
     furniture([across - 0.5, 5.25, 3.5], [across + 0.5, 6.5, 4.5], "#chrome", { up: null }),
   ];
-  // A handle on its spout, upright, or pulled: tipped as far as a model can tip it, toward the front.
   const handle = (colour, across, pulled) => {
     const rotation = { origin: [across, 7.5, 6], axis: "x", angle: -45 };
     return [
@@ -9142,7 +7855,6 @@ function clubBar() {
         textures: { backer: block("neon_backer"), particle: block("neon_backer"), ...glass },
         elements: [
           furniture([0, 0, 15], [16, 16, 16], "#backer"),
-          // Seen from in front, from the north, the picture's left is the model's east.
           ...tubes.map(({ colour, left, right, top, bottom }) =>
             furniture([15 - right, 15 - bottom, 13.5], [16 - left, 16 - top, 14.5], `#${NEON_COLOURS[colour]}`, { south: null }, lit)),
         ],
@@ -9154,7 +7866,6 @@ function clubBar() {
       [`design=${design},facing=${facing},lit=${lit}`, { model: `${ID}:block/neon_sign_${design}${lit ? "" : "_off"}`, ...(y ? { y } : {}) }])))),
   });
   keptLooks("neon_sign", { design: Object.keys(NEON_SIGNS) }, (design) => `${ID}:block/neon_sign_${design}`, ["cocktail"]);
-  // Broken, a sign keeps its picture, as a planter keeps its plant; the martini glass is left off, so they stack.
   const signId = `${ID}:neon_sign`;
   write(`data/${ID}/loot_table/blocks/neon_sign.json`, {
     type: "minecraft:block",
@@ -9204,16 +7915,12 @@ function clubBar() {
   }
 }
 clubBar();
-// The club's bar is fitted into the rocket rather than built into her: light like the rest, but no part of her frame.
 function clubBarFittings() {
   return ["drink_tap", "neon_sign", "cocktail_table"];
 }
-// The tap's fizzy pour, and a neon sign's transformer clinking and its tubes buzzing on, or dying away (see
-// tools/generate_sounds.mjs).
 function clubBarSounds() {
   return Object.fromEntries(["tap_pour", "neon_on", "neon_off"].map((name) => [name, { subtitle: `subtitles.${ID}.${name}`, sounds: [{ name: `${ID}:${name}` }] }]));
 }
-// The three neon colours of the tap's handles over iron; glowstone in glass round a dye; black glass on an iron pole.
 function clubBarRecipes() {
   shaped("drink_tap", ["PCL", "III"], { P: "minecraft:pink_dye", C: "minecraft:cyan_dye", L: "minecraft:lime_dye", I: "minecraft:iron_ingot" }, 1);
   shaped("neon_sign", ["GLG", "GDG"], { G: "minecraft:glass_pane", L: "minecraft:glowstone_dust", D: "minecraft:magenta_dye" }, 2);
@@ -9239,8 +7946,6 @@ function parcelScannerLang() {
   };
 }
 
-// Room dividers, and the exit signs over the doors between the rooms: fitted into the cabin, so breakable, and no
-// part of the hull (see FITTINGS).
 const ROOM_DIVIDERS = ["cabin_curtain", "cabin_partition", "cabin_arch", "exit_sign"];
 const ROOM_DIVIDER_LANG = {
   "block.skyliners.cabin_curtain": "Cabin Curtain",
@@ -9248,15 +7953,8 @@ const ROOM_DIVIDER_LANG = {
   "block.skyliners.cabin_arch": "Cabin Arch",
   "block.skyliners.exit_sign": "Exit Sign",
 };
-// The cabin curtain, drawn facing north (see CurtainBlock), one model for each way it can be drawn and joined; the
-// colour is not in it, the client tints the cloth. Shut, four pleats of cloth a pixel and a half thick, standing
-// alternately forward and back of the middle so the folds are deep; no faces between pieces one above another, and
-// the lowest piece's cloth stops a pixel off the floor on its darker hem. Open, the cloth is gathered at whichever end
-// the curtain stops (left is west), a bunch of folds a quarter of the block wide, its lowest piece tied back with a
-// brass band; pieces in the middle show nothing. The topmost pieces carry the steel rail with a ring at each pleat.
 {
   const all = ["north", "south", "east", "west", "up", "down"];
-  // A box whose faces show the parts of their texture over them, as a full block's would; cloth takes the dye's tint.
   const box = (from, to, texture, tinted, skip = []) => {
     const [x0, y0, z0] = from;
     const [x1, y1, z1] = to;
@@ -9269,9 +7967,6 @@ const ROOM_DIVIDER_LANG = {
       .map((face) => [face, { texture, uv: uv[face], ...(tinted ? { tintindex: 0 } : {}) }]);
     return { from, to, faces: Object.fromEntries(faces) };
   };
-  // Pleats a pixel and a half thick, forward and back of the middle; the cloth's columns lit on the crests and shaded
-  // in the folds, so a pleat standing forward shows a crest to the front and a fold to the back, and one set back the
-  // other way round.
   const pleat = (k, bottom, top, skip) => {
     const forward = k % 2 === 0;
     const z = forward ? 6.75 : 7.75;
@@ -9283,7 +7978,6 @@ const ROOM_DIVIDER_LANG = {
     if (element.faces.south) element.faces.south.uv = forward ? fold : crest;
     return element;
   };
-  // An open curtain's bunch of folds at its west end; the east end's is the same mirrored.
   const FOLDS = [[0, 1.5, 6, 8.5], [1, 2.75, 7.5, 10], [2.25, 4, 6.25, 9], [3.5, 4.5, 7.25, 8.75]];
   const mirror = (x0, x1, east) => (east ? [16 - x1, 16 - x0] : [x0, x1]);
   const bunch = (east, bottom, top, skip) => FOLDS.map(([x0, x1, z0, z1]) => {
@@ -9335,8 +8029,6 @@ const ROOM_DIVIDER_LANG = {
   write(`assets/${ID}/blockstates/cabin_partition.json`, { variants: { "": { model: `${ID}:block/cabin_partition` } } });
   write(`assets/${ID}/models/block/cabin_partition.json`, { parent: "minecraft:block/cube_all", textures: { all: `${ID}:block/cabin_partition` } });
   write(`assets/${ID}/models/item/cabin_partition.json`, { parent: `${ID}:block/cabin_partition` });
-  // A curtain comes down in its colour, kept as the block state to hang it in (as picking one does, see
-  // CurtainBlock); white, the cloth's own, is left off, so white curtains stack with new ones.
   const curtain = `${ID}:cabin_curtain`;
   write(`data/${ID}/loot_table/blocks/cabin_curtain.json`, {
     type: "minecraft:block",
@@ -9360,49 +8052,25 @@ const ROOM_DIVIDER_LANG = {
     cubes[name] = null;
   }
 }
-// The cabin arch (see CabinArchBlock): each block of the bulkheads' archways that the curve or its white band passes
-// through, drawn facing north, out from the archway's middle to the north and the wall's faces east and west. The
-// archway is worked out a pixel at a time across the wall, from how far the pixel's middle is from the edge's middle
-// line (round the arch's middle over the opening's sides, straight out to the side below them): inside the radius it
-// is open; the first pixel out is the moulding's bead, flush with the wall's faces; the next its groove, set back half
-// a pixel into both; then white panelling out to BAND; then the bulkhead's own cream panels. That finds the blocks
-// the curve passes through, checked against CabinArchBlock.Part. The jamb, straight, is the pixels of each kind in it
-// merged into boxes, showing a face where a box meets the open archway or something set back further, and on every
-// side of the block it reaches, culled against whatever stands there, so a jamb standing free is closed (the jamb or
-// springer over or under it hides that face, see CabinArchBlock.skipRendering). The arch's pieces, and in the hand a
-// narrow archway whole as one goes up put down by hand, are drawn round by the mod's own "cabin_arch" loader, from the
-// same rings round the same curve (see CabinArchModel), so the arch's underside and its moulding follow the circle
-// instead of stepping round it a pixel at a time.
 {
-  // How far out from the opening's edge the white reaches, in pixels: CabinArchBlock.BAND.
   const BAND = 6;
-  // CabinArchBlock.Part: the jamb (the same for both sizes), then each size's arch blocks, by columns out from the
-  // middle and rows over the opening, the opening reaching that many blocks either side of the middle.
   const SPANS = { narrow: 1, wide: 2 };
   const PARTS = ["jamb", "narrow_1_1", "narrow_2_1", "narrow_0_2", "narrow_1_2", "narrow_2_2",
     "wide_2_1", "wide_3_1", "wide_2_2", "wide_3_2", "wide_0_3", "wide_1_3", "wide_2_3"];
-  // The arch's crowns, its pieces up the middle: the ones an archway put up whole comes down as.
   const CROWNS = PARTS.filter((part) => part.split("_")[1] === "0");
   const radius = (span) => 16 * span + 8;
   const rows = (span) => Math.ceil((radius(span) + BAND) / 16);
-  // What each kind of pixel is drawn as, from the opening out: the bead, the groove, the white panelling and the
-  // bulkhead's cream; and how far each is set back into both faces of the wall, in pixels.
   const KINDS = [
     { texture: "#trim", inset: 0 },
     { texture: "#groove", inset: 0.5 },
     { texture: "#arch", inset: 0 },
     { texture: "#wall", inset: 0 },
   ];
-  // The kind of the pixel u across from the opening's middle and v up from the top of its sides; null where it is open.
   const kindAt = (span, u, v) => {
     const out = (v >= 0 ? Math.hypot(u + 0.5, v + 0.5) : Math.abs(u + 0.5)) - radius(span);
     return out < 0 ? null : out < 1 ? 0 : out < 2 ? 1 : out < BAND ? 2 : 3;
   };
-  // Whether the face of a box of this kind against that pixel shows: against the open archway, or a kind set back
-  // further. The faces between kinds flush with each other are inside the wall.
   const shows = (kind, against) => against === null || KINDS[against].inset > KINDS[kind].inset;
-  // Boxes of the pixels of each kind in a stretch of the wall, width by height from its corner (u0, v0): each pixel
-  // row by row, as far along as the row runs on in the same kind, then as far up as the rows over it do the same.
   const merge = (span, u0, v0, width, height) => {
     const taken = new Set();
     const found = [];
@@ -9421,7 +8089,6 @@ const ROOM_DIVIDER_LANG = {
     }
     return found;
   };
-  // Whether any pixel along one side of a box shows its face: the pixels just past it, across or up the wall.
   const exposed = (span, u0, v0, box, side) => {
     const along = side === "out" || side === "in" ? box.h : box.w;
     return [...Array(along).keys()].some((k) => {
@@ -9431,10 +8098,7 @@ const ROOM_DIVIDER_LANG = {
       return shows(box.kind, kindAt(span, u0 + u, v0 + v));
     });
   };
-  // A face of a box, its texture over the part of it the box covers as a full block's would.
   const face = (texture, uv, cullface) => ({ texture, uv, ...(cullface ? { cullface } : {}) });
-  // A block's boxes as model elements, drawn facing north: across the wall (u) runs north, up it (v) up, and its
-  // faces are west and east, each set back by its kind's inset.
   const elements = (span, u0, v0) => merge(span, u0, v0, 16, 16).map((box) => {
     const { texture, inset } = KINDS[box.kind];
     const [x0, x1] = [inset, 16 - inset];
@@ -9454,7 +8118,6 @@ const ROOM_DIVIDER_LANG = {
     trim: `${ID}:block/cabin_arch_trim`, groove: `${ID}:block/cabin_arch_groove`, arch: `${ID}:block/cabin_arch`,
     wall: `${ID}:block/cabin_partition`, particle: `${ID}:block/cabin_arch`,
   };
-  // Every block of each size's archway, from its jambs up, that is neither open nor plain wall, checked against PARTS.
   const found = ["jamb"];
   for (const [size, span] of Object.entries(SPANS)) {
     for (let over = 1; over <= rows(span); over++) {
@@ -9466,7 +8129,6 @@ const ROOM_DIVIDER_LANG = {
     }
   }
   if (found.join() !== PARTS.join()) throw new Error(`cabin_arch: the curve passes through ${found}, CabinArchBlock.Part lists ${PARTS}`);
-  // The jamb is the column beside the opening, a row below its top, the same for both sizes.
   write(`assets/${ID}/models/block/cabin_arch_jamb.json`, { parent: "minecraft:block/block", textures, elements: elements(SPANS.narrow, radius(SPANS.narrow), -16) });
   for (const part of PARTS.filter((part) => part !== "jamb")) {
     write(`assets/${ID}/models/block/cabin_arch_${part}.json`, { loader: `${ID}:cabin_arch`, part, textures });
@@ -9475,8 +8137,6 @@ const ROOM_DIVIDER_LANG = {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => PARTS.map((part) =>
       [`facing=${facing},part=${part}`, { model: `${ID}:block/cabin_arch_${part}`, ...(y ? { y } : {}) }]))),
   });
-  // In the hand, a narrow archway whole as it goes up put down by hand, seen from the front: the wall shrunk to fit the
-  // block, each face in one flat colour of its texture (see CabinArchModel).
   write(`assets/${ID}/models/item/cabin_arch.json`, {
     parent: "minecraft:block/block", loader: `${ID}:cabin_arch`, span: SPANS.narrow, textures,
     display: {
@@ -9488,9 +8148,6 @@ const ROOM_DIVIDER_LANG = {
       firstperson_lefthand: { rotation: [0, 225, 0], translation: [0, 0, 0], scale: [0.4, 0.4, 0.4] },
     },
   });
-  // A piece standing alone, as the airliner's do, comes down as itself, kept as the block state to put it down as (as
-  // picking one does, see CabinArchBlock). An archway put up whole comes down whole, as the one Cabin Arch it went up
-  // from, which only its crown gives back, so taking it down never gives back more than went into it.
   const arch = `${ID}:cabin_arch`;
   const whole = (value) => ({ condition: "minecraft:block_state_property", block: arch, properties: { whole: value } });
   write(`data/${ID}/loot_table/blocks/cabin_arch.json`, {
@@ -9514,15 +8171,10 @@ const ROOM_DIVIDER_LANG = {
     random_sequence: `${ID}:blocks/cabin_arch`,
   });
 }
-// The exit sign (see ExitSignBlock), drawn facing north, glowing whatever the light around: on a wall a thin plate
-// with its back to it. Under a ceiling, the sign lit on both faces across the middle of the block, hung on two short
-// brushed steel rods as the overhead WC sign is; on the floor, the same sign on a short steel post standing in a
-// steel base, a collar where the post meets each. Off the wall the picture is pinned to its place on the texture.
 {
   const sign = { face: `${ID}:block/exit_sign`, casing: `${ID}:block/cabin_partition`, particle: `${ID}:block/exit_sign` };
   write(`assets/${ID}/models/block/exit_sign.json`, boxes(sign, [[[1, 4, 14.5], [15, 12, 16], { north: "#face", all: "#casing" }, true]]));
   const textures = { ...sign, rod: `${ID}:block/bulkhead_sign_bezel`, steel: `${ID}:block/cabin_rail_steel` };
-  // The sign lit on both faces, its bottom at the height given, eight pixels tall as on a wall.
   const bothFaces = (bottom) => {
     const face = { texture: "#face", uv: [1, 4, 15, 12] };
     return furniture([1, bottom, 7.25], [15, bottom + 8, 8.75], "#casing", { north: face, south: face }, true);
@@ -9547,13 +8199,7 @@ const ROOM_DIVIDER_LANG = {
   write(`assets/${ID}/models/item/exit_sign.json`, { parent: `${ID}:block/exit_sign` });
 }
 
-// The bulkhead sign (see BulkheadSignBlock), drawn facing north, one model for each picture: a whole block of the
-// partition's cream panelling, and on its north face the lightbox, a brushed steel bezel round the block's edge standing
-// three quarters of a pixel proud, and inside it, half a pixel back from the bezel's lip, the printed picture, glowing
-// whatever the light around. In the hand, the first picture. Taken down, a sign keeps its picture, the first left off.
 const BULKHEAD_SIGN_PICTURES = ["seat", "drop", "ball", "cup", "lavatory"];
-// A lightbox set into the bulkhead, its picture the texture given, drawn facing north: the bulkhead signs' and the WC
-// sign's.
 function bulkheadLightbox(name, picture) {
   const block = (texture) => `${ID}:block/${texture}`;
   const bezel = (from, to) => solid(from, to, "#bezel");
@@ -9603,11 +8249,9 @@ function bulkheadLightbox(name, picture) {
   });
   cubes.bulkhead_sign = null;
 }
-// The sign is fitted into the bulkheads as they are: breakable, and no part of the airframe.
 function bulkheadSignFittings() {
   return ["bulkhead_sign"];
 }
-// A partition with a pane of glass over glowstone for its lightbox.
 function bulkheadSignRecipes() {
   shaped("bulkhead_sign", ["G", "L", "P"], { G: "minecraft:glass_pane", L: "minecraft:glowstone_dust", P: `${ID}:cabin_partition` }, 1);
 }
@@ -9617,20 +8261,10 @@ function bulkheadSignLang() {
   };
 }
 
-// The WC signs (see WcSignBlock and OverheadWcSignBlock). The one over a WC's door: the bulkhead's lightbox, its toilet
-// lit green while the WC is free and red while it is taken. The overhead one, drawn facing north: a slim off-white
-// lightbox three pixels deep, its back against the south side of the block, or hung in the block's middle on two
-// brushed steel rods from the block over it, or standing in the block's middle, two pixels higher and its housing
-// textured as it is hanging, on two short posts of the rods' steel where its rods would be, each in a steel foot, a
-// low bar between the feet; on its face, inside a pixel of the housing all round, the arrow and the toilet glowing
-// whatever the light around, a quarter of a pixel proud. In the hand, each as it is when its WC is free, the
-// overhead one pointing straight on. Taken down, the overhead sign keeps its arrow, the first left off.
 const WC_SIGN_ARROWS = ["ahead", "left", "right", "down", "none"];
 {
   const block = (name) => `${ID}:block/${name}`;
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
-  // How the overhead sign is put up, as its HANGING and STANDING say: its models' names, where its lightbox is and
-  // what holds it there.
   const mounts = {
     wall: { suffix: "", front: 13, lift: 0, holder: [] },
     hanging: {
@@ -9653,8 +8287,6 @@ const WC_SIGN_ARROWS = ["ahead", "left", "right", "down", "none"];
     bulkheadLightbox(`wc_sign${state}`, `wc_sign${state}`);
     for (const arrow of WC_SIGN_ARROWS) {
       for (const [mount, { suffix, front, lift, holder }] of Object.entries(mounts)) {
-        // The lightbox's depth behind its front face; raised, its sides show the rows of its housing they show
-        // unraised.
         const back = front + 3;
         const sides = { north: [0, 2, 16, 14], south: [0, 2, 16, 14], east: [16 - back, 2, 16 - front, 14], west: [front, 2, back, 14] };
         const housing = {
@@ -9684,7 +8316,6 @@ const WC_SIGN_ARROWS = ["ahead", "left", "right", "down", "none"];
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => [false, true].map((taken) =>
       [`facing=${facing},occupied=${taken}`, { model: `${ID}:block/wc_sign${taken ? "_occupied" : ""}`, ...(y ? { y } : {}) }]))),
   });
-  // A sign that hangs hangs, whatever STANDING says.
   const mountOf = (hanging, standing) => mounts[hanging ? "hanging" : standing ? "standing" : "wall"];
   write(`assets/${ID}/blockstates/overhead_wc_sign.json`, {
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => WC_SIGN_ARROWS.flatMap((arrow) =>
@@ -9715,11 +8346,9 @@ const WC_SIGN_ARROWS = ["ahead", "left", "right", "down", "none"];
   cubes.wc_sign = null;
   cubes.overhead_wc_sign = null;
 }
-// The WC signs are fitted into the cabin as the bulkhead signs are: breakable, and no part of the airframe.
 function wcSignFittings() {
   return ["wc_sign", "overhead_wc_sign"];
 }
-// The bulkhead sign's lightbox with a green and a red lamp in it; the overhead one a smaller lightbox on iron.
 function wcSignRecipes() {
   shaped("wc_sign", ["LGR", " D ", " P "], {
     L: "minecraft:lime_dye", G: "minecraft:glass_pane", R: "minecraft:red_dye", D: "minecraft:glowstone_dust", P: `${ID}:cabin_partition`,
@@ -9735,11 +8364,6 @@ function wcSignLang() {
   };
 }
 
-// The staircases between the decks: their fittings, recipes and names are in the functions below, which the shared
-// lists further down take in. The stair (see CabinStairsBlock), drawn climbing north: its two steps as its outline is,
-// each a carpeted tread over a white riser and white sides, and along each tread's front edge a brushed steel nosing
-// standing a quarter of a pixel proud of the tread and the riser. Turned over it is all white, a slab over the north
-// half. The landing: carpet on top, white panelling round it and under it. In the hand, the stair as vanilla's is held.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = {
@@ -9747,7 +8371,6 @@ function wcSignLang() {
     nosing: block("cabin_stairs_nosing"), particle: block("cabin_stairs_tread"),
   };
   const face = (texture, cullface, uv) => ({ texture, ...(uv ? { uv } : {}), ...(cullface ? { cullface } : {}) });
-  // A tread's nosing, along the front edge of a tread this high over a riser this far forward.
   const nosing = (top, front) => ({
     from: [1, top - 1, front - 1.75], to: [15, top + 0.25, front + 0.25],
     faces: {
@@ -9772,8 +8395,6 @@ function wcSignLang() {
       nosing(16, 8),
     ],
   });
-  // A nosing along a tread's front edge facing east, this high, at this x, from one z to another: the one above turned
-  // a quarter, its brushed grain along it.
   const nosingEast = (top, front, from, to) => ({
     from: [front - 1.75, top - 1, from], to: [front + 0.25, top + 0.25, to],
     faces: {
@@ -9782,25 +8403,16 @@ function wcSignLang() {
       north: face("#nosing", null, [0, 0, 2, 1.25]), south: face("#nosing", null, [0, 0, 2, 1.25]),
     },
   });
-  // A nosing along a south-facing front edge, as nosing() above is, but from one x to another.
   const nosingSouth = (top, front, from, to) => {
     const whole = nosing(top, front);
     return { ...whole, from: [from, whole.from[1], whole.from[2]], to: [to, whole.to[1], whole.to[2]] };
   };
-  // A box of the stair with a face on each side named: a riser, a side panel or a carpeted tread, culled where the side
-  // lies on the block's own side.
   const onBlockSide = (side, from, to) =>
     ({ west: from[0] === 0, east: to[0] === 16, down: from[1] === 0, up: to[1] === 16, north: from[2] === 0, south: to[2] === 16 })[side];
   const part = (from, to, faces) => ({
     from, to,
     faces: Object.fromEntries(Object.entries(faces).map(([side, texture]) => [side, face(texture, onBlockSide(side, from, to) && side)])),
   });
-  // Turning a corner, drawn as SHAPE inner_left and outer_left are facing north: the stair whose steps rise on its
-  // north and west sides round a pit to its south-east, where two rows meet inside an L, and the one with a single
-  // upper step in its north-west quarter, where they meet round the L's outside. Each other way of turning is one of
-  // these two turned a quarter on, as vanilla's stairs are. The fronts the steps are climbed from have the risers and
-  // nosings, meeting round the corner; their other ends stop a pixel short, as a straight stair's do. Inside the L, the
-  // pit's tread runs on level into the lower treads of the rows on either side, so it has no nosing of its own.
   write(`assets/${ID}/models/block/cabin_stairs_inner.json`, {
     parent: "minecraft:block/block", textures,
     elements: [
@@ -9827,7 +8439,6 @@ function wcSignLang() {
       nosingEast(8, 16, 1, 14.25),
     ],
   });
-  // White all over: the faces on the block's sides culled against whatever covers them, those inside it left out.
   const white = (cull, inside) => Object.fromEntries(["north", "south", "east", "west", "up", "down"].filter((side) => !inside?.includes(side))
     .map((side) => [side, face("#panel", cull.includes(side) && side)]));
   const soffit = (name, elements) => write(`assets/${ID}/models/block/${name}.json`, {
@@ -9837,8 +8448,6 @@ function wcSignLang() {
     { from: [0, 0, 0], to: [16, 16, 8], faces: white(["north", "east", "west", "up", "down"]) },
     { from: [0, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "west", "up"], ["north"]) },
   ]);
-  // Turned over round a corner, as the two above are: the north and west halves under it inside an L, the north-west
-  // quarter round its outside.
   soffit("cabin_stairs_soffit_inner", [
     { from: [0, 0, 0], to: [16, 16, 8], faces: white(["north", "east", "west", "up", "down"]) },
     { from: [0, 0, 8], to: [8, 16, 16], faces: white(["south", "west", "up", "down"], ["north"]) },
@@ -9849,7 +8458,6 @@ function wcSignLang() {
     { from: [8, 8, 0], to: [16, 16, 8], faces: white(["north", "east", "up"], ["west", "south"]) },
     { from: [0, 8, 8], to: [16, 16, 16], faces: white(["south", "east", "west", "up"], ["north"]) },
   ]);
-  // Each way of turning: its model, and how far on from the way it climbs that model is turned.
   const turning = {
     straight: ["", 0], inner_left: ["_inner", 0], inner_right: ["_inner", 90], outer_left: ["_outer", 0], outer_right: ["_outer", 90],
   };
@@ -9859,7 +8467,6 @@ function wcSignLang() {
       .flatMap(([half, model]) => Object.entries(turning).map(([shape, [suffix, on]]) =>
         [`facing=${facing},half=${half},shape=${shape}`, { model: `${ID}:block/${model}${suffix}`, ...turned(y + on) }])))),
   });
-  // Held as vanilla's stairs are, whose model climbs east where this one climbs north: every view turned a quarter back.
   write(`assets/${ID}/models/item/cabin_stairs.json`, {
     parent: `${ID}:block/cabin_stairs`,
     display: {
@@ -9884,23 +8491,12 @@ function wcSignLang() {
   cubes.cabin_stairs = null;
   cubes.cabin_landing = null;
 }
-// The glass rail (see CabinRailBlock), each edge drawn along the north side of its block, seen from inside (from the
-// south) with its left end west: clear glass half a pixel thick from the floor up to a brushed steel handrail two
-// pixels wide whose top is a block and a quarter up, and a post in the middle of the edge. Level, the handrail stops
-// two pixels short of either corner, where a corner piece joins it to the next edge's, so rails meeting at a corner
-// share one corner and none of them overlap; raked, over a stair climbing along the edge to the right, the handrail
-// is one bar sloping with the flight, from the height of the level rail on the landing below at its left end to that
-// of the one on the landing above at its right, and the glass, in strips two pixels wide, reaches from each tread up
-// into the handrail, where its stepped top is hidden. Raked to the left it is the same mirrored.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { glass: block("cabin_rail_glass"), steel: block("cabin_rail_steel"), particle: block("cabin_rail_steel") };
-  // The handrail's top (CabinRailBlock.HANDRAIL), how thick it is (straight up when level, across the bar when raked)
-  // and where the glass is.
   const TOP = 20;
   const BAR = 1.5;
   const GLASS = [0.75, 1.25];
-  // Steel, its brushed streaks along each face's length.
   const steel = (from, to) => ({
     from, to, faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((side) => [side, { texture: "#steel", uv: [0, 4, 16, 6] }])),
   });
@@ -9914,9 +8510,6 @@ function wcSignLang() {
   });
   model("cabin_rail_level", [pane(0, 16, 0, TOP - BAR), steel([2, TOP - BAR, 0], [14, TOP, 2]), post(0, TOP - BAR)]);
   model("cabin_rail_corner", [steel([0, TOP - BAR, 0], [2, TOP, 2])]);
-  // Raked: the handrail's top runs from TOP - 16 at the left end to TOP at the right, the treads under it from half a
-  // block down on the left half to the rail's own floor on the right.
-  // How deep the sloping handrail is, straight down.
   const depth = BAR * Math.SQRT2;
   const raked = (mirror) => {
     const x = (from, to) => (mirror ? [16 - to, 16 - from] : [from, to]);
@@ -9937,7 +8530,6 @@ function wcSignLang() {
   };
   model("cabin_rail_raked_right", raked(false));
   model("cabin_rail_raked_left", raked(true));
-  // Which way the stair under it climbs (its rake) leaves each edge level, or raked to its right or left.
   const turns = ["north", "east", "south", "west"];
   const right = (edge) => turns[(turns.indexOf(edge) + 1) % 4];
   const left = (edge) => turns[(turns.indexOf(edge) + 3) % 4];
@@ -9949,14 +8541,12 @@ function wcSignLang() {
         { when: { [edge]: "true", rake: right(edge) }, apply: { model: `${ID}:block/cabin_rail_raked_right`, y: yRot[edge] } },
         { when: { [edge]: "true", rake: left(edge) }, apply: { model: `${ID}:block/cabin_rail_raked_left`, y: yRot[edge] } },
       ]),
-      // A corner, between an edge and the one to its left, wherever either has a level rail.
       ...turns.map((edge) => ({
         when: { OR: [{ [edge]: "true", rake: level(edge) }, { [left(edge)]: "true", rake: level(left(edge)) }] },
         apply: { model: `${ID}:block/cabin_rail_corner`, y: yRot[edge] },
       })),
     ].map((part) => (part.apply.y ? part : { ...part, apply: { model: part.apply.model } })),
   });
-  // In the hand, one level stretch across the middle of the block, a block high.
   write(`assets/${ID}/models/item/cabin_rail.json`, {
     parent: "minecraft:block/block", render_type: "minecraft:translucent", textures,
     elements: [
@@ -9965,7 +8555,6 @@ function wcSignLang() {
       steel([7.25, 0, 7.25], [8.75, 14.5, 8.75]),
     ],
   });
-  // One rail back for each edge it stands along.
   write(`data/${ID}/loot_table/blocks/cabin_rail.json`, {
     type: "minecraft:block",
     pools: turns.map((edge) => ({
@@ -9980,11 +8569,9 @@ function wcSignLang() {
   });
   cubes.cabin_rail = null;
 }
-// What of the staircases is fitted rather than built in: breakable, and no part of the airframe.
 function cabinStairsFittings() {
   return ["cabin_stairs", "cabin_landing", "cabin_rail"];
 }
-// Carpet on white concrete; the rail, glass panes under a row of iron nuggets for its handrail.
 function cabinStairsRecipes() {
   shaped("cabin_stairs", ["C  ", "WC ", "WWC"], { C: "minecraft:blue_carpet", W: "minecraft:white_concrete" }, 4);
   shaped("cabin_landing", ["C", "W"], { C: "minecraft:blue_carpet", W: "minecraft:white_concrete" }, 1);
@@ -9998,21 +8585,8 @@ function cabinStairsLang() {
   };
 }
 
-// The passengers' seats (see CabinSeatBlock): their models here, their recipes and names in the functions after them,
-// which the shared lists further down take in. Each is drawn facing north, the sitter's back to the south, in two
-// halves, the upholstery tinted to the seat's colour (tintindex 0) and the rest in its own colours; the back's shell
-// is flush with the south side of the block, where a passenger screen goes on the upper half. The economy seat: the
-// cushion on a pair of aluminium legs on floor rails with a cross tube and the life vest's pouch under it, slim
-// graphite armrests along the block's sides on a post at their front, so a row of seats shares them, and the back's
-// shell with the tray table folded up over the seat pocket on it; over that the top of the back and the headrest,
-// under its white cover. The business seat: the cushion on a pedestal, its leg rest folded down at its front, in a
-// white shell that wraps its sides up to wide walnut armrest consoles and rises behind the back up over a padded,
-// winged headrest under its cover. In the hand both halves together, smaller. Only the lower half drops the seat, in
-// its colour.
 {
   const block = (name) => `${ID}:block/${name}`;
-  // A box, every face showing the texture over the part of it the box covers, tinted if upholstered; a face given its
-  // own texture in faces, or left out where faces gives it null.
   const part = (from, to, texture, tinted = false, faces = {}) => ({
     from, to,
     faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].filter((side) => faces[side] !== null).map((side) => [side, {
@@ -10130,11 +8704,9 @@ function cabinStairsLang() {
     cubes[name] = null;
   }
 }
-// The seats are fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function cabinSeatFittings() {
   return ["economy_seat", "business_seat"];
 }
-// Wool padding on an iron frame, as the pilot seat is: economy's in blue, business's in grey in a white concrete shell.
 function cabinSeatRecipes() {
   shaped("economy_seat", ["W  ", "WWW", "I I"], { W: "minecraft:blue_wool", I: "minecraft:iron_ingot" }, 1);
   shaped("business_seat", ["W  ", "WWW", "CIC"], { W: "minecraft:gray_wool", C: "minecraft:white_concrete", I: "minecraft:iron_ingot" }, 1);
@@ -10146,11 +8718,6 @@ function cabinSeatLang() {
   };
 }
 
-// The cabin carpet (see CabinCarpetBlock): its pile a pixel thick, as vanilla's carpet's is, every face of it tinted
-// to the carpet's colour. The aisle carpet (see AisleCarpetBlock), drawn with its lights along the north edge: the
-// same pile, and on it, a quarter of a pixel proud, the floor path lights in their channel from one side of the block
-// to the other, so a run of them is one strip; the lights glow at full brightness whatever the light around, and are
-// not tinted. In the hand, as vanilla's carpet is held. Taken up, each keeps its colour.
 {
   const block = (name) => `${ID}:block/${name}`;
   const pile = {
@@ -10205,11 +8772,9 @@ function cabinSeatLang() {
     cubes[name] = null;
   }
 }
-// The carpets are laid in the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function cabinCarpetFittings() {
   return ["cabin_carpet", "aisle_carpet"];
 }
-// Blue wool woven on string; the aisle's, carpet with glowstone for its lights.
 function cabinCarpetRecipes() {
   shaped("cabin_carpet", ["WW", "SS"], { W: "minecraft:blue_wool", S: "minecraft:string" }, 4);
   shaped("aisle_carpet", ["CCC", " G "], { C: `${ID}:cabin_carpet`, G: "minecraft:glowstone_dust" }, 3);
@@ -10221,9 +8786,6 @@ function cabinCarpetLang() {
   };
 }
 
-// The gym hall's sprung floor (see GymFloorBlock): maple boards on top, their strips running north and south, turned
-// a quarter for strips along the x axis; a court line painted white over them; the boards' edges round the sides and
-// white panelling underneath, the ceiling of the hold below. Taken up, a board comes back plain.
 {
   const block = (name) => `${ID}:block/${name}`;
   for (const [name, top] of [["gym_floor", "gym_floor"], ["gym_floor_line", "gym_floor_line"]]) {
@@ -10240,11 +8802,9 @@ function cabinCarpetLang() {
   dropsItself("gym_floor");
   cubes.gym_floor = null;
 }
-// The gym floor is laid in the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function gymFloorFittings() {
   return ["gym_floor"];
 }
-// Birch boards laid on slime, for the spring.
 function gymFloorRecipes() {
   shaped("gym_floor", ["PPP", " S "], { P: "minecraft:birch_planks", S: "minecraft:slime_ball" }, 3);
 }
@@ -10254,13 +8814,6 @@ function gymFloorLang() {
   };
 }
 
-// The lavatory basin (see LavatoryBasinBlock), drawn facing north, its back against the south side of its block, in
-// two halves. The lower one: the vanity in the toilet's wall panel (its stainless kick strip along the foot) with a
-// chrome waste flap in its front, and the counter on it in four pieces round the basin set into it, its floor the
-// basin's bowl with the drain; the chrome tap rising at the back and arching out over the basin, its lever beside it,
-// and the soap dispenser in the back corner. The upper one: the mirror against the wall in a chrome frame, and along
-// its top a strip of warm light, glowing whatever the light around. In the hand both halves together, smaller. Only
-// the lower half drops the basin.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = {
@@ -10308,11 +8861,9 @@ function gymFloorLang() {
   dropsFrom("lavatory_basin", { half: "lower" });
   cubes.lavatory_basin = null;
 }
-// The basin is fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function lavatoryBasinFittings() {
   return ["lavatory_basin"];
 }
-// A cauldron for the basin, set into smooth quartz, under a pane of glass for the mirror.
 function lavatoryBasinRecipes() {
   shaped("lavatory_basin", ["G", "C", "Q"], { G: "minecraft:glass_pane", C: "minecraft:cauldron", Q: "minecraft:smooth_quartz" }, 1);
 }
@@ -10322,10 +8873,6 @@ function lavatoryBasinLang() {
   };
 }
 
-// The autopilot screen, drawn over live by its renderer from the block holding it: drawn facing north, a slim screen
-// with its back against the south side of its block, as deep as the tail camera display's upright one (see
-// AutopilotScreenBlock.DEPTH) and in the same dark casing, so the camera display stood on it makes one sheet of
-// glass with it; facing the pilots, one state per part. It drops nothing: only the blueprints place it.
 write(`assets/${ID}/models/block/autopilot_screen.json`, boxes(
   { screen: `${ID}:block/autopilot_screen`, casing: `${ID}:block/passenger_screen_casing`, particle: `${ID}:block/passenger_screen_casing` },
   [[[0, 0, 13], [16, 16, 16], { north: "#screen", all: "#casing" }]],
@@ -10335,14 +8882,10 @@ write(`assets/${ID}/blockstates/autopilot_screen.json`, {
     [0, 1, 2, 3, 4, 5].map((part) => [`facing=${facing},part=${part}`, { model: `${ID}:block/autopilot_screen`, y }]))),
 });
 cubes.autopilot_screen = null;
-// The flight deck's curved row of screens either side of the autopilot screen, each panel drawn whole by its
-// renderer from the block holding it (see CockpitDisplayRenderer), so the model gives only the particles of breaking
-// one. Built only into the airliner: no item and no loot.
 write(`assets/${ID}/blockstates/cockpit_display.json`, { variants: { "": { model: `${ID}:block/cockpit_display` } } });
 write(`assets/${ID}/models/block/cockpit_display.json`, { textures: { particle: `${ID}:block/passenger_screen_casing` } });
 cubes.cockpit_display = null;
 
-// The flight display: a plain dark panel, its screen drawn live by its renderer; facing the pilot.
 write(`assets/${ID}/models/block/flight_display.json`, {
   parent: "minecraft:block/orientable",
   textures: { front: `${ID}:block/panel_side`, side: `${ID}:block/panel_side`, top: `${ID}:block/panel_side` },
@@ -10353,14 +8896,6 @@ write(`assets/${ID}/blockstates/flight_display.json`, {
 });
 cubes.flight_display = null;
 
-// The tail camera display: a wide screen of three parts side by side, each drawn facing north; its renderer draws the
-// picture over all of it from part 0. Upright, a slim screen with its back against the south side of its block (as
-// deep as TailCameraDisplayBlock.DEPTH), dark glass on a dark casing. Tilted, as it hangs from the crown: the screen a
-// plate across the block's diagonal, its top edge along the top of the side it faces (north, as drawn) and its bottom
-// edge along the bottom of its back (a thin slab through the middle turned 45 degrees and stretched to reach both
-// edges), its glass looking down and out the way it faces, over steps of the dark casing that fill the half behind it
-// out to the top and back. Only part 0 drops the display, so the whole screen gives back one.
-// The livery selector is the same slim board in the livery board's dark wood, its pictures drawn by its renderer.
 function slimScreenModels(name, screen, casing) {
   const depth = 3;
   write(`assets/${ID}/models/block/${name}.json`, boxes(
@@ -10382,21 +8917,13 @@ function slimScreenModels(name, screen, casing) {
   });
 }
 slimScreenModels("tail_camera_display", `${ID}:block/tail_camera_display`, `${ID}:block/passenger_screen_casing`);
-// The large display a zeppelin's control car has is the same slim screen, block for block, four wide and two tall.
 wideScreen("tail_camera_display", "tail_camera_display", ["large=false", "large=true"]);
 slimScreenModels("livery_selector", `${ID}:block/livery_board_side`, `${ID}:block/livery_board_side`);
 wideScreen("livery_selector", "livery_selector");
-// The sticker map (see StickerMapBlock): the same slim board as a wide screen's, four wide and two tall, its face
-// parchment and its casing dark oak, its map and its stickers drawn over the face by StickerMapRenderer.
 slimScreenModels("sticker_map", `${ID}:block/sticker_map_face`, "minecraft:block/dark_oak_planks");
 wideScreen("sticker_map", "sticker_map");
-// The repair board (see RepairBoardBlock): the same slim board, two wide and one tall, its face dark steel and its
-// casing her engineering's steel, its spanner, stars and warning lamp drawn over the face by RepairBoardRenderer.
 slimScreenModels("repair_board", `${ID}:block/repair_board_face`, `${ID}:block/habitat_kerb`);
 wideScreen("repair_board", "repair_board");
-// A wide screen (see WideScreenBlock) drawn with the models given, upright or tilted, and its item a picture of its
-// own; only part 0 drops it, so the whole screen gives back one. Its parts run as far as the largest wide screen's
-// (WideScreenBlock.MOST_PARTS); a block with a size of its own lists the values of the property that picks it.
 function wideScreen(name, model, sizes = [""]) {
   const parts = [0, 1, 2, 3, 4, 5, 6, 7];
   write(`assets/${ID}/blockstates/${name}.json`, {
@@ -10409,18 +8936,12 @@ function wideScreen(name, model, sizes = [""]) {
   cubes[name] = null;
 }
 
-// The announcement panel and the flight map (see TiledPanelBlock): nine parts each, a slab of the dark casing as deep
-// as TiledPanelBlock.DEPTH against what they are put up on, hung from a ceiling (the announcement panel only) or on a
-// wall. Their renderers draw over all of the face from part 0: the panel's tiles, the map's page inside a thin bezel,
-// so the panel's face is a tile's dark glass and the map's the casing. One model for each way it can be put up, for
-// every part, turned with the facing. Only part 0 drops it, so a whole one gives back one.
 function tiledPanel(name, face, ceilings) {
   const depth = 4;
   const textures = { screen: face, casing: `${ID}:block/passenger_screen_casing`, particle: `${ID}:block/passenger_screen_casing` };
   if (ceilings) {
     write(`assets/${ID}/models/block/${name}.json`, boxes(textures, [[[0, 16 - depth, 0], [16, 16, 16], { down: "#screen", all: "#casing" }]]));
   }
-  // On a wall, facing north as its viewer does: against the north side of its block, its face to the south.
   const wallModel = ceilings ? `${name}_wall` : name;
   write(`assets/${ID}/models/block/${wallModel}.json`, boxes(textures, [[[0, 0, 0], [16, 16, depth], { south: "#screen", all: "#casing" }]]));
   const parts = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -10450,9 +8971,6 @@ write(`assets/${ID}/models/item/announcement_panel.json`, { parent: "minecraft:i
 tiledPanel("flight_map", `${ID}:block/passenger_screen_casing`, false);
 write(`assets/${ID}/models/item/flight_map.json`, { parent: `${ID}:block/flight_map` });
 
-// The autopilot's control head: a module of the centre console with a raised head on it, its top the panel (the AP
-// badge and a row of mode lamps), which in the world its renderer covers with the display of what the autopilot is
-// set to (see AutopilotRenderer); as wide as AutopilotBlock.HEAD_HALF_WIDTH says and HEAD_TOP high.
 consoleModule("autopilot", {
   plate: `${ID}:block/panel_side`, panel: `${ID}:block/autopilot`, side: `${ID}:block/panel_side`,
 }, "#plate", true, [
@@ -10470,9 +8988,6 @@ write(`assets/${ID}/blockstates/autopilot.json`, {
 });
 cubes.autopilot = null;
 
-// The thrust lever: a module of the throttle quadrant, side by side with the others along the centre console, the
-// lever's slot down its plate and the lever a slim black handle with a pale grip, swung from fully back (idle) to fully
-// forward (full thrust) over its five notches; the nose to the north.
 for (let thrust = 0; thrust <= 4; thrust++) {
   const rotation = { origin: [8, CONSOLE_HEIGHT, 8], axis: "x", angle: 45 - 22.5 * thrust };
   consoleModule(`thrust_lever_${thrust}`, {
@@ -10482,7 +8997,6 @@ for (let thrust = 0; thrust <= 4; thrust++) {
     solid([6, 12, 6.75], [10, 14.5, 9.25], "#knob", rotation),
   ]);
 }
-// The whole throttle in one block, for the single-block centre console: the four levers side by side, moving as one.
 for (let thrust = 0; thrust <= 4; thrust++) {
   const rotation = { origin: [8, CONSOLE_HEIGHT, 8], axis: "x", angle: 45 - 22.5 * thrust };
   consoleModule(`thrust_lever_all_engines_${thrust}`, {
@@ -10508,22 +9022,11 @@ for (const name of ["airstair_controller", "airstair_call_button", "thrust_lever
   });
 }
 
-// The flight deck's pilot seats: their models here, their recipe and name in the functions after them, which the
-// shared lists further down take in. The seat is drawn facing north, the sitter's back to the south, in two halves,
-// standing six pixels higher than a Create seat (PilotSeatBlock.RAISE) so a pilot looks out over the screens.
-// The lower one: the seat pan on a tall column, on a plate across two floor rails, chrome piping along its front edge,
-// the back down to the pan with the harness's shoulder straps down it, and a padded armrest on a post either side,
-// standing up into the upper half; on the flight deck one armrest carries a sidestick at its front end, as an A380
-// pilot's outboard hand has, a dark grip on its base with a chrome cap. The upper one: the top of the back narrowing at
-// the shoulders, the straps over them, and the headrest with a trim band along its top, right behind a sitter's head.
-// In the hand both halves together, smaller, without a stick. Only the lower half drops the seat, as with doors.
 {
   const textures = {
     leather: `${ID}:block/pilot_seat_leather`, trim: `${ID}:block/pilot_seat_trim`, frame: `${ID}:block/pilot_seat_frame`,
     harness: `${ID}:block/pilot_seat_harness`, particle: `${ID}:block/pilot_seat_leather`,
   };
-  // The texture a box's face would show by default, moved back inside the texture where the box reaches up past
-  // the block, so the faces over the top of the block do not show the textures next to it on the atlas.
   const inTexture = (element) => {
     const [x0, y0, z0] = element.from;
     const [x1, y1, z1] = element.to;
@@ -10564,7 +9067,6 @@ for (const name of ["airstair_controller", "airstair_call_button", "thrust_lever
     solid([5, 12, 11.5], [11, 17.5, 12], "#leather"),
     solid([4, 18.5, 12], [12, 19, 15], "#trim"),
   ].map(inTexture);
-  // The sidestick on the left armrest's front end, the sitter facing north; the right one mirrored across the seat.
   const leftStick = [
     solid([0.25, 18, 4], [2.25, 18.5, 6.5], "#frame"),
     solid([0.75, 18.5, 4.5], [1.75, 22, 5.75], "#frame"),
@@ -10581,7 +9083,6 @@ for (const name of ["airstair_controller", "airstair_call_button", "thrust_lever
     variants: Object.fromEntries(Object.entries(yRot).flatMap(([facing, y]) => ["lower", "upper"].flatMap((half) => ["none", "left", "right"].flatMap((stick) =>
       [false, true].map((water) => [`facing=${facing},half=${half},stick=${stick},waterlogged=${water}`, { model: `${ID}:block/${seatModel(half, stick)}`, y }]))))),
   });
-  // In the hand the whole seat stands three pixels lower, so its headrest stays inside what a model may hold.
   const shifted = (elements, up) => elements.map((element) => ({ ...element, from: [element.from[0], element.from[1] + up, element.from[2]],
     to: [element.to[0], element.to[1] + up, element.to[2]] }));
   write(`assets/${ID}/models/item/pilot_seat.json`, {
@@ -10612,7 +9113,6 @@ for (const name of ["airstair_controller", "airstair_call_button", "thrust_lever
   });
   cubes.pilot_seat = null;
 }
-// A pilot seat: black wool padding on an iron frame.
 function flightDeckRecipes() {
   shaped("pilot_seat", ["  W", "WWW", "I I"], { W: "minecraft:black_wool", I: "minecraft:iron_ingot" }, 1);
 }
@@ -10622,11 +9122,6 @@ function flightDeckLang() {
   };
 }
 
-// The flight crew's locker: its models here, its fittings, sounds, recipe and names in the functions after them, which
-// the shared lists further down take in. Drawn facing north, its back against the south side of its block: a slim
-// cabinet of brushed grey panels, its white door on the front with the helmet on it, a toe kick under the door and a
-// chrome handle by the door's west edge, hinged along its east edge. Open, the cabinet's inside shows, dark, with a
-// shelf across it, and the door stands swung out on its hinge half way round, as far as a model turns a part.
 {
   const textures = {
     side: `${ID}:block/crew_locker_side`, door: `${ID}:block/crew_locker_door`, inside: `${ID}:block/crew_locker_inside`,
@@ -10660,11 +9155,9 @@ function flightDeckLang() {
   dropsItself("crew_locker");
   cubes.crew_locker = null;
 }
-// What of the crew locker is fitted rather than built in: breakable, and no part of the airframe.
 function crewLockerFittings() {
   return ["crew_locker"];
 }
-// The door of a light metal cabinet: an iron trapdoor's, higher and softer.
 function crewLockerSounds() {
   return {
     crew_locker_open: {
@@ -10677,7 +9170,6 @@ function crewLockerSounds() {
     },
   };
 }
-// Iron round a chest, an iron trapdoor for its door.
 function crewLockerRecipes() {
   shaped("crew_locker", ["ITI", "ICI"], { I: "minecraft:iron_ingot", T: "minecraft:iron_trapdoor", C: "minecraft:chest" }, 1);
 }
@@ -10695,11 +9187,7 @@ for (const name of ["airliner_blueprint", "furnished_airliner_blueprint", "zeppe
   write(`assets/${ID}/models/item/${name}.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/${name}` } });
 }
 
-// The furnished cabin's finishing touches (see CabinDecor), and what they add to the lang file.
 const cabinDecorLang = {};
-// The springboard, drawn with its tip to the north (as SpringboardBlock's shape is): a slim board 4 px thick the
-// length of the block, its top flush with the block's and gripped in blue, white below; under its back end a steel
-// coil spring, three turns round a post.
 {
   write(`assets/${ID}/models/block/springboard.json`, boxes(
     { grip: `${ID}:block/springboard_grip`, board: `${ID}:block/springboard_board`, spring: `${ID}:block/springboard_spring`,
@@ -10721,9 +9209,6 @@ const cabinDecorLang = {};
     "subtitles.skyliners.springboard_boing": "Springboard boings",
   });
 }
-// The starlight panel: a navy cube, its twinkling stars (an animated texture with see-through gaps) laid over it
-// glowing at full brightness whatever the light around, so they still show when the dimmer has the panel itself
-// dark. One model for every brightness: the dimmer only sets how much light the panel gives.
 {
   const faces = (texture, lit) => Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((face) =>
     [face, { texture, cullface: face, ...(lit ? { neoforge_data: { block_light: 15, sky_light: 15 } } : {}) }]));
@@ -10744,14 +9229,8 @@ const cabinDecorLang = {};
   cubes.starlight_panel = null;
   cabinDecorLang["block.skyliners.starlight_panel"] = "Starlight Panel";
 }
-// The gymnastic rings, drawn facing north: two wooden rings side by side, each a square loop on a leather strap up to
-// the top of the block, where the chain they hang from carries on. Put up elsewhere (see GymRingsBlock.MOUNT), their
-// straps end under a dark steel bar across the top of the block instead: on the floor the crossbar of a free-standing
-// frame, on two uprights with long feet on the floor, the rings three pixels higher, clear of the floor; on a wall, its
-// back on the south side of its block, a bracket's bar, held out from the wall on two arms from their wall plates.
 {
   const textures = { wood: `${ID}:block/gym_rings_wood`, strap: `${ID}:block/gym_rings_strap`, particle: `${ID}:block/gym_rings_wood` };
-  // The two rings, their bottoms so many pixels up, on their straps up to a height.
   const rings = (low, top) => [4.5, 11.5].flatMap((cx) => [
     [[cx - 2, low, 7.5], [cx + 2, low + 0.75, 8.5], "#wood"],
     [[cx - 2, low + 3.25, 7.5], [cx + 2, low + 4, 8.5], "#wood"],
@@ -10759,7 +9238,6 @@ const cabinDecorLang = {};
     [[cx + 1.25, low + 0.75, 7.5], [cx + 2, low + 3.25, 8.5], "#wood"],
     [[cx - 0.5, low + 4, 7.75], [cx + 0.5, top, 8.25], "#strap"],
   ]);
-  // The bar across the top of the block the straps hang from, on a frame or a bracket.
   const bar = [[0, 14.5, 7], [16, 16, 9], "#frame"];
   const framed = { ...textures, frame: `${ID}:block/shelf_steel` };
   const mounts = {
@@ -10793,8 +9271,6 @@ const cabinDecorLang = {};
   cubes.gym_rings = null;
   cabinDecorLang["block.skyliners.gym_rings"] = "Gymnastic Rings";
 }
-// The hide and seek button, drawn facing north: a low stand with a hand on its front, and on top a big round button
-// with an open eye; pressed, the button sits lower, its eye shut and glowing whatever the light around.
 {
   const textures = {
     stand: `${ID}:block/hide_and_seek_button_side`, front: `${ID}:block/hide_and_seek_button_front`,
@@ -10818,11 +9294,6 @@ const cabinDecorLang = {};
   cabinDecorLang["block.skyliners.hide_and_seek_button"] = "Hide and Seek Button";
 }
 
-// The moon pool's tiling and ladder: their models here, their fittings, recipes and names in the functions after them,
-// which the shared lists further down take in. The deck tile: the dotted tiles on top, plain tiles round its sides and white
-// ceiling panels underneath, as the hold sees the cabin floor. The mosaic, plain or with its lane line. The coping
-// (see PoolCopingBlock), drawn facing north: a kerb whose top steps down a pixel along its front edge, so the edge
-// reads as rounded over, its front the coping's band over the mosaic; a corner piece the kerb's plain stone all over.
 const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "pool_ladder"];
 {
   const block = (name) => `${ID}:block/${name}`;
@@ -10863,11 +9334,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
     write(`assets/${ID}/models/item/${name}.json`, { parent: block(name) });
   }
 }
-// The pool steps (see PoolStepsBlock), drawn climbing east as vanilla's stairs are, so they take vanilla's turns for
-// every way they face and corner: the dotted deck tile on the treads, plain tiles on the risers and sides and
-// underneath, and along each tread's front edge a dark blue nosing a quarter of a pixel proud of the tread and the
-// riser; a straight flight's grab rail at its left (north) or right (south) end, a chrome tube up from the lower tread
-// and down from over the upper one, joined by a handrail sloping up with the flight. In the hand, a step with both.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = {
@@ -10877,7 +9343,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   const sides = (from, to) => ({
     from, to, faces: Object.fromEntries(["north", "south", "east", "west", "up", "down"].map((side) => [side, { texture: side === "up" ? "#tread" : "#side" }])),
   });
-  // A nosing along a tread's front edge, from one end to the other of the edge, at the tread's height.
   const nosing = (top, [x0, z0], [x1, z1]) => x0 === x1
     ? solid([x0 - 0.25, top - 1, Math.min(z0, z1)], [x0 + 1.75, top + 0.25, Math.max(z0, z1)], "#nosing")
     : solid([Math.min(x0, x1), top - 1, z0 - 0.25], [Math.max(x0, x1), top + 0.25, z0 + 1.75], "#nosing");
@@ -10892,10 +9357,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   for (const [name, elements] of Object.entries(steps)) {
     write(`assets/${ID}/models/block/${name}.json`, { parent: "minecraft:block/stairs", ambientocclusion: false, textures, elements });
   }
-  // A grab rail at one end of the step, its tubes this far in from the north side: the lower post on the lower
-  // tread's front, the upper one on the upper tread's back, and the handrail between their tops at 45 degrees. It
-  // rises past its block, so the steps are drawn without ambient occlusion, or aboard anything assembled it draws
-  // black; a multipart block takes that from its first model, a step, so each of its models says so.
   const rail = (z) => [
     solid([2, 8, z], [3.5, 20, z + 1.5], "#chrome"),
     solid([12.5, 16, z], [14, 31, z + 1.5], "#chrome"),
@@ -10903,7 +9364,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   ];
   write(`assets/${ID}/models/block/pool_steps_rail_left.json`, { parent: "minecraft:block/block", ambientocclusion: false, textures, elements: rail(1) });
   write(`assets/${ID}/models/block/pool_steps_rail_right.json`, { parent: "minecraft:block/block", ambientocclusion: false, textures, elements: rail(13.5) });
-  // Vanilla's turns of its stair models, for each way a stair faces, which half it is and the shape its neighbours give it.
   const turns = {
     bottom: {
       east: { straight: 0, outer_right: 0, outer_left: 270, inner_right: 0, inner_left: 270 },
@@ -10943,10 +9403,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
     parent: "minecraft:block/stairs", textures, elements: [...steps.pool_steps, ...rail(1), ...rail(13.5)],
   });
 }
-// The pool ladder (see RungLadderBlock), drawn facing north, its wall to the south: two chrome rails standing off the
-// wall on a bracket each, a ribbed steel tread between them every half block. Its top piece's rails carry on up past
-// its top and curl over into grab handles, down onto the floor beyond the wall's top, as a pool ladder's over the
-// coping. In the hand, the top piece.
 {
   const textures = { chrome: `${ID}:block/lavatory_basin_chrome`, tread: `${ID}:block/pool_ladder_tread`, particle: `${ID}:block/lavatory_basin_chrome` };
   const piece = [];
@@ -10973,9 +9429,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   });
   write(`assets/${ID}/models/item/pool_ladder.json`, { parent: `${ID}:block/pool_ladder_top` });
 }
-// The freighter's crew ladder up her core (see RungLadderBlock), drawn facing north, its wall to the south: two chrome
-// rails close up against the wall, as slim as any ladder, and a ribbed steel rung between them every quarter block.
-// Its top piece's rails carry on up past its top into grab handles bent back to the wall.
 {
   const textures = { chrome: `${ID}:block/lavatory_basin_chrome`, tread: `${ID}:block/pool_ladder_tread`, particle: `${ID}:block/lavatory_basin_chrome` };
   const piece = [];
@@ -10997,10 +9450,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   dropsItself("crew_ladder");
   cubes.crew_ladder = null;
 }
-// The bunk ladder up a bunk bed's foot end (see RungLadderBlock), drawn facing north, the bunk's end to the south: two
-// white steel uprights up against it with a round chrome rung between them every quarter block. Its top piece's
-// uprights carry on up past its top and hook over onto the upper bunk's footboard beyond it, to hold on to climbing
-// off. It has no item: it comes with its bunk bed.
 {
   const textures = { frame: `${ID}:block/bunk_frame`, chrome: `${ID}:block/lavatory_basin_chrome`, particle: `${ID}:block/bunk_frame` };
   const piece = [];
@@ -11016,8 +9465,6 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
     piece.push([[3, y, 13.75], [13, y + 1, 14.75], "#chrome"]);
   }
   write(`assets/${ID}/models/block/bunk_ladder.json`, boxes(textures, piece));
-  // Its hooks reach out of the block, textured as they would be inside it (see patched), and past its top, so it is
-  // drawn without ambient occlusion, or aboard anything assembled they draw black.
   const ladder = boxes(textures, piece);
   write(`assets/${ID}/models/block/bunk_ladder_top.json`, { ...ladder, ambientocclusion: false, elements: [...ladder.elements, ...top.map(([from, to, texture]) => patched(from, to, texture))] });
   write(`assets/${ID}/blockstates/bunk_ladder.json`, {
@@ -11028,17 +9475,12 @@ const POOL = ["pool_deck_tile", "pool_mosaic", "pool_coping", "pool_steps", "poo
   dropsItself("bunk_ladder");
   cubes.bunk_ladder = null;
 }
-// The pool's tiles and ladder are fitted into the cabin rather than built into the airliner: breakable, and no part of
-// the airframe.
 function poolFittings() {
   return POOL;
 }
-// What of the pool climbs as a ladder does.
 function poolClimbable() {
   return ["pool_ladder"];
 }
-// Smooth sandstone round gravel for the deck tile's grit; light blue glass round white concrete for the mosaic; a
-// kerb of smooth quartz over mosaic for the coping; steps of deck tiles as any stairs are made; a ladder of iron.
 function poolRecipes() {
   shaped("pool_deck_tile", ["SSS", "SGS", "SSS"], { S: "minecraft:smooth_sandstone", G: "minecraft:gravel" }, 8);
   shaped("pool_mosaic", ["GGG", "GCG", "GGG"], { G: "minecraft:light_blue_stained_glass", C: "minecraft:white_concrete" }, 8);
@@ -11061,10 +9503,6 @@ for (const name of POOL) {
   cubes[name] = null;
 }
 
-// The gym hall's fittings: their models here, their fittings, recipes and names in the functions after them, which
-// the shared lists further down take in. The wall bars (see RungLadderBlock), drawn facing north, their wall to the
-// south: an ash upright down either side against the wall, so bars side by side share a pair of uprights between
-// them, and four round rungs across; the top piece's top rung hangs out from the wall on a bracket at either end.
 const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "gym_bench"];
 {
   const textures = { wood: `${ID}:block/wall_bars_wood`, particle: `${ID}:block/wall_bars_wood` };
@@ -11083,11 +9521,6 @@ const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "g
   });
   write(`assets/${ID}/models/item/wall_bars.json`, { parent: `${ID}:block/wall_bars_top` });
 }
-// The gym mat (see GymMatBlock): a pad a quarter of a block high, blue vinyl on top and seamed round its sides, and
-// along each edge that does not run on into another mat a grey cord of piping round its top and its foot, drawn along
-// the north edge and turned for the others. The piping is a model of its own in the blockstate, so its outer face would
-// lie in the plane of the pad's side and flicker through it, which unfight cannot see across two models: it stands out
-// past the block's side by PROUD. In the hand, a mat piped all round.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { top: block("gym_mat"), side: block("gym_mat_side"), piping: block("gym_mat_piping"), particle: block("gym_mat") };
@@ -11105,9 +9538,6 @@ const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "g
     pad, ...piping([0, 0], [16, 1]), ...piping([0, 15], [16, 16]), ...piping([0, 0], [1, 16]), ...piping([15, 0], [16, 16]),
   ]));
 }
-// The climbing rope (see ClimbingRopeBlock): braided hemp down the middle of its block; where nothing of it is above, it
-// hangs on a steel eye from a plate against the ceiling, and where nothing of it is below it ends in a knot over its
-// whipped end. In the hand, a short rope with both.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { rope: block("climbing_rope"), steel: block("cabin_rail_steel"), particle: block("climbing_rope") };
@@ -11133,11 +9563,6 @@ const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "g
   });
   write(`assets/${ID}/models/item/climbing_rope.json`, { parent: block("climbing_rope_single") });
 }
-// The glass backboard (see GlassBackboardBlock), drawn facing north, its front to the north: a pane of faintly tinted
-// glass along the north side of its block, seen through; along each edge that does not run on into the board a
-// brushed aluminium frame standing a little proud of the glass; and on a piece with the board running on either side
-// and over it the lower half of the red shooter's square, its bottom edge just over the hoop's ring, or with the
-// board either side and under it the upper half. In the hand, a pane framed all round with the whole square on it.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { glass: block("glass_backboard"), frame: block("cabin_rail_steel"), red: block("backboard_red"), particle: block("glass_backboard") };
@@ -11178,9 +9603,6 @@ const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "g
   ]);
   write(`assets/${ID}/models/item/glass_backboard.json`, { ...item, render_type: "minecraft:translucent", elements: [...item.elements, glass] });
 }
-// The gym bench (see GymBenchBlock), drawn facing north, whoever sits on it facing north: an ash board at a seat's
-// height across the block, the narrow balance beam along its underside, and at each end that does not run on into
-// another bench a steel frame of two legs on a foot rail, its left end to the west. In the hand, a bench on both.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = { wood: block("wall_bars_wood"), steel: block("cabin_rail_steel"), particle: block("wall_bars_wood") };
@@ -11203,17 +9625,12 @@ const GYM_HALL = ["wall_bars", "gym_mat", "climbing_rope", "glass_backboard", "g
   write(`assets/${ID}/blockstates/gym_bench.json`, { multipart });
   write(`assets/${ID}/models/item/gym_bench.json`, boxes(textures, [...board, ...legs(1, 2.5), ...legs(13.5, 15)]));
 }
-// The gym hall's fittings are fitted into the cabin rather than built into the airliner: breakable, and no part of
-// the airframe.
 function gymHallFittings() {
   return GYM_HALL;
 }
-// What of the gym hall climbs as a ladder does.
 function gymHallClimbable() {
   return ["wall_bars", "climbing_rope"];
 }
-// Wall bars of birch, its uprights planks and its rungs sticks; a mat of blue wool padded with feathers; a rope of
-// string; a backboard of glass panes in an iron frame round a red square; a bench of birch on iron legs.
 function gymHallRecipes() {
   shaped("wall_bars", ["PSP", "PSP", "PSP"], { P: "minecraft:birch_planks", S: "minecraft:stick" }, 3);
   shaped("gym_mat", ["WWW", "FFF"], { W: "minecraft:blue_wool", F: "minecraft:feather" }, 3);
@@ -11235,8 +9652,6 @@ for (const name of GYM_HALL) {
   cubes[name] = null;
 }
 
-// Vacuum toilets (see VacuumToiletBlock) and the blue ice they drop (see BlueIceChunk and LavIceBlock), and what they
-// add to the lang file.
 const VACUUM_TOILET_LANG = {
   "block.skyliners.vacuum_toilet": "Vacuum Toilet",
   "block.skyliners.lav_ice": "Blue Lav Ice",
@@ -11246,10 +9661,6 @@ const VACUUM_TOILET_LANG = {
   "subtitles.skyliners.blue_ice_bonk": "Bonk!",
   "message.skyliners.blue_ice.bonk": "Bonk! Blue ice from above",
 };
-// The vacuum toilet, drawn facing north against a wall panel along the south side of its block: a white shroud on a
-// narrower foot, the stainless bowl let into its top, a white seat on the rim, and the lid down over it or up against
-// the panel; on the panel beside the lid, clear of it, the square flush button, lit while the vacuum builds up again
-// after a flush.
 {
   const textures = {
     panel: `${ID}:block/vacuum_toilet_panel`, shroud: `${ID}:block/vacuum_toilet_shroud`, steel: `${ID}:block/vacuum_toilet_steel`,
@@ -11261,7 +9672,6 @@ const VACUUM_TOILET_LANG = {
       write(`assets/${ID}/models/block/vacuum_toilet_${open ? "open" : "closed"}${flushing ? "_flushing" : ""}.json`, boxes(textures, [
         [[0, 0, 14], [16, 16, 16], "#panel"],
         [[4, 0, 6], [12, 5, 14], { up: "#bowl", all: "#shroud" }],
-        // The shroud round the bowl, its rim and the bowl's sides stainless.
         [[3, 5, 4], [13, 7, 6], { up: "#steel", south: "#steel", all: "#shroud" }],
         [[3, 5, 12], [13, 7, 14], { up: "#steel", north: "#steel", all: "#shroud" }],
         [[3, 5, 6], [5, 7, 12], { up: "#steel", east: "#steel", all: "#shroud" }],
@@ -11283,14 +9693,11 @@ const VACUUM_TOILET_LANG = {
   dropsItself("vacuum_toilet");
   cubes.vacuum_toilet = null;
 }
-// The lump of blue lav ice a chunk lands as: a slab of see-through blue ice with a smaller one frozen on top, turned
-// any way. It melts away wherever it is, so it drops nothing.
 {
   const lump = boxes({ ice: `${ID}:block/lav_ice`, particle: `${ID}:block/lav_ice` }, [
     [[3, 0, 3], [13, 5, 13], "#ice"],
     [[4, 5, 5], [11, 8, 11], "#ice"],
   ]);
-  // The smaller lump stands on the slab: it has no floor of its own.
   delete lump.elements[1].faces.down;
   lump.render_type = "minecraft:translucent";
   write(`assets/${ID}/models/block/lav_ice.json`, lump);
@@ -11298,9 +9705,6 @@ const VACUUM_TOILET_LANG = {
   write(`assets/${ID}/models/item/lav_ice.json`, { parent: `${ID}:block/lav_ice` });
 }
 
-// A box of a model for the lounge's, business class's and the galleys' furniture below: every face showing the texture
-// over the part of it the box covers, a face given its own texture (or its own face, as an object) in faces, or left
-// out where faces gives it null; glowing at full brightness whatever the light around where lit.
 function furniture(from, to, texture, faces = {}, lit = false) {
   return {
     from, to, ...(lit ? { shade: false } : {}),
@@ -11311,11 +9715,6 @@ function furniture(from, to, texture, faces = {}, lit = false) {
   };
 }
 
-// The seat console and the lounge table (see SeatConsoleBlock). The console, drawn facing north, the way the seats
-// beside it face: an aluminium plinth, the moulded white unit on it round its cubby (three pixels deep into its front),
-// the walnut cocktail tray as high as a business seat's armrests with an aluminium tray on it, and at its back corner
-// the reading lamp, a chrome stalk under a shade glowing underneath. The table: an aluminium foot rounded off, a chrome
-// pedestal up from it and the walnut top, round, a frame under its edge.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = {
@@ -11361,12 +9760,9 @@ function furniture(from, to, texture, faces = {}, lit = false) {
     cubes[name] = null;
   }
 }
-// The console and the table are fitted into the cabin rather than built into the airliner: breakable, and no part of
-// the airframe.
 function seatConsoleFittings() {
   return ["seat_console", "lounge_table"];
 }
-// A walnut top (dark oak) on a white moulding, the console's with a light for its lamp; the table's on an iron pedestal.
 function seatConsoleRecipes() {
   shaped("seat_console", ["DG", "WW"], { D: "minecraft:dark_oak_slab", G: "minecraft:glowstone_dust", W: "minecraft:white_concrete" }, 2);
   shaped("lounge_table", ["DDD", " I "], { D: "minecraft:dark_oak_slab", I: "minecraft:iron_ingot" }, 2);
@@ -11378,13 +9774,6 @@ function seatConsoleLang() {
   };
 }
 
-// The galley units (see GalleyOvenBlock and GalleyUnitBlock) and the galley itself, their trolley bay (see
-// GalleyBlock), each drawn facing north, the front a pixel back from the block's edge so the handles and latches on it
-// stay inside the block, and topped with the galley's brushed steel worktop. The oven: its door's chrome handle over
-// the window on two standoffs; cooking, its window lit over. The stowage: a red latch proud of each container. The
-// worktop: a chrome handle on each drawer, under a steel top over the front's edge. The trolley bay: steel posts
-// either side and the control panel over the bay, its back wall dark, a trolley parked in it end on with its wheels
-// down on a steel threshold plate and a red latch across the bay holding it in.
 {
   const block = (name) => `${ID}:block/${name}`;
   const steel = { side: block("galley_side"), top: block("galley_worktop_top"), chrome: block("lavatory_basin_chrome"), particle: block("galley_side") };
@@ -11449,11 +9838,9 @@ function seatConsoleLang() {
     cubes[name] = null;
   }
 }
-// The units are fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function galleyUnitFittings() {
   return ["galley_oven", "galley_stowage", "galley_worktop"];
 }
-// In steel round what each stands in for: a smoker, and a barrel with a red latch, or under a steel top.
 function galleyUnitRecipes() {
   shaped("galley_oven", ["III", "ISI"], { I: "minecraft:iron_ingot", S: "minecraft:smoker" }, 1);
   shaped("galley_stowage", ["IRI", "IBI"], { I: "minecraft:iron_ingot", R: "minecraft:red_dye", B: "minecraft:barrel" }, 1);
@@ -11467,10 +9854,6 @@ function galleyUnitLang() {
   };
 }
 
-// The planter (see PlanterBlock), drawn facing north, its back against the south side of the block: a slim white box
-// with a lip round its top and the soil half a pixel under it, and planted in it, clipped greenery in a few mounds,
-// the same in flower, or bamboo, its canes up to the top of the block between a little ground cover and tufts of
-// leaves. In the hand, the greenery. Taken up, it keeps its plant.
 {
   const block = (name) => `${ID}:block/${name}`;
   const textures = {
@@ -11529,11 +9912,9 @@ function galleyUnitLang() {
   });
   cubes.planter = null;
 }
-// The planter is fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function planterFittings() {
   return ["planter"];
 }
-// A white box (quartz, as smooth) round a little moss to grow the greenery in.
 function planterRecipes() {
   shaped("planter", ["M", "Q"], { M: "minecraft:moss_block", Q: "minecraft:quartz_slab" }, 2);
 }
@@ -11543,15 +9924,6 @@ function planterLang() {
   };
 }
 
-// The lounge's bar (see BarCounterBlock, BarStoolBlock and DisplayShelfBlock), drawn facing north. The counter: a dark
-// plinth set back under the front, which curves out over it in steps up to the dark stone top, overhanging, its LED
-// strip glowing along the foot of the curve; white at its sides and back too. The stool: a round foot, a chrome
-// column with a footrest ring round it, and the round leather seat on a chrome plate. The back bar's cabinet: walnut
-// sides round its dark front of smoked glass doors, a chrome rail across them on two brackets, under a stone top, a
-// warm LED strip under the top's edge. Its shelves: walnut sides and cornice round a smoked mirror at the back, two
-// glass shelves across it, and three rows of bottles, of every colour and five shapes, tall and slim, square, round
-// and squat decanters, on the cabinet's top and on each shelf. A warm LED strip runs along the front of each row's
-// foot, the mirror behind each row glowing up from it.
 {
   const block = (name) => `${ID}:block/${name}`;
   const counter = {
@@ -11589,8 +9961,6 @@ function planterLang() {
   });
   const bottles = ["green", "amber", "clear", "blue", "red", "violet"];
   const bottleTextures = Object.fromEntries(bottles.map((colour) => [colour, block(`bar_bottle_${colour}`)]));
-  // The bottles' shapes, in pixels: each body's width across the shelf, its depth and its height; its neck's width and
-  // height; and its cap's, or its stopper's, width and height and what it is made of.
   const BOTTLE_SHAPES = {
     tall: { width: 1.5, depth: 1.5, height: 3, neck: [0.5, 1.25], cap: [0.75, 0.5, "#chrome"] },
     square: { width: 2.5, depth: 2, height: 2.5, neck: [1, 0.5], cap: [1.5, 0.75, "#cork"] },
@@ -11598,17 +9968,10 @@ function planterLang() {
     slim: { width: 1, depth: 1, height: 3.25, neck: [0.5, 0.75], cap: [0.75, 0.5, "#gold"] },
     decanter: { width: 2.5, depth: 2.5, height: 2, neck: [1, 0.5], cap: [1.5, 1, "#clear"] },
   };
-  // How far back the bottles stand, in pixels from the front of the block, one half a pixel forward of it and the next
-  // half a pixel back in turn; and from where and how far across the rows run, between the shelves' sides.
   const BOTTLES_BACK = 11.5;
   const ROW_FROM = 1;
   const ROW_WIDTH = 14;
-  // How brightly the bottles' glass shows whatever the light around, in light levels: lit by the strips under them, so
-  // they still glow in a dark club, if less than the strips themselves.
   const BOTTLE_GLOW = 10;
-  // A bottle of a shape and colour with its west side at x, its foot at y and its middle z back: its body, its glass
-  // drawn from the texture's foot up so that the warm light is at its foot and its label just over that, glowing a
-  // little; its neck; and its cap. Its back and its foot, against the mirror and the shelf, are never seen.
   const bottle = (shape, colour, x, y, z) => {
     const { width, depth, height, neck: [neckWidth, neckHeight], cap: [capWidth, capHeight, cap] } = BOTTLE_SHAPES[shape];
     const glass = `#${colour}`;
@@ -11624,7 +9987,6 @@ function planterLang() {
         [middle + capWidth / 2, shoulder + neckHeight + capHeight, z + capWidth / 2], cap, { south: null }),
     ];
   };
-  // A row of bottles standing at y, spaced evenly across the shelf in the order given.
   const bottleRow = (y, row) => {
     const gap = (ROW_WIDTH - row.reduce((sum, [shape]) => sum + BOTTLE_SHAPES[shape].width, 0)) / (row.length + 1);
     const parts = [];
@@ -11635,15 +9997,11 @@ function planterLang() {
     }
     return parts;
   };
-  // Each tier of the shelves: from and to how high its bottles stand, in pixels, on the cabinet's top or on a glass
-  // shelf half a pixel thick under them, and its bottles, each short enough to stand under the next shelf.
   const TIERS = [
     [0, 5, [["tall", "green"], ["square", "amber"], ["slim", "red"], ["round", "clear"], ["tall", "blue"], ["decanter", "amber"], ["slim", "violet"]]],
     [5.5, 10.25, [["round", "blue"], ["slim", "amber"], ["tall", "clear"], ["square", "green"], ["slim", "red"], ["decanter", "violet"], ["tall", "amber"]]],
     [10.75, 15, [["square", "violet"], ["round", "red"], ["decanter", "clear"], ["round", "green"], ["square", "blue"]]],
   ];
-  // A tier: its glass shelf, but on the cabinet's top; the LED strip along the front of its foot; the mirror behind it,
-  // its glow drawn from the texture's foot up so that it glows up from the strip; and its row of bottles.
   const tier = ([from, to, row]) => [
     ...(from > 0 ? [furniture([ROW_FROM, from - 0.5, 8], [ROW_FROM + ROW_WIDTH, from, 15], "#glass")] : []),
     furniture([ROW_FROM, Math.max(0, from - 0.5), 7.75], [ROW_FROM + ROW_WIDTH, Math.max(0.5, from), 8], "#led", { south: null }, true),
@@ -11698,11 +10056,9 @@ function planterLang() {
     cubes[name] = null;
   }
 }
-// The bar is fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function barFittings() {
   return ["bar_counter", "bar_stool", "back_bar"];
 }
-// A white front under a dark stone top; a leather seat on an iron column; and a cabinet under shelves of bottles.
 function barRecipes() {
   shaped("bar_counter", ["BBB", "QQQ"], { B: "minecraft:polished_blackstone_slab", Q: "minecraft:quartz_block" }, 3);
   shaped("bar_stool", ["L", "I", "I"], { L: "minecraft:leather", I: "minecraft:iron_ingot" }, 2);
@@ -11716,20 +10072,6 @@ function barLang() {
   };
 }
 
-// The robot bartender (see RobotBartenderBlock), drawn facing north, its right hand to the east, two blocks tall. Its
-// lower block's model is its body: a chrome pedestal on a round foot ringed by a cyan glow, the column up to a graphite
-// collar, white hips, a graphite waist, the white torso with a cyan light on its chest under a shoulder yoke, and the
-// chrome neck. The rest its renderer draws over it, moving, each part a state of the lower block, drawn where it
-// stands unturned and turned about its own joint (see RobotBartenderRenderer, whose joints are where these parts meet):
-// the head, rounded white over a dark visor band, chrome ears and a nub on top, turning about the neck; the visor's
-// glow, a cyan strip a hair in front of the band, left out as it blinks; each arm's upper arm, a white shoulder over a
-// chrome arm hanging to the elbow, swinging from the shoulder, and its forearm, a graphite elbow, a white forearm
-// reaching forward and a graphite hand, bending at the elbow; and what it holds: the glass it polishes in its left
-// hand, thin walls round a hollow on a base, the drink it pours into it, Nebula Fizz under a striped straw, the
-// cocktail shaker in its right, a chrome tin under its cap, and the polishing cloth draped over its right hand. Parts
-// reaching into the block above take their faces' texture from inside its sixteen pixels, a patch of it as big as the
-// face. Its upper block is only room for them, with nothing of its own. The item is the whole bartender at rest, its
-// forearms forward, the glass and the cloth in its hands. Its mocktails are item sprites.
 const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forearm", "right_upper_arm", "right_forearm", "glass", "drink", "shaker", "cloth"];
 {
   const block = (name) => `${ID}:block/${name}`;
@@ -11740,7 +10082,6 @@ const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forear
     particle: block("robot_bartender_white"),
   };
   const lit = { neoforge_data: { block_light: 15, sky_light: 15 } };
-  // A box of it, each face a patch of the texture from its corner as big as the face; glowing, unshaded, where lit.
   const part = (from, to, texture, glowing = false) => {
     const [width, height, depth] = [0, 1, 2].map((axis) => Math.min(16, to[axis] - from[axis]));
     const patches = {
@@ -11752,7 +10093,6 @@ const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forear
       faces: Object.fromEntries(Object.entries(patches).map(([face, uv]) => [face, { texture, uv, ...(glowing ? lit : {}) }])),
     };
   };
-  // A part of its right side mirrored onto its left, across the model's middle.
   const mirrored = (element) => ({ ...element, from: [16 - element.to[0], element.from[1], element.from[2]], to: [16 - element.from[0], element.to[1], element.to[2]] });
   const body = [
     part([3.5, 0, 2.5], [12.5, 1.5, 11.5], "#chrome"),
@@ -11777,7 +10117,6 @@ const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forear
     part([11.4, 26.5, 6], [11.8, 28.5, 8], "#chrome"),
     part([7.5, 31.5, 6.5], [8.5, 32, 7.5], "#chrome"),
   ];
-  // The eyes' strip, the whole of its texture squeezed onto its face.
   const visor = [{ from: [5.7, 27.2, 3.45], to: [10.3, 28.3, 3.6], shade: false, faces: { north: { texture: "#eyes", uv: [0, 0, 16, 16], ...lit } } }];
   const rightUpperArm = [
     part([11.4, 20.4, 5.9], [13.6, 22.8, 8.1], "#white"),
@@ -11788,7 +10127,6 @@ const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forear
     part([11.7, 15.8, 1.8], [13.3, 17.2, 6.2], "#white"),
     part([11.8, 15.7, 0.2], [13.2, 17.3, 1.8], "#dark"),
   ];
-  // The glass, inside the left hand: a base and four thin walls round its hollow.
   const glass = [
     part([4.3, 15.6, 0], [6.3, 15.9, 2], "#glass"),
     part([4.3, 15.9, 0], [6.3, 18.6, 0.25], "#glass"),
@@ -11848,12 +10186,9 @@ const BARTENDER_PARTS = ["body", "head", "visor", "left_upper_arm", "left_forear
     write(`assets/${ID}/models/item/${drinkName}.json`, { parent: "minecraft:item/generated", textures: { layer0: `${ID}:item/${drinkName}` } });
   }
 }
-// What of the robot bartender is fitted rather than built in: breakable, and no part of the airframe.
 function robotBartenderFittings() {
   return ["robot_bartender"];
 }
-// The servo whirr of its head turning to a customer, its shaker's rattle, the pour and the glass set down, and its
-// robot voice, greeting a customer and answering a sale, each time one of three lines (see tools/generate_sounds.mjs).
 function robotBartenderSounds() {
   const LINES = 3;
   const voiced = (name) => ({ subtitle: `subtitles.${ID}.${name}`, sounds: Array.from({ length: LINES }, (_, i) => ({ name: `${ID}:${name}_${i + 1}` })) });
@@ -11864,7 +10199,6 @@ function robotBartenderSounds() {
     bartender_serve: voiced("bartender_serve"),
   };
 }
-// Iron round an observer for its eyes and a redstone block for its works, under glass bottles for its trade.
 function robotBartenderRecipes() {
   shaped("robot_bartender", ["BOB", "IRI", " I "], {
     B: "minecraft:glass_bottle", O: "minecraft:observer", I: "minecraft:iron_ingot", R: "minecraft:redstone_block",
@@ -11886,12 +10220,6 @@ function robotBartenderLang() {
   };
 }
 
-// The duty-free kiosk (see DisplayShelfBlock and AwningBlock), drawn facing north. The display's cabinet: the
-// counters' blue with two drawers. Its showcase, against the south side of the block: a white base, back and top, the
-// back lit, glass sides and front, a glass shelf across it, perfumes standing on the base under gold caps and boxes of
-// chocolates on the shelf, one stacked on another; seen through glass, so drawn translucent. The awning's canopy: the
-// striped fabric over the top of the block on a steel rib along either side; with its valance, a steel tube along its
-// front edge and the scalloped valance hanging from it. Its rod: a slim steel tube right through the block.
 {
   const block = (name) => `${ID}:block/${name}`;
   const display = {
@@ -11967,11 +10295,9 @@ function robotBartenderLang() {
   dropsItself("awning");
   cubes.awning = null;
 }
-// The kiosk is fitted into the cabin rather than built into the airliner: breakable, and no part of the airframe.
 function dutyFreeKioskFittings() {
   return ["duty_free_display", "awning"];
 }
-// A blue cabinet under glass, with a bottle and a box of cocoa; lime and white wool on iron.
 function dutyFreeKioskRecipes() {
   shaped("duty_free_display", ["GGG", "BCB", "PPP"], { G: "minecraft:glass_pane", B: "minecraft:glass_bottle", C: "minecraft:cocoa_beans", P: "minecraft:blue_concrete" }, 2);
   shaped("awning", ["LWL", "I I"], { L: "minecraft:lime_wool", W: "minecraft:white_wool", I: "minecraft:iron_nugget" }, 4);
@@ -11986,53 +10312,34 @@ function dutyFreeKioskLang() {
 const blocks = [...Object.keys(cubes), "airliner_door"].map((name) => `${ID}:${name}`);
 const tag = (values) => ({ replace: false, values });
 write("data/minecraft/tags/block/mineable/pickaxe.json", tag(blocks.filter((b) => !b.endsWith("tire") && !b.endsWith("landing_target") && !b.endsWith("cabin_curtain"))));
-// The care package is a wooden crate, the gym floor maple, the wall bars and the gym bench ash, the garden beds and the
-// sprinklers' boxes spruce, and the shelf units' end panels birch.
 write("data/minecraft/tags/block/mineable/axe.json", tag([`${ID}:cargo_crate`, `${ID}:paper_plane_box`, `${ID}:gym_floor`, `${ID}:wall_bars`, `${ID}:gym_bench`,
   `${ID}:garden_bed`, `${ID}:sprinkler`, `${ID}:shelf_unit`]));
 write("data/minecraft/tags/block/doors.json", tag([`${ID}:airliner_door`]));
 write("data/minecraft/tags/item/doors.json", tag([`${ID}:airliner_door`]));
-// Villagers find their way through it like a wooden door; this lets them open it on the way to their seats too.
 write("data/minecraft/tags/block/mob_interactable_doors.json", tag([`${ID}:airliner_door`]));
-// Climbed as a ladder is.
 write("data/minecraft/tags/block/climbable.json", tag([...poolClimbable(), ...gymHallClimbable(), "bunk_ladder", "crew_ladder"].map((name) => `${ID}:${name}`)));
-// Sable's physics: the whole airframe is aircraft-light, and the tires let it roll down a runway on their own.
 const GROUND = ["launch_pad_grate", "launch_pad_hub", "landing_target", "tower_radio", "tower_radar", "transponder", "motion_sensor", "lift_panel", "jet_bridge", "check_in_desk", ...towerInstrumentsGround()];
 const airliner = blocks.filter((b) => !GROUND.some((ground) => b.endsWith(`:${ground}`)));
-// What is fitted into the cabin rather than built into the airliner: light like the rest, but not hull, and breakable.
 const FITTINGS = ["space_rock", "space_rock_magma", "light_strip", "pendant_light", "light_cable", "halo_light", "wall_light", "floor_light", "overhead_bin", "passenger_screen", "hoop", "scoreboard", "ball_rack", "galley",
   "model_airliner", "model_zeppelin", "model_rocket", "model_freighter", "paper_plane_box", "horn_cord", "livery_board", "livery_selector", "flag_halyard", "flagstaff", "lookout_glass", "screen_stand", "ballast_valve", "searchlight", "searchlight_handle", "floodlight", "franking_machine", "mail_sack", "banner_cleat", "crane_winch", "carrier_lever", "skywriting_board", "boarding_stairs_button", "boost_button", "ships_plaque", "picture_board", "engine_repeater", "bubble_level", "duty_free_counter", "springboard", "starlight_panel", "gym_rings", "hide_and_seek_button", ...ROOM_DIVIDERS, "vacuum_toilet"];
 FITTINGS.push(...holdAndTailFittings());
 FITTINGS.push(...airstairFittings());
-// An open plug door's panel stands in blocks of its own, laid and taken away by the door.
 FITTINGS.push("parked_panel");
 FITTINGS.push(...roverFittings());
 FITTINGS.push(...rampFittings());
-// The club's bandstand is fitted into her club, set down and taken up by hand.
 FITTINGS.push("bandstand");
-// The Spookie's hammock is fitted into her crew quarters, and her engineering's machines into it.
 FITTINGS.push("spookie_hammock", "jump_drive", "breaker_board", "coolant_valve", "crossbow_rack");
-// Her tractor beam is fitted under her belly and its pad into her cargo hold's floor, and both set up by hand anywhere.
 FITTINGS.push("tractor_beam", "beam_pad");
-// Her sticker map hangs on her entry hall's wall, and goes up by hand anywhere.
 FITTINGS.push("sticker_map");
-// Her running repairs' fault spots and board are fitted round her rooms, and set up by hand anywhere.
 FITTINGS.push("fault_panel", "leaky_pipe", "repair_board");
 FITTINGS.push("gravity_switch");
-// Her bowling lane's pins, boards and ball return are fitted down her starboard prong, and set up by hand anywhere.
 FITTINGS.push("bowling_pin", "bowling_lane", "ball_return");
-// Her console's modules are fitted into her cockpit, and set up by hand anywhere.
 FITTINGS.push(...CONSOLE_KINDS.map((kind) => `console_${kind}`));
-// The round floor window and its panel are fitted into her lounge, and laid and taken out by hand anywhere.
 FITTINGS.push("floor_window", "floor_window_panel");
-// Her beach's palms, parasol, loungers and torches are fitted into her lounge too, set down and taken up by hand.
 FITTINGS.push("potted_palm", "parasol", "sun_lounger", "tiki_torch");
-// Her crew ladder is fitted up her core, and set up by hand anywhere.
 FITTINGS.push("crew_ladder");
-// The freighter's outside fittings, fitted onto her hull.
 FITTINGS.push(...hullFittingNames());
 FITTINGS.push(...surfacePanelFittings());
-// What a zeppelin's flank screens are solid with is laid under them, outside her frame.
 FITTINGS.push("flank_screen");
 FITTINGS.push(...slideFittings());
 FITTINGS.push(...rubberDuckFittings());
@@ -12066,7 +10373,6 @@ FITTINGS.push(...shaftDecorFittings());
 FITTINGS.push(...snackMachineFittings());
 FITTINGS.push(...labFittings());
 FITTINGS.push(...domeFittings());
-// The floor a lift lays under its car is fitted into the shaft, not part of her frame.
 FITTINGS.push("lift_floor");
 FITTINGS.push(...foodLabFittings());
 FITTINGS.push(...greenhouseFittings());
@@ -12080,45 +10386,28 @@ FITTINGS.push(...clubBarFittings());
 FITTINGS.push(...girderDecorFittings());
 const structure = airliner.filter((b) => !FITTINGS.some((fitting) => b.endsWith(`:${fitting}`)));
 write("data/sable/tags/block/super_light.json", tag(airliner));
-// What counts as the inside of an airliner for the spawn guard: everything but the gear, which stands on open ground,
-// and the buttons, the airstairs' (the call button on the gear and the one on the skin outside by the top of the stairs
-// among them) and the doors'; but the self-destruct button, on the flight deck's wall like its other controls, and the
-// rocket's boost button, on her centre console, are in.
 const outsideButton = (b) => b.endsWith("_button") && !b.endsWith(":self_destruct_button") && !b.endsWith(":rocket_boost_button");
 write(`data/${ID}/tags/block/airframe.json`, tag(structure.filter((b) => !b.includes("landing_gear") && !outsideButton(b))));
-// What cannot be broken, except by a player sneaking with a wrench or in creative mode: the airliner's frame and
-// controls, its own blocks and the other mods' it is built with, but not the cabin floor, where the building goes, nor
-// the rocket's floors finished as her rooms', which stand in its place.
 write(`data/${ID}/tags/block/unbreakable.json`, tag([
   ...structure.filter((b) => !b.endsWith("cabin_floor") && !b.endsWith(":rocket_floor")),
   ...["createpropulsion:wing", "createpropulsion:creative_thruster", "createpropulsion:thruster", "offroad:wheel_mount",
     "simulated:physics_assembler"].map((id) => ({ id, required: false })),
 ]));
-// Other mods' blocks held the same way only within an airframe's frame (see FrameProtection): a zeppelin's gas cells,
-// in any of the dyes' colours, and its burners, which on anyone else's balloon break as ever.
 const DYES = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown",
   "green", "red", "black"];
 write(`data/${ID}/tags/block/unbreakable_in_frame.json`, tag([
   ...DYES.map((dye) => `aeronautics:${dye}_envelope`), "aeronautics:adjustable_burner",
 ].map((id) => ({ id, required: false }))));
 write("data/sable/tags/block/slippery.json", tag([`${ID}:landing_gear_tire`]));
-// The cabin's loose things: inside an assembled airliner's hull they live among its blocks, and Sable leaves them there
-// to carry them along, as it does Create's seats, instead of putting them out into the world (see SableFlight); the
-// rocket's rover, stowed in its cradle (see Rover); and her lab's tardigrade (see Tardigrade).
 write("data/sable/tags/entity_type/retain_in_sub_level.json", tag([`${ID}:trolley`, `${ID}:basketball`, `${ID}:paper_plane`, `${ID}:lift_car`,
   `${ID}:rover`, `${ID}:tardigrade`, `${ID}:spookie`, `${ID}:bowling_ball`]));
-// A lift's car lives among its ship's blocks and goes with them: taken away, it goes too.
 write("data/sable/tags/entity_type/destroy_with_sub_level.json", tag([`${ID}:lift_car`, `${ID}:tardigrade`, `${ID}:spookie`]));
-// What the sky crane's hook lifts (see CraneHook): animals and vehicles, never players, villagers or monsters; and in its
-// net, chests, barrels and care packages with all they hold. A camel it catches but cannot lift: too heavy.
 write(`data/${ID}/tags/entity_type/crane_loads.json`, tag(["horse", "donkey", "mule", "llama", "trader_llama", "camel", "skeleton_horse",
   "zombie_horse", "cow", "mooshroom", "pig", "sheep", "goat", "boat", "chest_boat", "minecart", "chest_minecart", "furnace_minecart",
   "hopper_minecart"].map((id) => `minecraft:${id}`)));
-// What the flying carrier's clamps top a plane's tanks up with: whatever the modpack counts as fuel, and water for steam.
 write(`data/${ID}/tags/fluid/carrier_fuel.json`, tag(["#c:fuel", "minecraft:water"]));
 write(`data/${ID}/tags/block/crane_cargo.json`, tag(["minecraft:chest", "minecraft:trapped_chest", "minecraft:barrel", `${ID}:cargo_crate`]));
 
-// Recipes, for repairing and extending an airliner in survival; the blueprints themselves are creative only.
 const item = (id) => ({ item: id });
 function shaped(name, pattern, key, count) {
   write(`data/${ID}/recipe/${name}.json`, {
@@ -12139,7 +10428,6 @@ shaped("parachute_rack", ["PPP", "P P", "PPP"], { P: `${ID}:parachute` }, 1);
 shaped("paper_plane_box", ["PPP", "PCP", "PPP"], { P: `${ID}:paper_plane`, C: "minecraft:chest" }, 1);
 shaped("horn_cord", ["S", "S", "P"], { S: "minecraft:string", P: "minecraft:dark_oak_planks" }, 1);
 shaped("livery_board", ["RYB", "PPP"], { R: "minecraft:red_dye", Y: "minecraft:yellow_dye", B: "minecraft:blue_dye", P: "minecraft:dark_oak_planks" }, 1);
-// The livery selector: a livery board between two more dark oak planks, its swatches painted out as pictures.
 shaped("livery_selector", ["PLP"], { L: `${ID}:livery_board`, P: "minecraft:dark_oak_planks" }, 1);
 shaped("flagstaff", ["W", "S", "S"], { W: "minecraft:white_dye", S: "minecraft:stick" }, 2);
 shaped("flag_halyard", ["S", "F", "C"], { S: "minecraft:string", F: `${ID}:flagstaff`, C: "minecraft:copper_ingot" }, 1);
@@ -12184,7 +10472,6 @@ shaped("gravity_switch", ["YBY", "IFI", " I "], { Y: "minecraft:yellow_dye", B: 
 shaped("beam_pad", ["LRL", "III"], { L: "minecraft:lime_dye", R: "minecraft:redstone", I: "minecraft:iron_ingot" }, 2);
 shaped("breaker_board", ["ILI", "LRL", "ILI"], { I: "minecraft:iron_ingot", L: "minecraft:lever", R: "minecraft:redstone" }, 1);
 shaped("jump_drive", ["ICI", "BEB", "III"], { I: "minecraft:iron_ingot", C: "minecraft:end_crystal", B: "minecraft:blue_ice", E: "minecraft:ender_eye" }, 1);
-// Her console's modules: a screen of glass over iron, each with what it works in its middle.
 const CONSOLE_PARTS = { readouts: "minecraft:clock", scanner: "minecraft:compass", engines: "minecraft:comparator", switches: "minecraft:lever",
   boost: "minecraft:blaze_powder", jump: "minecraft:ender_eye", climb: "minecraft:firework_rocket", slam: "minecraft:anvil" };
 for (const [kind, part] of Object.entries(CONSOLE_PARTS)) {
@@ -12232,7 +10519,6 @@ shaped("hull_light_band", ["PPP", "GGG", "PPP"], { P: `${ID}:airframe_panel`, G:
 shaped("bandstand", ["NNN", "PPP"], { N: "minecraft:note_block", P: "minecraft:dark_oak_slab" }, 1);
 shaped("spookie_hammock", ["I I", "WWW", "I I"], { I: "minecraft:iron_bars", W: "minecraft:orange_wool" }, 1);
 shaped("oval_window", ["NGN", "GGG", "NGN"], { G: "minecraft:glass", N: "minecraft:iron_nugget" }, 1);
-// Two portholes from a pane of glass in a ring of iron.
 shaped("porthole", [" N ", "NGN", " N "], { G: "minecraft:glass", N: "minecraft:iron_nugget" }, 2);
 shaped("light_cable", ["S", "S", "S"], { S: "minecraft:string" }, 3);
 shaped("overhead_bin", ["PPP", "P P", "PPP"], { P: `${ID}:airframe_panel` }, 2);
@@ -12245,7 +10531,6 @@ shaped("trolley", ["III", "ICI", "N N"], { I: "minecraft:iron_ingot", C: "minecr
 shaped("chicken_meal", ["CPB"], { C: "minecraft:cooked_chicken", P: "minecraft:baked_potato", B: "minecraft:bowl" }, 1);
 shaped("pasta_meal", ["WMB"], { W: "minecraft:wheat", M: "minecraft:brown_mushroom", B: "minecraft:bowl" }, 1);
 shaped("pretzels", ["WSW"], { W: "minecraft:wheat", S: "minecraft:sugar" }, 4);
-// Snow and sugar churned into milk, on a wheat cone.
 shaped("ice_cream", ["SNS", " M ", " W "], { S: "minecraft:sugar", N: "minecraft:snowball", M: "minecraft:milk_bucket", W: "minecraft:wheat" }, 2);
 shaped("airline_coffee", ["C", "M", "P"], { C: "minecraft:cocoa_beans", M: "minecraft:milk_bucket", P: "minecraft:paper" }, 2);
 shaped("cargo_crate", ["PSP", "PCP", "PPP"], { P: "minecraft:oak_planks", S: `${ID}:parachute`, C: "minecraft:chest" }, 1);
@@ -12283,25 +10568,17 @@ shaped("tail_camera_display", ["GGG", "PSP"], { G: "minecraft:black_stained_glas
 shaped("announcement_panel", ["GGG", "PNP"], { G: "minecraft:black_stained_glass_pane", P: `${ID}:airframe_panel`, N: "minecraft:note_block" }, 1);
 shaped("flight_map", ["GGG", "GMG", "PRP"], { G: "minecraft:black_stained_glass_pane", M: "minecraft:map", P: `${ID}:airframe_panel`, R: "minecraft:redstone" }, 1);
 shaped("landing_gear_tire", ["KKK", "KSK", "KKK"], { K: "minecraft:black_wool", S: "minecraft:iron_ingot" }, 4);
-// Duty free and the paper plane: a counter of glass, emeralds and a chest on white concrete; a sheet of paper folds
-// into a plane; a cap in the shape of a helmet, with a gold badge; a model airliner, its fuselage and wings of airframe
-// panel on a stick.
 shaped("duty_free_counter", ["GGG", "ECE", "WWW"], { G: "minecraft:glass", E: "minecraft:emerald", C: "minecraft:chest", W: "minecraft:white_concrete" }, 1);
 shaped("paper_plane", ["P"], { P: "minecraft:paper" }, 1);
-// The laser pointer: red glass over a stick of redstone in an iron tube.
 shaped("laser_pointer", ["G", "R", "I"], { G: "minecraft:red_stained_glass_pane", R: "minecraft:redstone", I: "minecraft:iron_ingot" }, 1);
 shaped("pilot_cap", ["WGW", "W W"], { W: "minecraft:black_wool", G: "minecraft:gold_nugget" }, 1);
 shaped("model_airliner", [" P ", "PPP", " S "], { P: `${ID}:airframe_panel`, S: "minecraft:stick" }, 1);
-// The pilot's helmet: an iron shell, a dark glass visor across its middle and black wool ear cups under it.
 shaped("pilot_helmet", ["III", "IGI", "W W"], { I: "minecraft:iron_ingot", G: "minecraft:black_stained_glass_pane", W: "minecraft:black_wool" }, 1);
-// The space helmet: a white shell, a gold visor across its middle and an iron ring at its neck under it.
 shaped("space_helmet", ["CCC", "CGC", "III"], { C: "minecraft:white_concrete", G: "minecraft:gold_ingot", I: "minecraft:iron_ingot" }, 1);
 shaped("springboard", ["WWW", "PSP"], { W: "minecraft:white_wool", P: "minecraft:birch_planks", S: "minecraft:slime_ball" }, 1);
 shaped("starlight_panel", ["WWW", "WGW", "WWW"], { W: "minecraft:blue_wool", G: "minecraft:glowstone_dust" }, 8);
 shaped("gym_rings", ["C C", "L L", "P P"], { C: "minecraft:chain", L: "minecraft:leather", P: "minecraft:birch_planks" }, 1);
 shaped("hide_and_seek_button", ["B", "N", "I"], { B: "minecraft:stone_button", N: "minecraft:note_block", I: "minecraft:iron_ingot" }, 1);
-// Room dividers: cloth hung from a rail on rings, a cream panel of pale wood, an arch of cream panels whitened, and
-// the exit sign's glowing green glass.
 shaped("cabin_curtain", ["NSN", "WWW", "WWW"], { N: "minecraft:iron_nugget", S: "minecraft:stick", W: "minecraft:white_wool" }, 6);
 shaped("cabin_partition", ["PPP", "PDP", "PPP"], { P: "minecraft:birch_planks", D: "minecraft:white_dye" }, 8);
 shaped("cabin_arch", ["PDP", "P P"], { P: `${ID}:cabin_partition`, D: "minecraft:white_dye" }, 4);
@@ -12309,7 +10586,6 @@ shaped("exit_sign", ["GLG"], { G: "minecraft:green_stained_glass_pane", L: "mine
 holdAndTailRecipes();
 smugglerHoldRecipes();
 bowlingRecipes();
-// The vacuum toilet: a bucket for its bowl in iron.
 shaped("vacuum_toilet", ["IBI", " I "], { I: "minecraft:iron_ingot", B: "minecraft:bucket" }, 1);
 flightDeckRecipes();
 rubberDuckRecipes();
@@ -12346,11 +10622,7 @@ towerInstrumentsRecipes();
 greenhouseRecipes();
 clubBarRecipes();
 
-// The First Flight advancements. The first opens the tab on joining a world, quietly, as vanilla's tabs open: no toast
-// and no line in chat for something nobody did. Each of the rest has one criterion, "done", that only the mod grants,
-// when it happens (see FirstFlight).
 const FIRST_FLIGHT = [
-  // name, parent, icon, frame, title, description
   ["root", null, "airliner_blueprint", "task", "First Flight", "Airliners, from the runway to the jet stream"],
   ["cleared_for_takeoff", "root", "thrust_lever", "task", "Cleared for Takeoff", "Be aboard an airliner as it climbs away from the runway"],
   ["buckle_up", "root", "seatbelt_sign", "task", "Buckle Up", "Try to get up from your seat while the seatbelt signs are on"],
@@ -13145,9 +11417,6 @@ namesEveryConfigKey(LANG);
 write(`assets/${ID}/lang/en_us.json`, LANG);
 console.log("ok");
 
-// Stops the run, naming them, if any of the mod's config keys or sections has no name in the lang file, or a name is
-// left in it for a key there is no longer: NeoForge's configuration screen looks each up as
-// skyliners.configuration.<key>, and shows one without a name as that raw key.
 function namesEveryConfigKey(lang) {
   const sources = ["SkylinersConfig.java", "SkylinersClientConfig.java"]
     .map((file) => readFileSync(resolve(ROOT, `../java/dev/${ID}/${file}`), "utf8"));

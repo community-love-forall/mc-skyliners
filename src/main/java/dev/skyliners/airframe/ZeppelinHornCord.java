@@ -3,13 +3,7 @@ package dev.skyliners.airframe;
 import dev.skyliners.SkylinersConfig;
 import dev.skyliners.SkylinersRegistry;
 
-/**
- * The horn cord in the control car (see {@link dev.skyliners.block.HornCordBlock}): hanging from the roof to starboard,
- * just aft of the control head, where whoever flies the zeppelin reaches it. It hangs from the roof face to face, so it
- * is assembled with the zeppelin, and holds nothing up.
- */
 final class ZeppelinHornCord implements ZeppelinPiece {
-    /** How far out to starboard of the middle the cord hangs, and how far aft of the car's front, in blocks. */
     private static final int OUT = 2;
     private static final int BACK = 5;
 
@@ -24,7 +18,6 @@ final class ZeppelinHornCord implements ZeppelinPiece {
         return SkylinersConfig.HORN.get();
     }
 
-    /** In the control car, the same at every size. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
@@ -35,7 +28,6 @@ final class ZeppelinHornCord implements ZeppelinPiece {
         ZeppelinLayout.Car car = layout.car();
         int y = car.roof() - 1;
         int z = car.front() + BACK;
-        // The car's inside is laid as air, so it is clear of whatever is laid there that is not.
         if (layout.stateAt(OUT, y, z).isAir() && !layout.stateAt(OUT, car.roof(), z).isAir()) {
             layout.set(OUT, y, z, SkylinersRegistry.HORN_CORD.get().defaultBlockState());
         }

@@ -12,11 +12,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-/**
- * The top of a retractable leg, where it meets the hull, whose block entity raises and lowers the leg below it (see
- * {@link RetractableLegBlockEntity}): the airliner's gear bay and the freighter's leg bay. FACING turns with the ship,
- * and the leg's links turn with it (see {@link Turning}).
- */
 public abstract class RetractableLegBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -30,7 +25,6 @@ public abstract class RetractableLegBlock extends BaseEntityBlock {
         builder.add(FACING);
     }
 
-    /** Put down by hand, it faces the way whoever puts it down faces. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());

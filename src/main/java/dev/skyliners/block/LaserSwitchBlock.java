@@ -24,19 +24,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The laser path clearer's switch, on the flight deck's centre console: a big button under a flip-up guard, a red laser
- * beam pictured beside it, the button glowing red while the armed laser clears the way and amber while, low down with
- * the engines idle, it holds its fire at blocks and shoots only hostile mobs. Use it to arm the laser, its turret
- * dropping out under the nose, the belly and the wings with a rising whine, and again to disarm it (see {@link
- * LaserSwitchBlockEntity}). FACING is the way its face looks, toward the pilots.
- */
 public class LaserSwitchBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<LaserSwitchBlock> CODEC = simpleCodec(LaserSwitchBlock::new);
     public static final BooleanProperty ARMED = BooleanProperty.create("armed");
-    /** Whether the armed laser, low down, holds its fire at blocks: the button glows amber rather than red. */
     public static final BooleanProperty HOLDING = BooleanProperty.create("holding");
-    /** A module of the console with the button and its guard on it. */
     private static final VoxelShape SHAPE = ConsoleModule.with(3, 3);
 
     public LaserSwitchBlock(Properties properties) {
@@ -54,7 +45,6 @@ public class LaserSwitchBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING, ARMED, HOLDING);
     }
 
-    /** Put down by hand, its face looks at whoever puts it down, as it looks at the pilots. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

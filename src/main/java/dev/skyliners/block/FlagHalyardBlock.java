@@ -29,19 +29,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The foot of a flagstaff, where its halyard is made fast to a brass cleat: the ship's colours are hoisted here. Use it
- * with a banner and the banner is bent on and run up the staff, a pulley squeaking, and once it is closed up at the top
- * it flies as a great flag streaming aft, with a flap of cloth, and the zeppelin it stands on has its pattern painted
- * on its top and bottom fins (see the client's {@code ShipsColoursRenderer} and {@code ShipsColours}). Use it with an
- * empty hand and the colours are struck, the banner handed back. FACING is the way the flag streams out; the staff is
- * the {@link FlagstaffBlock}s stacked on it.
- */
 public class FlagHalyardBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<FlagHalyardBlock> CODEC = simpleCodec(FlagHalyardBlock::new);
-    /** The most flagstaff looked for over a halyard, in blocks. */
     private static final int TALLEST_STAFF = 32;
-    /** How loud the flag's flap is as it breaks out at the top of the staff (heard 16 blocks off for each). */
     private static final float FLAP_VOLUME = 3;
     private static final float FLAP_PITCH = 0.6F;
     private static final VoxelShape SHAPE = Shapes.or(Block.box(3, 0, 3, 13, 2, 13), Block.box(6.5, 2, 6.5, 9.5, 16, 9.5));
@@ -60,7 +50,6 @@ public class FlagHalyardBlock extends HorizontalDirectionalBlock implements Enti
         builder.add(FACING);
     }
 
-    /** Put down by hand, its flag streams out the way whoever puts it down looks. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -71,7 +60,6 @@ public class FlagHalyardBlock extends HorizontalDirectionalBlock implements Enti
         return SHAPE;
     }
 
-    /** How many blocks of flagstaff stand on a halyard, the colours flown from the top of them. */
     public static int staffHeight(BlockGetter level, BlockPos foot) {
         int height = 0;
         while (height < TALLEST_STAFF && level.getBlockState(foot.above(height + 1)).getBlock() instanceof FlagstaffBlock) {
@@ -109,7 +97,6 @@ public class FlagHalyardBlock extends HorizontalDirectionalBlock implements Enti
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The colours closed up at the top, the flag breaks out with a flap; still rising, it looks again later. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (!(level.getBlockEntity(pos) instanceof FlagHalyardBlockEntity halyard) || !halyard.flying()) {
@@ -123,7 +110,6 @@ public class FlagHalyardBlock extends HorizontalDirectionalBlock implements Enti
         level.playSound(null, pos.above(staffHeight(level, pos)), SoundEvents.ARMOR_EQUIP_ELYTRA.value(), SoundSource.BLOCKS, FLAP_VOLUME, FLAP_PITCH);
     }
 
-    /** Broken, it drops the colours it flies. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof FlagHalyardBlockEntity halyard && halyard.flying()) {

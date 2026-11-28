@@ -19,22 +19,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The announcement panel's workings: which autopilot makes its announcements (as an offset turned with the panel, so
- * the link holds wherever the airliner is; see {@link Turning}), and where each announcement stands (see
- * {@link Announcement.Standing}), which the server looks at every {@link #LOOK} ticks and sends the clients as it
- * changes, for them to light, grey or pulse each tile. A panel the blueprint did not link, put up by hand, links itself
- * to the nearest autopilot within the flight deck's reach. A tile pressed asks the autopilot for its announcement,
- * which it only makes if it stands ready: a click says it was taken, a dull one that it was not.
- */
 public class AnnouncementPanelBlockEntity extends BlockEntity {
-    /** How often the server looks where the announcements stand, in ticks. */
     private static final int LOOK = 5;
 
-    /** Where the autopilot is, from this block; null until linked. */
     @Nullable
     private BlockPos autopilot;
-    /** Where each announcement stands, by its tile; kept on the server and sent to the clients. */
     private final Announcement.Standing[] standings = new Announcement.Standing[Announcement.values().length];
     private int sinceLook;
 
@@ -43,21 +32,15 @@ public class AnnouncementPanelBlockEntity extends BlockEntity {
         Arrays.fill(standings, Announcement.Standing.READY);
     }
 
-    /** Links the panel to its autopilot. */
     public void configure(BlockPos offset) {
         autopilot = offset;
         setChanged();
     }
 
-    /** Where an announcement stands, as last sent. */
     public Announcement.Standing standing(Announcement announcement) {
         return standings[announcement.ordinal()];
     }
 
-    /**
-     * The autopilot that makes the panel's announcements, if it is there; on the server, an unlinked panel links
-     * itself to the nearest one first, if there is one.
-     */
     @Nullable
     private AutopilotBlockEntity autopilot() {
         if (level == null) {
@@ -73,7 +56,6 @@ public class AnnouncementPanelBlockEntity extends BlockEntity {
         return level.getBlockEntity(worldPosition.offset(autopilot)) instanceof AutopilotBlockEntity found ? found : null;
     }
 
-    /** A tile pressed, on the server: asks for its announcement, and says with a click whether it is made. */
     void press(Announcement announcement, ServerPlayer player) {
         AutopilotBlockEntity target = autopilot();
         if (target == null) {
@@ -86,7 +68,6 @@ public class AnnouncementPanelBlockEntity extends BlockEntity {
         look(target);
     }
 
-    /** Each tick, on the server: every so often, where the announcements stand. */
     void tick() {
         if (++sinceLook < LOOK) {
             return;
@@ -98,7 +79,6 @@ public class AnnouncementPanelBlockEntity extends BlockEntity {
         }
     }
 
-    /** Looks where the announcements stand, and tells the clients if any has moved. */
     private void look(AutopilotBlockEntity target) {
         boolean moved = false;
         for (Announcement announcement : Announcement.values()) {
@@ -133,7 +113,6 @@ public class AnnouncementPanelBlockEntity extends BlockEntity {
         }
     }
 
-    /** The clients only need where the announcements stand. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();

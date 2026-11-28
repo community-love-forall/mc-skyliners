@@ -16,14 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
-/**
- * The WC sign over a lavatory's door, set into the wall as the bulkhead signs are: a block of the bulkhead's cream
- * panelling with a lightbox in its face, behind the same brushed steel bezel, glowing whatever the light around (it
- * lights nothing). Its picture is a toilet, so it needs no reading: lit green while the WC is free, and lit red with
- * someone sitting on it while anyone is inside, a player or a villager alike, so the colour is not all it says (see
- * {@link WcSignBlockEntity} for how it knows). FACING is the way its face looks, out of the WC; put down, it faces
- * whoever puts it there.
- */
 public class WcSignBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<WcSignBlock> CODEC = simpleCodec(WcSignBlock::new);
     public static final BooleanProperty OCCUPIED = BooleanProperty.create("occupied");

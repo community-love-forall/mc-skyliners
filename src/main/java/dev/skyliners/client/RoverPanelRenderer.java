@@ -15,24 +15,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4f;
 
-/**
- * Draws the rover panel's screen (see {@link RoverPanelBlock}) over its face: the lamp across its top in the colour of
- * how the bay stands, blinking while the door or the winch works, and its three picture buttons under it, each in a
- * colour of its own with its picture in white: blue to send the rover down, green to call it home, violet for a remote.
- * The buttons light up as every touch panel's do (see {@link TouchPanelArt}): the one the crosshair rests on
- * brightened, and one that can do nothing now, the rover being out or in or the bay busy, dimmed. Players who cannot
- * read go by the pictures and colours.
- */
 public class RoverPanelRenderer implements BlockEntityRenderer<RoverPanelBlockEntity> {
-    /** The face, from the middle of the block toward the way it looks, lifted just off the panel's front. */
     private static final float FACE = -0.5F + RoverPanelBlock.THICKNESS / 16F + 0.002F;
-    /** The gap round each button and the lamp, in blocks. */
     private static final double GAP = 0.02;
-    /** How far out each way from its middle a button's picture reaches, as a share of the button's width. */
     private static final double PICTURE = 0.4;
-    /** How often the lamp blinks while the bay works, in ticks a blink. */
     private static final int BLINK = 8;
-    /** Lifts each layer off the one below it. */
     private static final float LAYER = 0.001F;
     private static final int CASING = 0xFF15171B;
     private static final int WHITE = 0xFFF2F6FB;
@@ -77,7 +64,6 @@ public class RoverPanelRenderer implements BlockEntityRenderer<RoverPanelBlockEn
         pose.popPose();
     }
 
-    /** Whether a button does anything as the bay stands: sending the rover down with it home, calling it home with it out. */
     private static boolean works(RoverPanelBlock.Button button, RoverPanelBlock.Status status) {
         return switch (button) {
             case DEPLOY -> status == RoverPanelBlock.Status.READY || status == RoverPanelBlock.Status.REFUSED;

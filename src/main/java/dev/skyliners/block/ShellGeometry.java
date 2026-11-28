@@ -18,68 +18,27 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The shapes of a skin block cut to the hull's curve, in two styles. Every shape is the block cut back by one or more
- * planes, keeping what lies below all of them; shape 0 is the whole block.
- * <p>
- * Fitted shapes cut the block by the hull's surface where it passes through it, taken as flat there: one plane, with
- * one of the whole-number directions with no component over 2 (98 of them, about 13 degrees apart at most), as deep
- * into the block as the surface lies, in eighths of the block's depth along that direction. Shape
- * {@code 1 + 7 * direction + (eighths - 1)} keeps the part of the block below its plane. Each block picks its own
- * plane, so the cuts of neighbouring blocks only roughly meet, with a small step where they do not.
- * <p>
- * Snapped shapes are cut through the block's corners and the middles of its edges only, so neighbouring blocks
- * always meet exactly. Each corner is inside the surface, on it ({@link #ON_SURFACE}) or outside; the surface crosses
- * an edge from an inside to an outside corner at the edge's middle, and the block keeps everything within its kept
- * corners and those crossings (their convex hull). Two blocks that share a side see the same four corners and edges
- * there, so their cuts run into each other along it without a step. What comes out is a builder's kit of slopes: 45
- * degrees corner to corner or middle to middle, one in two (about 27 or 63 degrees) corner to middle, the three-sided
- * corners where slopes meet, and a fold where the surface bends within one block. The kit is every corner pattern
- * a flat surface can make, numbered after the fitted shapes and leaving out those a fitted shape already cuts; those
- * that run unchanged along a level axis come first, so the curved cabin window can take just the fitted shapes and
- * those ({@link #WINDOW_COUNT}).
- */
 public final class ShellGeometry {
     public static final int WHOLE = 0;
-    /** Not a shape: the surface leaves nothing of the block. */
     public static final int NONE = -1;
-    /** Not a shape: a snapped corner pattern no flat surface makes, so no shape is cut for it. */
     public static final int UNMATCHED = -2;
-    /** Where a block's corner lies against the surface, for {@link #snapped}. */
     public static final int INSIDE = -1;
     public static final int ON = 0;
     public static final int OUTSIDE = 1;
-    /**
-     * How near the surface, in blocks, a corner has to lie to count as on it in the snapped style: within a quarter,
-     * the surface is taken through the corner itself rather than the middles of the edges either side of it.
-     */
     public static final double ON_SURFACE = 0.25;
-    /** The cut lies this many steps deep, out of the block's whole depth along its direction. */
     private static final int LEVELS = 8;
     private static final List<int[]> DIRECTIONS = directions();
-    /** The whole block and every fitted shape. */
     private static final int FITTED = 1 + DIRECTIONS.size() * (LEVELS - 1);
-    /**
-     * The snapped kit is found by tilting a plane through the block in every whole-number direction with no
-     * component over this, and moving it through the block; finer than any pattern needs.
-     */
     private static final int SWEEP = 8;
-    /** The cube's twelve edges, as pairs of corners (corner {@code x + 2y + 4z}). */
     private static final int[][] EDGES = {
         {0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}
     };
     private static final Kit KIT = kit();
-    /** Every shape: the fitted ones, then the snapped kit. */
     public static final int COUNT = FITTED + KIT.corners().size();
-    /** The shapes a curved cabin window can take: the fitted ones and the snapped ones that run along a level axis. */
     public static final int WINDOW_COUNT = FITTED + KIT.level();
-    /** Sub-cells per block edge the collision shape is stepped in. */
     private static final int STEPS = 4;
-    /** How thick, in pixels, the plate is that stands for a whole side in the occlusion shape; any thickness does. */
     private static final double PLATE = 1;
-    /** How far from a plane a point may lie and still count as on it, so a corner on the cut is kept. */
     private static final double ON_PLANE = 1e-9;
-    /** Faces smaller than this share of a block's side are slivers of rounding, not drawn. */
     private static final double SLIVER = 1e-6;
     private static final double[][][] PLANES = new double[COUNT][][];
     private static final List<List<Face>> FACES = new ArrayList<>(COUNT);
@@ -102,54 +61,31 @@ public final class ShellGeometry {
     private ShellGeometry() {
     }
 
-    /**
-     * One face of a shape: its unit outward normal, its corners in order, anticlockwise seen from outside, and the
-     * side of the block it lies on, or null for the cut across it.
-     */
     public record Face(float nx, float ny, float nz, List<float[]> corners, @Nullable Direction side) {
-        /** The block side the face mostly looks toward, for shading and its texture. */
         public Direction facing() {
             return Direction.getNearest(nx, ny, nz);
         }
     }
 
-    /**
-     * The snapped kit: each shape's corner pattern and planes, the level-axis ones first, and the shape for every
-     * pattern a flat surface makes, the fitted shape where one has the same cut.
-     */
     private record Kit(List<int[]> corners, List<double[][]> planes, int level, Map<Integer, Integer> shapes) {
     }
 
-    /** The faces of a shape. */
     public static List<Face> faces(int shape) {
         return FACES.get(shape);
     }
 
-    /** A shape in steps of a quarter block, for collision and selection. */
     public static VoxelShape shape(int shape) {
         return SHAPES[shape];
     }
 
-    /**
-     * What a shape shuts off from its neighbours, light and the faces drawn against it: a thin plate on each side the
-     * cut leaves whole, nothing on the sides it cuts into. Daylight still gets into the block through those, so its cut
-     * face is lit like the skin around it, but no further in than a whole side, which keeps it out of the cabin
-     * behind. A neighbour's face is only hidden where the block's own covers all of it: the stepped shape would also
-     * hide faces where the cut leaves a sliver of the side open.
-     */
     public static VoxelShape occlusion(int shape) {
         return OCCLUSIONS[shape];
     }
 
-    /**
-     * The way a shape's cut faces, out of what the block keeps: the normals of its faces cut across the block added
-     * up, each by its area, so a fold's larger face counts for more; nothing for the whole block.
-     */
     public static double[] outward(int shape) {
         return OUTWARD[shape].clone();
     }
 
-    /** Whether the shape's cut leaves this side of the block whole: every corner of it kept. */
     public static boolean whole(int shape, Direction side) {
         for (double[] plane : PLANES[shape]) {
             for (double[] corner : side(side)) {
@@ -161,11 +97,6 @@ public final class ShellGeometry {
         return true;
     }
 
-    /**
-     * The fitted shape for a block the surface passes through: its outward direction (any length), and the point on
-     * it nearest the block's middle, both in the block's own coordinates (0 to 1 across it). The whole block if the
-     * surface lies outside it, and {@link #NONE} if it leaves less than an eighth of it.
-     */
     public static int cut(double nx, double ny, double nz, double px, double py, double pz) {
         int best = 0;
         double bestDot = Double.NEGATIVE_INFINITY;
@@ -189,12 +120,6 @@ public final class ShellGeometry {
         return eighths < 1 ? NONE : 1 + best * (LEVELS - 1) + eighths - 1;
     }
 
-    /**
-     * The snapped shape for a block whose eight corners lie as given against the surface ({@link #INSIDE},
-     * {@link #ON} or {@link #OUTSIDE}; corner {@code x + 2y + 4z}, each coordinate 0 or 1): the whole block with no
-     * corner outside, {@link #NONE} where what lies within the surface has no volume, and {@link #UNMATCHED} for a
-     * pattern no flat surface makes.
-     */
     public static int snapped(int[] corners) {
         Integer shape = KIT.shapes().get(code(corners));
         if (shape != null) {
@@ -210,7 +135,6 @@ public final class ShellGeometry {
         return solid(kept(corners)) ? UNMATCHED : NONE;
     }
 
-    /** The same shape with the block turned about its vertical middle. */
     public static int rotate(int shape, Rotation rotation) {
         return remap(shape, v -> {
             BlockPos turned = new BlockPos(v[0], v[1], v[2]).rotate(rotation);
@@ -218,7 +142,6 @@ public final class ShellGeometry {
         });
     }
 
-    /** The same shape with the block mirrored. */
     public static int mirror(int shape, Mirror mirror) {
         return remap(shape, v -> switch (mirror) {
             case LEFT_RIGHT -> new int[]{v[0], v[1], -v[2]};
@@ -231,10 +154,6 @@ public final class ShellGeometry {
         int[] map(int[] direction);
     }
 
-    /**
-     * The shape with the block turned or mirrored: a fitted plane's direction mapped, or a snapped pattern's corners,
-     * each corner taken as its direction from the block's middle.
-     */
     private static int remap(int shape, DirectionMap map) {
         if (shape == WHOLE) {
             return WHOLE;
@@ -259,7 +178,6 @@ public final class ShellGeometry {
         return shape;
     }
 
-    /** The whole-number directions with no component over 2, each once (no common factor). */
     private static List<int[]> directions() {
         List<int[]> directions = new ArrayList<>();
         for (int x = -2; x <= 2; x++) {
@@ -274,7 +192,6 @@ public final class ShellGeometry {
         return List.copyOf(directions);
     }
 
-    /** A fitted shape's plane as {nx, ny, nz, offset}: the block keeps where {@code n . p <= offset}. */
     private static double[] plane(int shape) {
         int[] v = DIRECTIONS.get((shape - 1) / (LEVELS - 1));
         int eighths = (shape - 1) % (LEVELS - 1) + 1;
@@ -285,10 +202,6 @@ public final class ShellGeometry {
         return new double[]{v[0] / length, v[1] / length, v[2] / length, offset / length};
     }
 
-    /**
-     * Every corner pattern a flat surface makes, found by sweeping a plane through the block in each direction, with
-     * its turned and mirrored copies; each gets the planes of its kept hull, or the fitted shape with the same cut.
-     */
     private static Kit kit() {
         Map<String, Integer> fitted = new HashMap<>();
         for (int shape = 1; shape < FITTED; shape++) {
@@ -340,7 +253,6 @@ public final class ShellGeometry {
         return new Kit(List.copyOf(corners), List.copyOf(planes), level.size(), Map.copyOf(shapes));
     }
 
-    /** The patterns of a plane with whole-number direction (a, b, c), moved through the block a step at a time. */
     private static void sweep(int a, int b, int c, TreeSet<Integer> codes) {
         double length = Math.sqrt(a * a + b * b + c * c);
         double[] heights = new double[8];
@@ -365,7 +277,6 @@ public final class ShellGeometry {
         }
     }
 
-    /** A pattern with the block turned and mirrored every way a cube can be: its axes swapped and flipped. */
     private static List<int[]> symmetries(int[] corners) {
         int[][] orders = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
         List<int[]> all = new ArrayList<>();
@@ -386,7 +297,6 @@ public final class ShellGeometry {
         return all;
     }
 
-    /** Whether the pattern runs unchanged along an axis: each corner matched by the one a step along it. */
     private static boolean runsAlong(int[] corners, int step) {
         for (int corner = 0; corner < 8; corner++) {
             if (corners[corner] != corners[corner ^ step]) {
@@ -396,7 +306,6 @@ public final class ShellGeometry {
         return true;
     }
 
-    /** The points a snapped shape keeps the hull of: its corners not outside, and where its edges cross the surface. */
     private static List<double[]> kept(int[] corners) {
         List<double[]> points = new ArrayList<>();
         for (int corner = 0; corner < 8; corner++) {
@@ -414,7 +323,6 @@ public final class ShellGeometry {
         return points;
     }
 
-    /** Whether the points span a volume, rather than lying in one plane or line. */
     private static boolean solid(List<double[]> points) {
         for (double[] a : points) {
             for (double[] b : points) {
@@ -431,10 +339,6 @@ public final class ShellGeometry {
         return false;
     }
 
-    /**
-     * The planes bounding the points' convex hull, other than the block's own sides: every plane through three of
-     * them with all the rest on or below it.
-     */
     private static List<double[]> hull(List<double[]> points) {
         List<double[]> planes = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -470,7 +374,6 @@ public final class ShellGeometry {
         return planes;
     }
 
-    /** Whether a plane is one of the block's own sides, cutting nothing away. */
     private static boolean blockSide(double[] plane) {
         for (int axis = 0; axis < 3; axis++) {
             if (Math.abs(Math.abs(plane[axis]) - 1) < 1e-9) {
@@ -480,7 +383,6 @@ public final class ShellGeometry {
         return false;
     }
 
-    /** A plane rounded for comparing: the same plane always gives the same key. */
     private static String key(double[] plane) {
         StringBuilder key = new StringBuilder();
         for (double v : plane) {
@@ -489,7 +391,6 @@ public final class ShellGeometry {
         return key.toString();
     }
 
-    /** A corner pattern as one number, each corner a digit in base 3. */
     private static int code(int[] corners) {
         int code = 0;
         for (int corner = 7; corner >= 0; corner--) {
@@ -511,7 +412,6 @@ public final class ShellGeometry {
         return new double[]{corner & 1, corner >> 1 & 1, corner >> 2 & 1};
     }
 
-    /** The block's six sides cut back to the planes, and each plane's cut across it, cut back to the others. */
     private static List<Face> faces(double[][] planes) {
         List<Face> faces = new ArrayList<>();
         for (Direction side : Direction.values()) {
@@ -537,7 +437,6 @@ public final class ShellGeometry {
         return List.copyOf(faces);
     }
 
-    /** The normals of the planes' cuts across the block added up, each by its cut's area (see {@link #outward(int)}). */
     private static double[] outward(double[][] planes) {
         double[] out = new double[3];
         for (double[] plane : planes) {
@@ -555,7 +454,6 @@ public final class ShellGeometry {
         return out;
     }
 
-    /** A polygon's area, for telling a face from a sliver left by rounding. */
     private static double area(List<double[]> polygon) {
         double[] sum = new double[3];
         for (int i = 1; i + 1 < polygon.size(); i++) {
@@ -572,7 +470,6 @@ public final class ShellGeometry {
         return new Face((float) nx, (float) ny, (float) nz, points, side);
     }
 
-    /** A side of the block as a square, anticlockwise seen from outside, as the game's own block faces are. */
     private static List<double[]> side(Direction side) {
         return switch (side) {
             case DOWN -> List.of(new double[]{0, 0, 1}, new double[]{0, 0, 0}, new double[]{1, 0, 0}, new double[]{1, 0, 1});
@@ -584,7 +481,6 @@ public final class ShellGeometry {
         };
     }
 
-    /** The part of a polygon on the kept side of the plane (Sutherland-Hodgman). */
     private static List<double[]> clip(List<double[]> polygon, double[] plane) {
         List<double[]> kept = new ArrayList<>();
         for (int i = 0; i < polygon.size(); i++) {
@@ -603,7 +499,6 @@ public final class ShellGeometry {
         return kept;
     }
 
-    /** Where the plane crosses the block's edges, sorted around their middle anticlockwise seen along the plane's normal. */
     private static List<double[]> section(double[] plane) {
         List<double[]> points = new ArrayList<>();
         for (int axis = 0; axis < 3; axis++) {
@@ -643,7 +538,6 @@ public final class ShellGeometry {
         })).toList();
     }
 
-    /** How far a point lies beyond the plane, along its normal: positive where the block is cut away. */
     private static double above(double[] plane, double[] p) {
         return plane[0] * p[0] + plane[1] * p[1] + plane[2] * p[2] - plane[3];
     }
@@ -660,7 +554,6 @@ public final class ShellGeometry {
         return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     }
 
-    /** The sub-cells whose middles lie below every plane, run together along x. */
     private static VoxelShape stepped(double[][] planes) {
         VoxelShape shape = Shapes.empty();
         double cell = 16.0 / STEPS;
@@ -678,7 +571,6 @@ public final class ShellGeometry {
                 }
             }
         }
-        // A thin sliver keeps at least its bottom-most quarter cell, so it can still be hit and broken.
         return shape.isEmpty() ? Block.box(0, 0, 0, cell, cell, cell) : shape.optimize();
     }
 
@@ -691,7 +583,6 @@ public final class ShellGeometry {
         return true;
     }
 
-    /** A plate against each side of the block the shape's cut leaves whole. */
     private static VoxelShape plates(int shape) {
         VoxelShape plates = Shapes.empty();
         for (Direction side : Direction.values()) {

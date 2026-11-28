@@ -12,12 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-/**
- * The cabin lights' dimmer on the flight deck: each use steps the whole cabin from bright to dimmed (as for take-off
- * and landing) to the low glow of a night flight and back, every light that has a {@link Brightness}. While a door
- * stands open in flight, the airliner turns every one of its lights red (see {@link #alarm}), and back as they were once
- * the doors are shut: the dimmer keeps its own setting through it.
- */
 public class CabinLightsBlock extends CabinControlBlock {
     private static final MapCodec<CabinLightsBlock> CODEC = simpleCodec(CabinLightsBlock::new);
 
@@ -52,27 +46,14 @@ public class CabinLightsBlock extends CabinControlBlock {
         return target.hasProperty(Brightness.PROPERTY);
     }
 
-    /**
-     * Turns the lights of the airliner whose autopilot this is red for a door open in flight, or back as they were:
-     * its dimmer, on the flight deck by the autopilot, keeps the alarm with its own setting and sweeps it through the
-     * cabin as it does its brightness. Nothing where the dimmer already has it so.
-     */
     public static void alarm(ServerLevel level, BlockEntity autopilot, boolean on) {
         setDimmer(level, autopilot, state -> state.setValue(Brightness.ALARM, on));
     }
 
-    /**
-     * Sets the cabin lights of the airliner whose autopilot this is to a brightness, as its dimmer would step them
-     * there: a cabin announcement dims them for a sleep. Nothing where the dimmer already has them so.
-     */
     public static void set(ServerLevel level, BlockEntity autopilot, Brightness brightness) {
         setDimmer(level, autopilot, state -> state.setValue(Brightness.PROPERTY, brightness));
     }
 
-    /**
-     * Changes the dimmer of the airliner whose autopilot this is, on the flight deck by the autopilot, and sweeps the
-     * change through the cabin; nothing where the change leaves it as it was.
-     */
     private static void setDimmer(ServerLevel level, BlockEntity autopilot, UnaryOperator<BlockState> change) {
         for (CabinControlBlockEntity control : CabinControlBlockEntity.all(level)) {
             BlockState state = control.getBlockState();
@@ -87,7 +68,6 @@ public class CabinLightsBlock extends CabinControlBlock {
         }
     }
 
-    /** Sets the light to the dimmer's brightness, and red for the alarm if the dimmer has it so. */
     @Override
     public BlockState applyTo(BlockState control, BlockState target) {
         if (!works(target)) {

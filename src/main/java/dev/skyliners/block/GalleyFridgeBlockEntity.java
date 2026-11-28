@@ -21,16 +21,9 @@ import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * What is kept cold in the galley's fridge: three rows of a chest's slots. Its door swings open, with the pop of its
- * seal and the hum of its cooling, while anyone looks in, and shuts behind the last of them with a soft thud.
- */
 public class GalleyFridgeBlockEntity extends RandomizableContainerBlockEntity {
-    /** Three rows of a chest's nine slots. */
     private static final int SLOTS = 27;
-    /** How loud its door's pop and hum and its thud are. */
     private static final float VOLUME = 0.7F;
-    /** What the blueprint stocks a fridge with, from its first slot on: something for everyone aboard. */
     private static final List<ItemStack> STOCK = List.of(
         new ItemStack(Items.MILK_BUCKET), new ItemStack(Items.APPLE, 4), new ItemStack(Items.CARROT, 6),
         new ItemStack(Items.MELON_SLICE, 8), new ItemStack(Items.COOKED_CHICKEN, 3), new ItemStack(Items.SWEET_BERRIES, 12),
@@ -64,7 +57,6 @@ public class GalleyFridgeBlockEntity extends RandomizableContainerBlockEntity {
         super(SkylinersRegistry.GALLEY_FRIDGE_ENTITY.get(), pos, state);
     }
 
-    /** Stocks it as the blueprint does, each of its stock in a slot from the first on. */
     public void stock() {
         for (int slot = 0; slot < STOCK.size() && slot < items.size(); slot++) {
             items.set(slot, STOCK.get(slot).copy());

@@ -10,7 +10,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-/** A paper plane in the hand: use it to throw it the way you look, sneaking for a gentler throw (see {@link PaperPlane}). */
 public class PaperPlaneItem extends Item {
     public PaperPlaneItem(Properties properties) {
         super(properties);

@@ -22,12 +22,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * A sprung sports floor, as a school gym's is: narrow strips of lacquered maple laid along AXIS, their butt joints
- * staggered, catching the light here and there, over white panelling underneath, so the hold under the gym hall sees a
- * ceiling. With LINE it is a court line painted on it in white, the maple's seams faint under the paint; use white
- * dye on a plain board to paint one. Put down, its strips run the way you face.
- */
 public class GymFloorBlock extends Block {
     private static final MapCodec<GymFloorBlock> CODEC = simpleCodec(GymFloorBlock::new);
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
@@ -48,7 +42,6 @@ public class GymFloorBlock extends Block {
         builder.add(AXIS, LINE);
     }
 
-    /** Whether the state is a court line painted on the gym floor. */
     public static boolean isLine(BlockState state) {
         return state.getBlock() instanceof GymFloorBlock && state.getValue(LINE);
     }
@@ -58,7 +51,6 @@ public class GymFloorBlock extends Block {
         return defaultBlockState().setValue(AXIS, context.getHorizontalDirection().getAxis());
     }
 
-    /** White dye paints a court line on a plain board, using the dye up (unless in creative mode). */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!(stack.getItem() instanceof DyeItem dye) || dye.getDyeColor() != DyeColor.WHITE || state.getValue(LINE)) {
@@ -72,7 +64,6 @@ public class GymFloorBlock extends Block {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A quarter turn lays the strips the other way; a half turn leaves them as they were. */
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         boolean quarter = rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90;

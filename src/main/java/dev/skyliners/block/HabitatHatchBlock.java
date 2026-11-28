@@ -38,23 +38,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The feeding hatch in the glass of the tardigrade's tank, at chest height (see {@link HabitatHatchBlockEntity}, which
- * keeps the creature): a pane of the tank's glass with a small steel hatch in it. Use it with moss or a babycino in
- * hand and the hatch slides open, the food goes in and the creature comes to eat it; with an empty hand it slides open
- * to reach in and touch it, and used so again it shuts. It stays open until it is shut by hand. Open, a hand fits
- * through it, so the creature can be fed or touched straight through it when it stands there. FACING
- * is the way out of the tank. Broken, it gives itself back. Set up by hand it keeps no creature, having no tank, and
- * only opens and shuts.
- */
 public class HabitatHatchBlock extends BaseEntityBlock {
     private static final MapCodec<HabitatHatchBlock> CODEC = simpleCodec(HabitatHatchBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    /** How loud the click of its latch is, and its pitch. */
     private static final float LATCH_VOLUME = 0.5F;
     private static final float LATCH_PITCH = 1.5F;
-    /** How thick its pane is, and the opening's edges across and up, in pixels, as drawn facing north. */
     private static final double PANE = 1;
     private static final double OPENING_FROM = 5;
     private static final double OPENING_TO = 11;
@@ -84,13 +73,11 @@ public class HabitatHatchBlock extends BaseEntityBlock {
         builder.add(FACING, OPEN);
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
-    /** A box given in pixels as drawn facing north, turned to face the given way about the block's middle. */
     private static VoxelShape box(Direction facing, double x0, double y0, double z0, double x1, double y1, double z1) {
         return switch (facing) {
             case SOUTH -> Block.box(16 - x1, y0, 16 - z1, 16 - x0, y1, 16 - z0);
@@ -120,7 +107,6 @@ public class HabitatHatchBlock extends BaseEntityBlock {
         return true;
     }
 
-    /** Its food in hand: the hatch opens and the creature is called to eat it, the food used up only if it comes. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
         BlockHitResult hit) {
@@ -136,10 +122,6 @@ public class HabitatHatchBlock extends BaseEntityBlock {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * An empty hand: shut, the hatch opens and the creature comes to be touched, or wriggles at once if it is there;
-     * open, the hatch shuts again.
-     */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) {
@@ -156,7 +138,6 @@ public class HabitatHatchBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Slides the hatch open, with the click of its latch, where it stays until it is shut by hand. */
     private static void open(ServerLevel level, BlockPos pos, BlockState state) {
         if (!state.getValue(OPEN)) {
             level.setBlock(pos, state.setValue(OPEN, true), UPDATE_ALL);
@@ -164,7 +145,6 @@ public class HabitatHatchBlock extends BaseEntityBlock {
         }
     }
 
-    /** Slides the hatch shut, with the click of its latch. */
     private static void shut(ServerLevel level, BlockPos pos, BlockState state) {
         level.setBlock(pos, state.setValue(OPEN, false), UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, LATCH_VOLUME, LATCH_PITCH);

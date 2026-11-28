@@ -9,31 +9,17 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
-/**
- * A white dove released at a zeppelin's christening (see {@code Christening}): it flies off from where the bottle
- * broke, each its own way, climbing and weaving a little, its wings beating, and is gone in the sky some seven
- * seconds later.
- */
 public class DoveParticle extends TextureSheetParticle {
-    /** How fast a dove flies off, in blocks a tick, give or take a third, and how fast it climbs. */
     private static final double FLY = 0.3;
     private static final double CLIMB = 0.1;
-    /** How far it weaves up and down as it flies, in blocks a tick, and how long a weave takes, in ticks. */
     private static final double WEAVE = 0.04;
     private static final float WEAVE_TICKS = 16;
-    /** How long a wingbeat takes, in ticks. */
     private static final int WINGBEAT = 3;
-    /** How long it flies, in ticks, give or take a fifth, and over how much of the end of that it fades. */
     private static final int LIFETIME = 140;
     private static final float FADE = 0.2F;
-    /** How big it is drawn, in blocks. */
     private static final float SIZE = 0.5F;
 
     private final SpriteSet sprites;
-    /**
-     * How fast it climbs, in blocks a tick, and where in its weave it starts, a share of one, so the flock does not
-     * weave together.
-     */
     private final double climb;
     private final float weave;
 

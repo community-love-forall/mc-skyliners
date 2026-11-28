@@ -26,10 +26,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * An overhead locker along the cabin wall: a bin for luggage, opened like a barrel and shown open while anyone looks
- * in. FACING is the way its door faces, out into the cabin, its back to the wall.
- */
 public class OverheadBinBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<OverheadBinBlock> CODEC = simpleCodec(OverheadBinBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;

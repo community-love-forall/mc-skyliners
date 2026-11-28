@@ -9,27 +9,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * A festive zeppelin's dress, as the Festive Zeppelin Blueprint builds it (its livery {@link Livery#FESTIVE} paints the
- * rest): fairy lights round the hull at every ring, red, gold, green and blue in turn, twinkling one colour after
- * another so they seem to chase round; a wreath of evergreen garland round the tip of the nose, dotted with red
- * berries, a red ribbon bow under it; and a gold star in place of the red beacon on the Sky Deck's mast. All of it is
- * Skyliners' own blocks, each on the zeppelin face to face, so its assembly takes it along (outside the hull it takes
- * only Skyliners' blocks and the other mods' it is configured with: a wreath of vanilla leaves stayed in the air and
- * held the nose down), the cover behind it made whole where it was cut away, so none of it hangs off the curve (see
- * {@link ZeppelinLayout#fixToCover}), and nothing else stands on it.
- */
 final class ZeppelinFestive implements ZeppelinPiece {
-    /** How far apart the fairy lights round a ring are, in blocks round the hull. */
     private static final double FAIRY_SPACING = 8;
     private static final NavLightBlock.Kind[] FAIRY = {
         NavLightBlock.Kind.FAIRY_RED, NavLightBlock.Kind.FAIRY_GOLD, NavLightBlock.Kind.FAIRY_GREEN, NavLightBlock.Kind.FAIRY_BLUE
     };
-    /** How far out from the nose's tip the wreath lies, inside and out, in blocks; and about one in so many a berry. */
     private static final double WREATH_INNER = 5.5;
     private static final double WREATH_OUTER = 7.5;
     private static final int BERRY_ONE_IN = 7;
-    /** How far forward of the nose's tip the wreath is looked for on its cover, in rows. */
     private static final int NOSE_DEPTH = 40;
 
     private final ZeppelinLayout layout;
@@ -38,7 +25,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         this.layout = layout;
     }
 
-    /** At every size, the wreath and the lights the same, round her nose, her rings and the Sky Deck. */
     @Override
     public boolean fits(ZeppelinSize size) {
         return true;
@@ -58,7 +44,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         star();
     }
 
-    /** The fairy lights round the hull at a row, every few blocks round it, each on the cover where it faces out. */
     private void fairyLights(int z) {
         double radius = layout.radiusAt(z);
         int count = (int) Math.floor(2 * Math.PI * radius / FAIRY_SPACING);
@@ -68,10 +53,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         }
     }
 
-    /**
-     * A fairy light on the cover at a row, so far round from the crown: out from the outermost block of the cover the
-     * way it faces most there.
-     */
     private void fairyLight(int z, double round, NavLightBlock.Kind kind) {
         double across = Math.sin(round);
         double up = Math.cos(round);
@@ -92,10 +73,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         }
     }
 
-    /**
-     * The wreath round the tip of the nose: spruce on the front of the cover in a ring round the hull's axis, every so
-     * often a red berry, and a red bow at the bottom of it.
-     */
     private void wreath() {
         BlockState spruce = SkylinersRegistry.FESTIVE_GARLAND.get().defaultBlockState();
         BlockState red = SkylinersRegistry.FESTIVE_BOW.get().defaultBlockState();
@@ -111,7 +88,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         }
     }
 
-    /** Something on the front of the nose's cover at a place across it, where nothing stands yet. */
     private void onNose(int x, int y, BlockState state) {
         int front = front(x, y);
         if (front >= 0 && layout.isOpen(x, y, front - 1)) {
@@ -120,7 +96,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         }
     }
 
-    /** The row of the nose's cover furthest forward at a place across it; -1 where none is. */
     private int front(int x, int y) {
         for (int z = -1; z < NOSE_DEPTH; z++) {
             if (layout.stateAt(x, y, z).is(SkylinersRegistry.ZEPPELIN_COVER.get())) {
@@ -130,7 +105,6 @@ final class ZeppelinFestive implements ZeppelinPiece {
         return -1;
     }
 
-    /** The gold star on the Sky Deck's mast, in the red beacon's place. */
     private void star() {
         BlockPos beacon = ZeppelinSkyDeck.beacon(layout);
         BlockState there = layout.stateAt(beacon.getX(), beacon.getY(), beacon.getZ());

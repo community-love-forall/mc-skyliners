@@ -6,32 +6,12 @@ import dev.skyliners.autopilot.Craft;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A rocket's outside cameras, which her camera display looks through (see {@link CameraSpot}), placed as the
- * zeppelin's are, from her front: back from the frontmost of her blocks (her front fins' tips), up from their feet and
- * out to the right of her front, where her door is. One low by her door looks up her side to her nose, one out on the
- * tip of her front right fin looks in under her at the ground her engines fire at, the landing camera, and the orbit
- * camera circles her from well out, as the zeppelin's flyby camera does her. Each has a colour of
- * its own, as the others' do: orange up her side, green on her leg, sky blue for the orbit.
- */
 public enum RocketCamera implements CameraSpot {
-    /** Two metres before her front, low by her door, looking back and up along her front to her nose in the sky. */
     SIDE(0, BASE + 2, FRONT_REACH - RADIUS - 2, 180, 62, 70, 0, 0, 0, 0xFFFF8A3C),
-    /** A metre out past the tip of her front right fin, over it, looking in and down at the ground under her. */
     LEG((FIN_TIP + 1) * DIAGONAL, FIN_TIP_TOP + 1, FRONT_REACH - (FIN_TIP + 1) * DIAGONAL, -135, -35, 80, 0, 0, 0, 0xFF46E070),
-    /**
-     * Circling her middle once every two minutes, a hundred and ten metres out from her axis and a little above it,
-     * looking at her: the whole of her in view, and not so far out that the land round it is not loaded.
-     */
     ORBIT(0, HEIGHT / 2, FRONT_REACH, 0, 0, 60, 110, 10, 120, 0xFF46C8F0);
 
-    /** Her nose's side view is cut into slices this tall, in metres. */
     private static final double SLICE = 2;
-    /**
-     * The rocket seen from her right side, to show where each camera is on her: quads of four corners, each a distance
-     * back from her front and a height above the ground, in metres as the cameras are placed: her body, her nose slice
-     * by slice, and her front and back fins as they stand out to either side between the four ways.
-     */
     public static final List<double[][]> SIDE_VIEW = sideView();
 
     private final double across;
@@ -131,10 +111,6 @@ public enum RocketCamera implements CameraSpot {
         return List.copyOf(quads);
     }
 
-    /**
-     * A fin seen from her right side, behind her axis or ahead of it: its root on her body out to its foot and its tip,
-     * its corners counter-clockwise either way, as the other quads' are.
-     */
     private static double[][] fin(int side) {
         double root = FRONT_REACH + side * RADIUS * DIAGONAL;
         double[][] corners = {

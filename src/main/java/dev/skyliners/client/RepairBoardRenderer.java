@@ -12,16 +12,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/**
- * Draws a repair board (see {@link RepairBoardBlock}) over the whole of its face (see {@link WideScreenFace}): a dark
- * steel board edged in steel; a spanner clipped to its left end; two rows of five stars, each lit gold for a fault
- * fixed and grey until then, a row of five lit glowing gold behind; a little gold medal along its foot for each time
- * all ten have lit; and at its right end a warning sign over a lamp, both flashing red while a fault near it waits to
- * be fixed and dark when all is well. The newest star pops on, swelling past its size with a halo and settling, from
- * the moment the server says it lit (see {@link RepairBoardBlockEntity#litAt}).
- */
 public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlockEntity> {
-    /** The face's colours: its board, its steel edge, a star lit and unlit, the halo, the ribbon and the spanner. */
     private static final int BOARD = 0xFF262A30;
     private static final int EDGE = 0xFF6E757E;
     private static final int GOLD = 0xFFFFD03A;
@@ -31,61 +22,39 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
     private static final int RIBBON = 0x60F2C440;
     private static final int STEEL = 0xFFB8BFC6;
     private static final int STEEL_DARK = 0xFF7A828C;
-    /** The warning sign and lamp: yellow and red lit, dark at rest, and the sign's mark. */
     private static final int WARNING_YELLOW = 0xFFF2C01C;
     private static final int RED = 0xFFFF3A2A;
     private static final int DARK_RED = 0xFF4A1612;
     private static final int DARK_SIGN = 0xFF4A4630;
     private static final int MARK = 0xFF1C1C20;
-    /** How wide the steel edge round the board is, in the face's units (two wide, one tall). */
     private static final double EDGE_WIDTH = 0.04;
-    /**
-     * Where the stars sit: the first's middle so far from the face's left edge, each next so far along, the two rows so
-     * high, and how far out each star's points reach and its waist between them.
-     */
     private static final double STARS_FROM = 0.5;
     private static final double STAR_APART = 0.26;
     private static final double TOP_ROW = 0.66;
     private static final double BOTTOM_ROW = 0.3;
     private static final double STAR_SIZE = 0.1;
     private static final double STAR_WAIST = 0.42;
-    /** A row of five lit: the gold ribbon behind it, so tall. */
     private static final double RIBBON_HEIGHT = 0.26;
-    /** The medals for each full board: so far up from the foot, so far apart, so big, and how many shown at most. */
     private static final double MEDAL_UP = 0.07;
     private static final double MEDAL_APART = 0.06;
     private static final double MEDAL_SIZE = 0.022;
     private static final int MOST_MEDALS = 10;
-    /** The warning sign and lamp at the right end: their middle across, the sign's middle and size, the lamp's. */
     private static final double WARNING_X = 1.82;
     private static final double SIGN_Y = 0.66;
     private static final double SIGN_SIZE = 0.12;
     private static final double LAMP_Y = 0.3;
     private static final double LAMP_SIZE = 0.09;
-    /** How long the warning stays lit, and as long dark, flashing, in ticks. */
     private static final double FLASH_TICKS = 6;
-    /**
-     * A star lighting: how long it takes to pop on, in ticks, how far past its size it swells, how long its halo glows,
-     * in ticks, and how far past the star the halo reaches, as a share of its size.
-     */
     private static final double POP_TICKS = 10;
     private static final double OVERSHOOT = 1.8;
     private static final double HALO_TICKS = 40;
     private static final double HALO_REACH = 1.9;
-    /** Lifts each layer off the one below it. */
     private static final float LAYER = 0.001F;
-    /**
-     * How far off a board is drawn, in blocks, and how far from its block any of it can reach. Sable draws an assembled
-     * ship's block entities every frame unless told otherwise, and past this its stars cannot be made out.
-     */
     private static final int VIEW_DISTANCE = 40;
     private static final float BOARD_REACH = 3;
-    /** How far back of its block's middle the camera must be to see nothing of the board: at the back of the block. */
     private static final double BEHIND_FACE = -0.5;
-    /** The pieces a disc is drawn in. */
     private static final int DISC_PIECES = 16;
 
-    /** Drawn from the front only: from behind, its casing is all there is to see. */
     @Override
     public boolean shouldRender(RepairBoardBlockEntity board, Vec3 camera) {
         Direction facing = board.getBlockState().getValue(WideScreenBlock.FACING);
@@ -102,7 +71,6 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
         return true;
     }
 
-    /** All of it, from the part holding it. */
     @Override
     public AABB getRenderBoundingBox(RepairBoardBlockEntity board) {
         return new AABB(board.getBlockPos()).inflate(RepairBoardBlock.BOARD_COLUMNS);
@@ -143,7 +111,6 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
         pose.popPose();
     }
 
-    /** A star, its place on the board by its number, lit gold or grey; the newest popping on with its halo. */
     private static void star(VertexConsumer shapes, Matrix4f matrix, int star, int lit, double since) {
         double x = STARS_FROM + STAR_APART * (star % RepairBoardBlockEntity.ROW);
         double y = star < RepairBoardBlockEntity.ROW ? TOP_ROW : BOTTOM_ROW;
@@ -163,7 +130,6 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
         fivePoints(shapes, matrix, x, y, size * 0.45, 6 * LAYER, GOLD_HEART);
     }
 
-    /** A five-pointed star round a middle, a point up, each point a kite out from the middle. */
     private static void fivePoints(VertexConsumer shapes, Matrix4f matrix, double x, double y, double size, float z, int colour) {
         double waist = size * STAR_WAIST;
         for (int point = 0; point < 5; point++) {
@@ -177,7 +143,6 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
         }
     }
 
-    /** The spanner clipped to the board's left end: its jaw at the top, open upward, its shaft down to a ring. */
     private static void spanner(VertexConsumer shapes, Matrix4f matrix) {
         ScreenDrawing.line(shapes, matrix, 0.2, 0.72, 0.2, 0.22, 4 * LAYER, 0.06F, STEEL);
         ScreenDrawing.disc(shapes, matrix, 0.2, 0.76, 0.1, DISC_PIECES, 4 * LAYER, STEEL);
@@ -187,7 +152,6 @@ public class RepairBoardRenderer implements BlockEntityRenderer<RepairBoardBlock
         ScreenDrawing.rect(shapes, matrix, 0.1, 0.45, 0.3, 0.5, 6 * LAYER, STEEL_DARK);
     }
 
-    /** The warning sign, a triangle with a mark in it, over its lamp, both lit red and yellow or dark. */
     private static void warning(VertexConsumer shapes, Matrix4f matrix, boolean lit) {
         int sign = lit ? WARNING_YELLOW : DARK_SIGN;
         double bottom = SIGN_Y - SIGN_SIZE * 0.8;

@@ -37,58 +37,26 @@ import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
-/**
- * The greenhouse, among her tallest rooms, a kitchen garden someone tends (laid out by {@link GreenhousePlan}): paths
- * out from the walkway to its windows cut it into four quarters, and in each the raised beds stand in rows a path
- * apart, a quarter turn from the quarter before, no two rows ending alike. Their soil is moist from the sprinklers among
- * them, and they grow carrots, potatoes, beetroots and wheat at every stage, half a bed sometimes another vegetable,
- * berry bushes, pumpkins and melons on their vines, or flowers, a gap here and there where something was picked; a
- * grow light hangs over each on its cable, bright magenta. By the way out from the lift stands the irrigation valve
- * that sets every sprinkler going. A cherry and an azalea grow among the beds, two cherries in a bigger greenhouse; in
- * a corner a composter, a water butt, a barrel and a potting bench with pots on them; herb pots and a bean bag on the
- * spots left over; moss over the paths in patches; and glow berry vines hang from the ceiling, lighting the room warm.
- * The swimming pool's glass-bottomed channel hangs through the ceiling from the story over it, so swimmers are seen
- * overhead from among the beds.
- */
 final class RocketGreenhouse extends RocketRoom {
-    /** Her greenhouse's story, from the entry story up. */
     static final int STORY = 4;
-    /** How many rows over the floor the grow lights hang: over a head, near enough the plants to light them well. */
     private static final int GROW_LIGHT_UP = 5;
-    /**
-     * How far along the floor from a grow light a bed's block may be and still grow vegetables, in blocks: as far as
-     * its light stays bright enough for them at the plants' height.
-     */
     private static final int LIT_WITHIN = 2;
-    /** How long a stretch of grow light is at most to hang from one cable at its middle, in blocks; longer, two. */
     private static final int SHORT_BAR = 3;
-    /** One block of a bed in how many has nothing growing, picked or not yet sown. */
     private static final int PICKED_ONE_IN = 9;
-    /** Along a pumpkin or melon bed, one block in how many bears a fruit, and which. */
     private static final int FRUIT_EVERY = 3;
     private static final int FRUIT_AT = 1;
-    /** How full the composter is, from and to, of the levels it fills through. */
     private static final int COMPOST_FROM = 2;
     private static final int COMPOST_TO = ComposterBlock.MAX_LEVEL;
-    /**
-     * How tall a tree's trunk is and how far out from it its crown spreads, in blocks, and how many rows the crown
-     * rises over its foot.
-     */
     private static final int TRUNK = 5;
     private static final int CROWN = 2;
     private static final int CROWN_ROWS = 3;
-    /** One block of a crown in how many is flowering. */
     private static final int FLOWERING_EVERY = 3;
-    /** One block of the ceiling in how many has a vine, and how long one hangs at most, in blocks. */
     private static final int VINE_ONE_IN = 5;
     private static final int VINE_LONGEST = 4;
-    /** The ways a spot of the plan faces, by their place in {@link GreenhousePlan#SIDES}. */
     private static final Direction[] FACINGS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-    /** What grows in a flower bed, and in a bed out of the grow lights' reach. */
     private static final Block[] FLOWERS = {
         Blocks.FERN, Blocks.CORNFLOWER, Blocks.AZALEA, Blocks.OXEYE_DAISY, Blocks.ALLIUM, Blocks.FERN, Blocks.LILY_OF_THE_VALLEY,
         Blocks.FLOWERING_AZALEA, Blocks.BLUE_ORCHID, Blocks.POPPY};
-    /** What grows in a herb pot, on the floor, on the barrel or on the potting bench: sometimes nothing yet. */
     private static final Block[] POTTED = {
         Blocks.POTTED_FERN, Blocks.POTTED_CORNFLOWER, Blocks.POTTED_AZALEA, Blocks.POTTED_RED_MUSHROOM, Blocks.POTTED_LILY_OF_THE_VALLEY,
         Blocks.POTTED_CACTUS, Blocks.POTTED_FLOWERING_AZALEA, Blocks.POTTED_BAMBOO, Blocks.FLOWER_POT, Blocks.POTTED_OXEYE_DAISY};
@@ -121,7 +89,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /** The floor as the plan sees it: where the room's rule lets something stand, and a bed with its plants. */
     private GreenhousePlan.Room room() {
         int y = floor() + 1;
         return new GreenhousePlan.Room() {
@@ -141,10 +108,6 @@ final class RocketGreenhouse extends RocketRoom {
         return BlockPos.asLong(x, 0, z);
     }
 
-    /**
-     * A bed's grow light: a bar along it over one of its rows, as much of it as is free, each stretch hung on cables up
-     * to whatever is overhead, the ceiling or the pool's glass; a stretch nothing can hang from is left out.
-     */
     private void growLight(Bed bed, RandomSource random, Set<Long> lit) {
         int row = random.nextInt(bed.width());
         int y = floor() + GROW_LIGHT_UP;
@@ -180,10 +143,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /**
-     * Where a stretch of grow light hangs from, where a cable can go up from it: a short one from its middle, or else
-     * an end; a longer one from both its ends.
-     */
     private List<Cell> hangers(List<Cell> stretch, int from) {
         if (stretch.size() <= SHORT_BAR) {
             Cell middle = stretch.get(stretch.size() / 2);
@@ -192,7 +151,6 @@ final class RocketGreenhouse extends RocketRoom {
         return Stream.of(stretch.getFirst(), stretch.getLast()).filter(cell -> hangable(cell, from)).toList();
     }
 
-    /** Whether a cable can hang from a row up to what is overhead, every block of the way free. */
     private boolean hangable(Cell cell, int from) {
         for (int y = from; y <= top(); y++) {
             if (!layout.isOpen(cell.x(), y, cell.z())) {
@@ -212,7 +170,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /** Whether a spot of the floor is within reach of a grow light's glow. */
     private static boolean lit(Cell cell, Set<Long> lit) {
         int side = 2 * LIT_WITHIN + 1;
         for (int i = 0; i < side * side; i++) {
@@ -225,7 +182,6 @@ final class RocketGreenhouse extends RocketRoom {
         return false;
     }
 
-    /** A raised bed: its soil framed round its outside, its sprinkler standing in water, and what grows in it. */
     private void bed(Bed bed, List<Cell> sprinklers, Set<Long> lit, RandomSource random) {
         int y = floor() + 1;
         for (Cell cell : bed.cells()) {
@@ -238,7 +194,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /** A block of a bed's soil, joined to the rest of the bed round it, moist within a sprinkler's reach. */
     private static BlockState soil(Bed bed, Cell cell, List<Cell> sprinklers) {
         boolean moist = sprinklers.stream().anyMatch(sprinkler -> sprinkler.reach(cell) <= GreenhousePlan.WATERED);
         BlockState soil = SkylinersRegistry.GARDEN_BED.get().defaultBlockState().setValue(FarmBlock.MOISTURE, moist ? FarmBlock.MAX_MOISTURE : 0);
@@ -248,10 +203,6 @@ final class RocketGreenhouse extends RocketRoom {
         return soil;
     }
 
-    /**
-     * What grows on a block of a bed, at a stage of its own: the bed's planting, but flowers where a vegetable would be
-     * out of the grow lights' reach; and now and then nothing, picked or not yet sown, though a vine always grows.
-     */
     private void plant(Bed bed, Cell cell, Set<Long> lit, RandomSource random) {
         Planting planting = bed.planting(cell);
         boolean vine = planting == Planting.PUMPKINS || planting == Planting.MELONS;
@@ -285,16 +236,10 @@ final class RocketGreenhouse extends RocketRoom {
         return FLOWERS[random.nextInt(FLOWERS.length)].defaultBlockState();
     }
 
-    /**
-     * A block of a pumpkin or melon bed: a fruit along its far row every few blocks, the vine beside each, on the near
-     * row of a wide bed or just before it along a narrow one, grown on to it, and the vine at some stage of its own
-     * elsewhere.
-     */
     private static BlockState vine(Bed bed, Cell cell, Block fruit, Block stem, Block attached, RandomSource random) {
         if (bearsFruit(bed, cell)) {
             return fruit.defaultBlockState();
         }
-        // Toward the far row across a wide bed, on along a narrow one: whichever of x and z that is, the way it grows.
         int toFruit = (bed.width() > 1) == bed.alongX() ? GreenhousePlan.SOUTH : GreenhousePlan.EAST;
         if (bed.contains(cell.step(toFruit)) && bearsFruit(bed, cell.step(toFruit))) {
             return attached.defaultBlockState().setValue(AttachedStemBlock.FACING, FACINGS[toFruit]);
@@ -302,12 +247,10 @@ final class RocketGreenhouse extends RocketRoom {
         return stem.defaultBlockState().setValue(StemBlock.AGE, random.nextInt(StemBlock.MAX_AGE + 1));
     }
 
-    /** Whether a block of a pumpkin or melon bed bears a fruit: every few along its far row, but not its sprinkler. */
     private static boolean bearsFruit(Bed bed, Cell cell) {
         return bed.along(cell) % FRUIT_EVERY == FRUIT_AT && bed.across(cell) == bed.width() - 1 && !cell.equals(bed.sprinkler());
     }
 
-    /** What stands on a spot of the floor off the beds. */
     private void spot(Spot spot, RandomSource random) {
         int x = spot.at().x();
         int y = floor() + 1;
@@ -329,7 +272,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /** Something to stand pots on, and a pot on it where there is room. */
     private void standing(int x, int y, int z, BlockState under, RandomSource random) {
         if (put(x, y, z, under)) {
             put(x, y + 1, z, potted(random));
@@ -340,7 +282,6 @@ final class RocketGreenhouse extends RocketRoom {
         return POTTED[random.nextInt(POTTED.length)].defaultBlockState();
     }
 
-    /** A tree with its trunk from a block up, a cherry's or an azalea's crown on it. */
     private void tree(int x, int y, int z, boolean cherry) {
         if (!free(x, y, z)) {
             return;
@@ -359,7 +300,6 @@ final class RocketGreenhouse extends RocketRoom {
         }
     }
 
-    /** Whether a block is in the round crown of a tree over a trunk, its corners left off, narrower at its top. */
     private static boolean inCrown(BlockPos at, int x, int crownFrom, int z) {
         int across = Math.abs(at.getX() - x);
         int along = Math.abs(at.getZ() - z);
@@ -367,7 +307,6 @@ final class RocketGreenhouse extends RocketRoom {
         return across + along <= spread + 1 && across <= spread && along <= spread;
     }
 
-    /** At one ceiling block in a few, a glow berry vine hanging down as long as the dice have it, its tip lit. */
     private void vine(int x, int z, RandomSource random) {
         if (random.nextInt(VINE_ONE_IN) != 0 || !free(x, top(), z)) {
             return;

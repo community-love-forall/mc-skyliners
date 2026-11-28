@@ -11,11 +11,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The top of one of the freighter's landing legs, set into her belly where the leg meets it: a housing of riveted
- * gunmetal ringed in hazard stripes, its socket seen from below, and the leg's hydraulics, which draw the leg up into
- * her belly and let it down again (see {@link LegBayBlockEntity}). Only her blueprint places it.
- */
 public class LegBayBlock extends RetractableLegBlock {
     private static final MapCodec<LegBayBlock> CODEC = simpleCodec(LegBayBlock::new);
 

@@ -18,23 +18,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * A transponder's panel, opened by using it: a panel in the flight deck's colours (see {@link PanelArt}) with the
- * marker it shows on the maps, large, on glass, and beside it a button for each picture and one for each colour, the
- * one chosen lit; so that a player who cannot read yet can pick them too, every button shows what it picks and only
- * names it when pointed at. A pick is sent at once (see {@link SetTransponder}), which the server checks again. The
- * game goes on behind it, and it closes with its close button, Escape, or once the player has stepped out of reach.
- */
 public class TransponderScreen extends Screen {
-    /** The panel's width and the space inside its bezel; its height follows from what it holds ({@link #HEIGHT}). */
     private static final int WIDTH = 260;
     private static final int PADDING = 8;
     private static final int CONTENT_Y = PanelArt.BORDER + PanelArt.TITLE_HEIGHT + 1 + PADDING;
-    /** The marker on its glass: the glass's size and the marker's scale on it. */
     private static final int PREVIEW = 64;
     private static final int PREVIEW_SCALE = 3;
     private static final int PREVIEW_GAP = 6;
-    /** The pictures' buttons, five to a row, and the colours', six to a row, with the gaps between them and the rows. */
     private static final int ICONS_PER_ROW = 5;
     private static final int ICON_WIDTH = 30;
     private static final int ICON_HEIGHT = 24;
@@ -43,15 +33,11 @@ public class TransponderScreen extends Screen {
     private static final int COLOUR_HEIGHT = 18;
     private static final int GAP = 3;
     private static final int GROUP_GAP = 8;
-    /** The panel's height: its rows of pictures and of colours, or the marker on its glass, whichever is taller. */
     private static final int HEIGHT = CONTENT_Y + Math.max(PREVIEW,
         rows(MarkerIcon.values().length, ICONS_PER_ROW) * (ICON_HEIGHT + GAP) + GROUP_GAP + rows(MarkerColour.values().length, COLOURS_PER_ROW) * (COLOUR_HEIGHT + GAP)
             - 2 * GAP) + PADDING + PanelArt.BORDER;
-    /** How far in from a colour's edge its swatch starts. */
     private static final int SWATCH_INSET = 3;
-    /** The close button's distance in from the corner of the title bar. */
     private static final int CLOSE_INSET = 3;
-    /** How far a player can step from the transponder before the panel closes, as from a container. */
     private static final double REACH = 8;
 
     private final BlockPos pos;
@@ -67,7 +53,6 @@ public class TransponderScreen extends Screen {
         colour = opened.colour();
     }
 
-    /** Opens the panel as the server sent it. */
     public static void open(OpenTransponder opened) {
         Minecraft.getInstance().setScreen(new TransponderScreen(opened));
     }
@@ -99,15 +84,10 @@ public class TransponderScreen extends Screen {
         return (count + perRow - 1) / perRow;
     }
 
-    /** Sends the picture and colour as they stand now. */
     private void send() {
         PacketDistributor.sendToServer(new SetTransponder(pos, icon, colour));
     }
 
-    /**
-     * Closes once the transponder is gone or out of reach: measured in the world, where an airliner carries it aboard
-     * among its blocks.
-     */
     @Override
     public void tick() {
         LocalPlayer player = minecraft != null ? minecraft.player : null;
@@ -137,7 +117,6 @@ public class TransponderScreen extends Screen {
         graphics.drawCenteredString(font, name, x + PREVIEW / 2, nameY, colour.argb());
     }
 
-    /** A picture to show the transponder by, drawn in the colour chosen, lit while chosen. */
     private final class IconChoice extends PanelButton {
         private final MarkerIcon choice;
 
@@ -163,7 +142,6 @@ public class TransponderScreen extends Screen {
         }
     }
 
-    /** A colour to show the transponder in: a swatch of it, lit while chosen. */
     private final class ColourChoice extends PanelButton {
         private final MarkerColour choice;
 

@@ -13,21 +13,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Draws a bubble level's glass tube of green spirit and its bubble (see {@link BubbleLevelBlock}): the bubble slides
- * toward whichever end of the tube is higher, as far as its end at a tilt of some ten degrees, so a zeppelin's pitch
- * is read at a glance, nose up or nose down; a dark mark in the middle shows where she is level.
- */
 public class BubbleLevelRenderer implements BlockEntityRenderer<BubbleLevelBlockEntity> {
-    /** The tilt that puts the bubble at the end of its tube, in degrees. */
     private static final double FULL_TILT = 10;
-    /**
-     * The tube: how far either side of the middle it reaches, how high its middle is, and how thick it is, in blocks.
-     */
     private static final float TUBE_HALF = 6 / 16F;
     private static final float TUBE_HEIGHT = 6 / 16F - 0.5F;
     private static final float TUBE_THICK = 1 / 16F;
-    /** How far the bubble slides either side of the middle, and how long it is, in blocks. */
     private static final float BUBBLE_TRAVEL = 4.5F / 16;
     private static final float BUBBLE_HALF = 1 / 16F;
     private static final int SPIRIT = 0xFF7ACC3A;
@@ -46,7 +36,6 @@ public class BubbleLevelRenderer implements BlockEntityRenderer<BubbleLevelBlock
         Direction facing = level.getBlockState().getValue(BubbleLevelBlock.FACING);
         float shift = (float) Mth.clamp(tilt(world, level.getBlockPos().getCenter(), facing.getClockWise()) / FULL_TILT, -1, 1) * BUBBLE_TRAVEL;
         pose.pushPose();
-        // Onto the face whoever reads it looks at: x to their right, y up, z toward them.
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-facing.getOpposite().toYRot()));
         PoseStack.Pose last = pose.last();
@@ -59,7 +48,6 @@ public class BubbleLevelRenderer implements BlockEntityRenderer<BubbleLevelBlock
         pose.popPose();
     }
 
-    /** How far the way given rises from a point, as a tilt in degrees, where the point is in the world. */
     private static double tilt(Level level, Vec3 from, Direction way) {
         Vec3 there = SableClient.toWorld(level, from.add(Vec3.atLowerCornerOf(way.getNormal())));
         Vec3 here = SableClient.toWorld(level, from);

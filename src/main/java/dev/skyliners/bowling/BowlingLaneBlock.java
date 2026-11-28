@@ -17,17 +17,9 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A bowling lane's boards, for the freighter's bowling lane (see {@code airframe.FreighterBowling}): polished maple
- * strips laid over a floor as thin as a carpet, so they go down on any deck without cutting into it, the boards running
- * along the lane (FACING). A ball rolls up onto them from the floor round them (see {@link BowlingBall}). A lane is a
- * floor, so the boards go down only on one.
- */
 public class BowlingLaneBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<BowlingLaneBlock> CODEC = simpleCodec(BowlingLaneBlock::new);
-    /** The boards, a pixel thick over the floor under them. */
     private static final VoxelShape BOARDS = Block.box(0, 0, 0, 16, 1, 16);
-    /** The mounts its boards take: a floor alone. */
     private static final List<Mount> MOUNTS = List.of(Mount.FLOOR);
 
     public BowlingLaneBlock(Properties properties) {
@@ -45,7 +37,6 @@ public class BowlingLaneBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Laid on a floor, its boards running the way the player looks; nowhere that no floor holds it. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -60,7 +51,6 @@ public class BowlingLaneBlock extends HorizontalDirectionalBlock {
         return BOARDS;
     }
 
-    /** A bowling pin set down on the boards takes their place, standing on a square of them, as a lane's rack does. */
     @Override
     protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
         return context.getItemInHand().is(SkylinersRegistry.BOWLING_PIN_ITEM.get());

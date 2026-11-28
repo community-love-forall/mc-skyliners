@@ -28,33 +28,16 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A motion sensor, as over an automatic door: a slim white housing screwed to the face of a wall, low in its block so
- * that over a door it sits on the door's head, with a band of dark lens across it and a little lamp that lights while
- * it sees someone. It watches the ground a few blocks out on both sides of the wall it is fixed to, and while a player
- * or a villager is there it gives off a full redstone signal, as a button does: all round, and through the block it is
- * fixed to, so the doors under that block open (Create's sliding doors open as a pair when either is powered); and for
- * a moment after they have gone, so the doors do not shut on their heels. FACING is the way its lens looks, out from
- * its wall; with the wall gone it drops off.
- */
 public class MotionSensorBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<MotionSensorBlock> CODEC = simpleCodec(MotionSensorBlock::new);
-    /** How often it looks, in ticks, and how long it stays on after it last saw someone, in looks. */
     private static final int LOOK_EVERY = 4;
     private static final int HOLD_LOOKS = 5;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-    /** How many more looks it stays on for, having seen no one. */
     public static final IntegerProperty HOLD = IntegerProperty.create("hold", 0, HOLD_LOOKS);
-    /** How far it sees in front of and behind its wall, either side along it, and down to the floor, in blocks. */
     private static final int REACH = 4;
     private static final int SIDEWAYS = 2;
     private static final int DOWN = 3;
-    /**
-     * Whether the housing sits half a block to the right of its block, as seen facing it, over the middle of a pair of
-     * doors; set by a blueprint that lays out such a pair.
-     */
     public static final BooleanProperty SHIFTED = BooleanProperty.create("shifted");
-    /** The housing, by the way its lens looks: ten pixels wide, four tall and three deep, against its wall. */
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(3, 0, 13, 13, 4, 16),
         Direction.SOUTH, Block.box(3, 0, 0, 13, 4, 3),
@@ -88,7 +71,6 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         return (state.getValue(SHIFTED) ? SHIFTED_SHAPES : SHAPES).get(state.getValue(FACING));
     }
 
-    /** Fixed to the side of the block clicked, looking out from it; clicked on a top or a bottom, to the wall ahead. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -111,7 +93,6 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         return wall && !canSurvive(state, level, pos) ? Blocks.AIR.defaultBlockState() : state;
     }
 
-    /** Set in place (by hand or by a blueprint), it starts looking. */
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         if (!old.is(this)) {
@@ -119,7 +100,6 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /** Taken down while on, it lets go of the doors through its wall. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState now, boolean moving) {
         if (!moving && !state.is(now.getBlock()) && state.getValue(POWERED)) {
@@ -128,7 +108,6 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         super.onRemove(state, level, pos, now, moving);
     }
 
-    /** Looks: on while it sees someone, and for a few looks after; then looks again in a moment. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         int hold = seesSomeone(level, pos, state.getValue(FACING)) ? HOLD_LOOKS : Math.max(0, state.getValue(HOLD) - 1);
@@ -142,13 +121,11 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         level.scheduleTick(pos, this, LOOK_EVERY);
     }
 
-    /** Tells what is round it, and round the wall it is fixed to, that its signal has come or gone, as a button does. */
     private void updateNeighbours(BlockState state, Level level, BlockPos pos) {
         level.updateNeighborsAt(pos, this);
         level.updateNeighborsAt(pos.relative(state.getValue(FACING).getOpposite()), this);
     }
 
-    /** Whether a player (not a spectator) or a villager stands on either side of the wall it is fixed to, within reach. */
     private static boolean seesSomeone(ServerLevel level, BlockPos pos, Direction facing) {
         Direction along = facing.getClockWise();
         BlockPos wall = pos.relative(facing.getOpposite());
@@ -169,7 +146,6 @@ public class MotionSensorBlock extends HorizontalDirectionalBlock {
         return state.getValue(POWERED) ? 15 : 0;
     }
 
-    /** Through the block it is fixed to, as a button's signal goes: so the doors under that block open. */
     @Override
     protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         return state.getValue(POWERED) && direction == state.getValue(FACING) ? 15 : 0;

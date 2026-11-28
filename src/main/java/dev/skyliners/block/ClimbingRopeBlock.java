@@ -18,18 +18,10 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A gym's climbing rope: a thick braided rope hanging from a ceiling, climbed as a ladder is (it is in the climbable
- * tag): jump up into it and keep climbing. Pieces hung one under another make one rope (UP and DOWN say which ways it
- * runs on); at the top it hangs from a steel eye plate, and at its foot it ends in a knot. It is climbed from inside
- * its block, so nothing bumps into it: up the zeppelin's shafts (see {@code ZeppelinRopes}) its cage of girders leaves
- * no room beside it, and solid it could not be climbed at all. Whatever it hangs from taken away, it comes down.
- */
 public class ClimbingRopeBlock extends Block implements Joining {
     private static final MapCodec<ClimbingRopeBlock> CODEC = simpleCodec(ClimbingRopeBlock::new);
     public static final BooleanProperty UP = BlockStateProperties.UP;
     public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
-    /** The rope, as thick as it is drawn, to point at. */
     private static final VoxelShape SHAPE = Block.box(6, 0, 6, 10, 16, 10);
 
     public ClimbingRopeBlock(Properties properties) {
@@ -52,7 +44,6 @@ public class ClimbingRopeBlock extends Block implements Joining {
         return SHAPE;
     }
 
-    /** It hangs from more of the rope, or from anything solid over it. */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         BlockPos above = pos.above();
@@ -60,7 +51,6 @@ public class ClimbingRopeBlock extends Block implements Joining {
         return over.is(this) || !over.getCollisionShape(level, above).isEmpty();
     }
 
-    /** Hung from the underside of a block, or from the foot of a rope. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -77,7 +67,6 @@ public class ClimbingRopeBlock extends Block implements Joining {
         return joined(state, way -> level.getBlockState(pos.relative(way)));
     }
 
-    /** Running on into the rope above it and below it. */
     @Override
     public BlockState joined(BlockState state, Function<Direction, BlockState> beside) {
         return state.setValue(UP, beside.apply(Direction.UP).is(this)).setValue(DOWN, beside.apply(Direction.DOWN).is(this));

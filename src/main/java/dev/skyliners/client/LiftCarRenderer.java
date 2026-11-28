@@ -16,37 +16,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * Draws a ship's lift car (see {@link LiftCar}): a steel platform filling the glass shaft, its floor ribbed against
- * slipping, a slim post at each corner up to a frame round its roof, a handrail across its back, away from the shaft's
- * doors however the ship was turned as she was built, and a lit panel in its ceiling, so it reads as a car riding the
- * shaft as it passes each story's glass. It is drawn in the ship's frame, as Sable draws what lives among her blocks.
- */
 public class LiftCarRenderer extends EntityRenderer<LiftCar> {
-    /** Half the car's width, the floor's thickness and the car's height inside, in blocks. */
     private static final float HALF = 1.45F;
     private static final float FLOOR = 0.15F;
     private static final float HEIGHT = 2.95F;
-    /**
-     * How far the drawn floor stands over the car's own, in blocks: clear of the story's floor that runs on under the
-     * shaft at the lowest landing, whose top it would otherwise flicker against.
-     */
     private static final float FLOOR_PROUD = 0.01F;
-    /** The posts' and frame's half thickness, the handrail's height and its half thickness, in blocks. */
     private static final float POST = 0.06F;
     private static final float RAIL_UP = 1.0F;
     private static final float RAIL = 0.04F;
-    /** The ribs across its floor: how many and how wide each is, in blocks. */
     private static final int RIBS = 7;
     private static final float RIB = 0.08F;
-    /** Half the ceiling light's width, in blocks. */
     private static final float LIGHT_HALF = 0.7F;
     private static final int FLOOR_STEEL = 0xFF3A3F46;
     private static final int RIB_STEEL = 0xFF5A6068;
     private static final int POST_STEEL = 0xFF9AA3AD;
     private static final int CEILING = 0xFF2A2E33;
     private static final int LAMP = 0xFFFFF4E0;
-    /** How far off the camera the car is drawn, in blocks: as far as the shaft's glass is seen. */
     private static final double SEEN = 96;
 
     public LiftCarRenderer(EntityRendererProvider.Context context) {
@@ -82,10 +67,6 @@ public class LiftCarRenderer extends EntityRenderer<LiftCar> {
         super.render(car, yaw, partialTick, pose, buffers, light);
     }
 
-    /**
-     * The side of the car away from the shaft's doors, where its handrail runs, in the ship's frame: the doors' side
-     * as its machine knows it, turned with her; south, as she is laid out, until the machine is known.
-     */
     private static Direction back(LiftCar car) {
         if (!(car.level().getBlockEntity(car.machine()) instanceof LiftMachineBlockEntity lift)) {
             return Direction.SOUTH;
@@ -98,7 +79,6 @@ public class LiftCarRenderer extends EntityRenderer<LiftCar> {
         return Direction.getNearest(door.getX(), 0, door.getZ()).getOpposite();
     }
 
-    /** The frame round the car's roof and the ceiling inside it. */
     private static void roof(VertexConsumer consumer, PoseStack.Pose last, int light) {
         FlatQuads.box(consumer, last, light, POST_STEEL, -HALF, HEIGHT, -HALF, HALF, HEIGHT + 2 * POST, -HALF + 2 * POST);
         FlatQuads.box(consumer, last, light, POST_STEEL, -HALF, HEIGHT, HALF - 2 * POST, HALF, HEIGHT + 2 * POST, HALF);

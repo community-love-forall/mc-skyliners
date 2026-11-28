@@ -25,32 +25,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A springboard: a slim diving board, its top flush with the top of its block so it carries on from a platform's edge,
- * its back end resting on a coiled spring. Whatever lands or stands on it is thrown straight back up with a "boing"
- * and a puff of cloud, the same height every time, so a bounce never goes high enough to hurt coming down, and
- * landing on it never hurts at all; sneaking, you stand on it without bouncing. A bounce that ends in the moon pool of
- * an airliner in flight is a Cannonball (see {@link HighDive}). FACING is the way the board sticks out, to its tip.
- * <p>
- * A player's own client moves them, so it bounces them and plays their boing at once, the first time too; the server
- * only hears of each landing after it (as a fall), and lets everyone else hear and see it then.
- */
 public class SpringboardBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<SpringboardBlock> CODEC = simpleCodec(SpringboardBlock::new);
-    /**
-     * The board and the spring under its back end, as its model draws them with the tip to the north: a board 4 px
-     * thick the length of the block, and the coil's room.
-     */
     private static final double[][] BOXES = {{2, 12, 0, 14, 16, 16}, {5, 6, 12, 11, 12, 16}};
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
-    /**
-     * How fast it throws you up, in blocks a tick: about two and a half blocks high, under the three a fall needs to
-     * hurt, and no more however hard you land.
-     */
     private static final double BOUNCE = 0.6;
-    /** How loud the boing is: a little under a block's own sounds, as it is heard over and over. */
     private static final float BOING_VOLUME = 0.8F;
-    /** The puff of cloud at the feet on each bounce: how many, how far they spread and how fast they fly. */
     private static final int PUFFS = 8;
     private static final double PUFF_SPREAD = 0.3;
     private static final double PUFF_SPEED = 0.02;
@@ -80,7 +60,6 @@ public class SpringboardBlock extends HorizontalDirectionalBlock {
         builder.add(FACING);
     }
 
-    /** Placed sticking out the way its placer looks: out over the water from a pool's edge. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -91,10 +70,6 @@ public class SpringboardBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /**
-     * A box drawn with the tip to the north, turned clockwise round the block's middle to face the given way, as its
-     * model is turned: each quarter turn takes (x, z) to (16 - z, x).
-     */
     private static VoxelShape turned(double[] box, Direction facing) {
         double x0 = box[0];
         double z0 = box[2];
@@ -141,10 +116,6 @@ public class SpringboardBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /**
-     * The boing and the puff at the entity's feet, for everyone but the entity itself if it is a player, whose own
-     * client has played them already. The entity is in the world, so its feet are where it is seen aboard an airliner too.
-     */
     private static void boing(ServerLevel level, Entity entity) {
         Player except = entity instanceof Player player ? player : null;
         level.playSound(except, entity.getX(), entity.getY(), entity.getZ(), SkylinersRegistry.SPRINGBOARD_BOING.get(), SoundSource.BLOCKS,

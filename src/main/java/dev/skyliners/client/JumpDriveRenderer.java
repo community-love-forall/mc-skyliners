@@ -12,52 +12,29 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Draws the jump drive's core and its three gyroscope rings over its plinth (see {@link JumpDriveBlock}): a glowing
- * core in three rings, each tilted its own way and turning at its own pace, their speed eased toward the drive's step
- * (see {@link JumpDriveBlockEntity}). At rest they drift dim steel blue; spooling up they speed up glowing sky blue;
- * running they race, bright white-blue, the core swelling and shrinking; sputtering they crawl, a flickering red,
- * shuddering. Left out while out of sight or across her deck.
- */
 public class JumpDriveRenderer implements BlockEntityRenderer<JumpDriveBlockEntity> {
-    /** How high the middle of the core and rings is over the drive's block's foot, in blocks. */
     private static final float MIDDLE = 1.95F;
-    /** How far each ring is from the core, in blocks, how many pieces round it, and how thick and deep a piece is. */
     private static final float[] RADII = {0.55F, 0.72F, 0.9F};
     private static final int PIECES = 24;
     private static final float THICK = 0.05F;
     private static final float DEEP = 0.09F;
-    /**
-     * How far each ring leans from level, in degrees, about one way and the other by turns, and how many times as fast
-     * as the first it turns.
-     */
     private static final float[] LEANS = {70, -70, 0};
     private static final float[] PACES = {1, -1.5F, 2};
-    /** How big the core is across at rest, in blocks, and how much it swells running, as a share. */
     private static final float CORE = 0.3F;
     private static final float CORE_SWELL = 0.25F;
-    /**
-     * How fast the rings turn at each step of the drive, in turns a tick, and how much of the way to it their speed
-     * comes each tick.
-     */
     private static final double REST_SPEED = 0.002;
     private static final double SPOOL_SPEED = 0.04;
     private static final double RUN_SPEED = 0.08;
     private static final double SPUTTER_SPEED = 0.006;
     private static final double EASE = 0.04;
-    /** The rings' colours at each step. */
     private static final int REST = 0xFF4A6A8A;
     private static final int SPOOL = 0xFF3CC8FF;
     private static final int RUN = 0xFFAEEBFF;
     private static final int SPUTTER = 0xFFFF3A2A;
     private static final int SPUTTER_DIM = 0xFF7A1A12;
-    /** How often a sputtering drive's red flickers, in ticks. */
     private static final int FLICKER_TICKS = 3;
-    /** How far round its middle the rings reach, for leaving it out unseen, in blocks. */
     private static final float REACH = 1.0F;
-    /** How far off it is drawn at most, in blocks: across her engineering, not across her whole deck. */
     private static final int DRAWN_WITHIN = 32;
-    /** How far a sputtering drive's rings shudder, in blocks. */
     private static final float SHUDDER = 0.03F;
 
     @Override
@@ -83,7 +60,6 @@ public class JumpDriveRenderer implements BlockEntityRenderer<JumpDriveBlockEnti
         pose.popPose();
     }
 
-    /** A ring: leaning its own way, turned so far round its own middle at its pace, its pieces all round it. */
     private static void ring(PoseStack pose, VertexConsumer consumer, int light, int colour, int ring, float turned) {
         pose.pushPose();
         pose.mulPose((ring % 2 == 0 ? Axis.XP : Axis.ZP).rotationDegrees(LEANS[ring]));
@@ -99,7 +75,6 @@ public class JumpDriveRenderer implements BlockEntityRenderer<JumpDriveBlockEnti
         pose.popPose();
     }
 
-    /** How fast the rings turn at a step of the drive, in turns a tick. */
     private static double speed(JumpDriveBlock.Drive step) {
         return switch (step) {
             case REST -> REST_SPEED;
@@ -109,7 +84,6 @@ public class JumpDriveRenderer implements BlockEntityRenderer<JumpDriveBlockEnti
         };
     }
 
-    /** The rings' colour at a step of the drive and a tick, a sputtering drive's flickering. */
     private static int colour(JumpDriveBlock.Drive step, long tick) {
         return switch (step) {
             case REST -> REST;

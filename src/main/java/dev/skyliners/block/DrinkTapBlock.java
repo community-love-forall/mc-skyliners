@@ -37,38 +37,18 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The club bar's tap tower, to stand on the bar counter: a chrome column under a head with three spouts, a tall neon
- * handle on each, pink, cyan and lime, glowing whatever the light around, and a drip tray under the spouts. Use it to
- * pull the handle nearest where you click: the handle tips down toward you, a stream of fizzing Star Fizz runs from its
- * spout into the drip tray for a second (POUR, cleared again by a scheduled tick), splashing and popping as it hits the
- * tray, and it pours with a fizz. With a glass bottle in hand the stream fills it: the empty bottle is gone (kept in
- * creative mode) and a bottle of Star Fizz is in its place. While it pours, a handle only clicks. FACING is the way its
- * handles face, toward whoever stands at the bar.
- *
- * <p>The fizz and the splashes are set at the tap itself, which Sable carries along with the rocket, or whatever else
- * the tap stands in, once that is assembled, so in flight they stay with the bar instead of being left behind.
- */
 public class DrinkTapBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<DrinkTapBlock> CODEC = simpleCodec(DrinkTapBlock::new);
     public static final EnumProperty<Pour> POUR = EnumProperty.create("pour", Pour.class);
-    /** How long a pull of a handle pours for, in ticks. */
     private static final int POUR_TICKS = SharedConstants.TICKS_PER_SECOND;
-    /** How loud the pour is; and the click of a handle pulled while another pours, quiet and high, a plastic one's. */
     private static final float POUR_VOLUME = 0.8F;
     private static final float BUSY_VOLUME = 0.3F;
     private static final float BUSY_PITCH = 1.6F;
-    /**
-     * Where the stream hits the drip tray's grate, in the model drawn facing north: how high, in pixels, and how far
-     * back from the front of the block, under the spouts.
-     */
     private static final double GRATE_Y = 0.75;
     private static final double SPOUT_Z = 4;
-    /** How many splashes and popping bubbles the stream throws up off the grate, and how far they spread, in blocks. */
     private static final int SPLASHES = 6;
     private static final int BUBBLES = 4;
     private static final double SPREAD = 0.06;
-    /** The tower facing north: the drip tray, the column, its head with the spouts out of it, the handles on top. */
     private static final Map<Direction, VoxelShape> SHAPES = TurnedShapes.of(Shapes.or(
         Block.box(3, 0, 1.5, 13, 0.75, 6),
         Block.box(6, 0, 7, 10, 6, 11),
@@ -76,21 +56,18 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         Block.box(3.25, 7.5, 5.25, 12.75, 13, 6.75)
     ));
 
-    /** Which handle is pulled and pouring, by its colour, and where its spout is across the tower. */
     public enum Pour implements StringRepresentable {
         NONE(0),
         PINK(4),
         CYAN(8),
         LIME(12);
 
-        /** How far across the tower its handle and spout are: pixels from the model's west side, drawn facing north. */
         private final double across;
 
         Pour(double across) {
             this.across = across;
         }
 
-        /** The handle nearest a point across the tower, in pixels from the west side of the model facing north. */
         static Pour nearest(double across) {
             return Arrays.stream(values()).filter(pour -> pour != NONE)
                 .min(Comparator.comparingDouble(pour -> Math.abs(pour.across - across))).orElse(CYAN);
@@ -117,7 +94,6 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, POUR);
     }
 
-    /** Its handles toward whoever puts it down, as a bar counter's front is. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -128,7 +104,6 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** A glass bottle held under the stream is filled with Star Fizz; anything else in hand only pulls the handle. */
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(Items.GLASS_BOTTLE)) {
@@ -151,11 +126,6 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * Pulls the handle nearest the point clicked and pours, if none is pouring: whether it poured. While one pours, a
-     * click, and the stream's end at once where that was lost, as when the rocket was assembled in the middle of a
-     * pour.
-     */
     private boolean pull(ServerLevel level, BlockState state, BlockPos pos, BlockHitResult hit) {
         if (state.getValue(POUR) != Pour.NONE) {
             level.playSound(null, pos, SoundEvents.STONE_BUTTON_CLICK_OFF, SoundSource.BLOCKS, BUSY_VOLUME, BUSY_PITCH);
@@ -173,11 +143,6 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         return true;
     }
 
-    /**
-     * How far across the tower a point in its block is, from 0 to 1, as the model drawn facing north runs from its west
-     * side to its east, turned the way the tower faces (see {@link TurnedShapes#point}). The point is the one clicked
-     * less the block's corner: aboard an assembled rocket both are in her plot, so it is in the block either way.
-     */
     private static double across(Direction facing, Vec3 inBlock) {
         return switch (facing) {
             case SOUTH -> 1 - inBlock.x;
@@ -187,7 +152,6 @@ public class DrinkTapBlock extends HorizontalDirectionalBlock {
         };
     }
 
-    /** The pour is done: the handle springs back up and the stream stops. */
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (state.getValue(POUR) != Pour.NONE) {

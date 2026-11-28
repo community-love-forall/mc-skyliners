@@ -21,44 +21,29 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-/**
- * The rover's remote: paired with one rover (by using it on the rover, or on its bay's panel, whose remote button
- * hands one out ready paired), its light shows green. Used, it drives the rover: the holder's view goes to a camera
- * behind and over it, their movement keys steer it and jump sounds its horn, and sneaking gives them their own view
- * back (see the client's {@code RoverDriving}); with the rover still in its cradle, it sends it down first, as the
- * panel does. Used while sneaking, it calls the rover home.
- */
 public class RoverRemoteItem extends Item {
-    /** How loud and how high the chime is as a remote is paired, and the low note when its rover does not answer. */
     private static final float PAIRED_VOLUME = 0.6F;
     private static final float PAIRED_PITCH = 1.8F;
     private static final float NO_ANSWER_VOLUME = 0.8F;
     private static final float NO_ANSWER_PITCH = 0.5F;
 
-    /**
-     * Driving the rover a remote is paired with, by the rover's id, from the client that used it: set by the client, so
-     * nothing of the driving is loaded on a server.
-     */
     public static Consumer<UUID> clientUse = rover -> { };
 
     public RoverRemoteItem(Properties properties) {
         super(properties);
     }
 
-    /** The rover a remote is paired with, by its id; null for one not paired. */
     @Nullable
     public static UUID pairing(ItemStack stack) {
         return stack.get(SkylinersRegistry.ROVER_PAIRING.get());
     }
 
-    /** A new remote paired with a rover. */
     public static ItemStack pairedWith(Rover rover) {
         ItemStack remote = new ItemStack(SkylinersRegistry.ROVER_REMOTE.get());
         remote.set(SkylinersRegistry.ROVER_PAIRING.get(), rover.getUUID());
         return remote;
     }
 
-    /** Pairs a remote with a rover, with a chime and a word. */
     public static void pair(ItemStack remote, Rover rover, ServerPlayer player) {
         remote.set(SkylinersRegistry.ROVER_PAIRING.get(), rover.getUUID());
         player.displayClientMessage(Component.translatable("message.skyliners.rover.paired"), true);
@@ -66,7 +51,6 @@ public class RoverRemoteItem extends Item {
             PAIRED_VOLUME, PAIRED_PITCH);
     }
 
-    /** Whether a player carries a remote paired with a rover, anywhere about them. */
     public static boolean carries(Player player, UUID rover) {
         for (ItemStack stack : player.getInventory().items) {
             if (paired(stack, rover)) {
@@ -76,7 +60,6 @@ public class RoverRemoteItem extends Item {
         return paired(player.getOffhandItem(), rover);
     }
 
-    /** Whether a player holds a remote paired with a rover in either hand. */
     public static boolean inHand(Player player, UUID rover) {
         return paired(player.getMainHandItem(), rover) || paired(player.getOffhandItem(), rover);
     }
@@ -85,10 +68,6 @@ public class RoverRemoteItem extends Item {
         return stack.is(SkylinersRegistry.ROVER_REMOTE.get()) && rover.equals(pairing(stack));
     }
 
-    /**
-     * Used: on the client, the driving begins, unless sneaking; on the server, a rover in its cradle is sent down, and
-     * sneaking calls it home. A remote not paired, or whose rover does not answer, says so.
-     */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -119,7 +98,6 @@ public class RoverRemoteItem extends Item {
         return InteractionResultHolder.success(stack);
     }
 
-    /** Calls a rover home from its remote, saying so. */
     private static void callHome(ServerPlayer player, Rover rover) {
         String said = switch (rover.state()) {
             case OUT -> "coming_home";

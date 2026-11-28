@@ -11,23 +11,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 
-/**
- * The blocks of a rock of space weather, worked out from how big it is and its seed: its shape (see {@link RockShape}),
- * roughened, cut block by block at its skin by the same cutter as a hull's (see {@link SurfaceCut}), and solid stone
- * all the way through, so a shot that breaks one block finds another behind it. Plain working out that can take a
- * second or more for a giant, so it is done away from the server's own thread.
- */
 final class RockCells {
-    /**
-     * How far a rock's blocks may reach from its middle, as a share of its half width: its lumps and stretches at their
-     * most.
-     */
     private static final double MOST_REACH = 2.4;
 
     private RockCells() {
     }
 
-    /** A rock's blocks by where they lie round its middle, in its own frame. */
     static Map<BlockPos, BlockState> of(double size, long seed) {
         RockShape.Look look = RockShape.look(seed);
         Skin skin = new Skin(size, seed, look);
@@ -42,7 +31,6 @@ final class RockCells {
         return blocks;
     }
 
-    /** One row of blocks along z: each cut to its skin, or whole if under it. */
     private static void addRow(Map<BlockPos, BlockState> blocks, Skin skin, BlockState stone, int x, int y) {
         for (int z = -skin.reach; z < skin.reach; z++) {
             int shape = SurfaceCut.shape(skin, x, y, z);
@@ -54,7 +42,6 @@ final class RockCells {
         }
     }
 
-    /** A rock's skin, how far a point lies out of it kept for the corners of blocks, each asked for by up to eight. */
     private static final class Skin implements SurfaceCut.Surface {
         final int reach;
         private final double size;

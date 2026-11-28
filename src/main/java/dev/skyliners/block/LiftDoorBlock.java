@@ -28,20 +28,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A lift's landing door, a pane of smoked glass in a steel frame standing in the shaft's doorway, a block wide and two
- * tall (each block its lower or upper half). Shut, it closes the doorway; open, it has slid aside into the shaft's
- * wall and the doorway is clear. Its lift opens and shuts it (see {@link LiftMachineBlockEntity}); no one else can.
- * FACING is the way out of the shaft. While it slides open or shut (SLIDING), its block is drawn empty and its block
- * entity's renderer draws the pane on its way (see {@link LiftDoorBlockEntity}); standing still, it is drawn as the
- * block it is. Broken, its lower half gives it back. One put up by hand belongs to no lift, so it stays shut.
- */
 public class LiftDoorBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<LiftDoorBlock> CODEC = simpleCodec(LiftDoorBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     public static final BooleanProperty SLIDING = BooleanProperty.create("sliding");
-    /** How thick the shut door is, in pixels, standing across the middle of its block. */
     private static final double THICKNESS = 2;
     private static final Map<Direction, VoxelShape> SHUT = new EnumMap<>(Direction.class);
 
@@ -69,17 +60,14 @@ public class LiftDoorBlock extends HorizontalDirectionalBlock implements EntityB
         builder.add(FACING, OPEN, HALF, SLIDING);
     }
 
-    /** A half of a shut door looking out one way. */
     public BlockState half(Direction facing, DoubleBlockHalf half) {
         return defaultBlockState().setValue(FACING, facing).setValue(HALF, half);
     }
 
-    /** The way a door looking out one way slides as it opens, into the shaft's wall beside the doorway. */
     public static Direction slidesToward(Direction facing) {
         return facing.getClockWise();
     }
 
-    /** Put down by hand, it looks out toward whoever puts it there, and needs the room above for its upper half. */
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
@@ -91,13 +79,11 @@ public class LiftDoorBlock extends HorizontalDirectionalBlock implements EntityB
         return half(context.getHorizontalDirection().getOpposite(), DoubleBlockHalf.LOWER);
     }
 
-    /** The upper half goes up over the lower half put down. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
     }
 
-    /** A half whose other half is gone goes too, so a door is only ever whole. */
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbour, LevelAccessor level, BlockPos pos, BlockPos neighbourPos) {
         DoubleBlockHalf half = state.getValue(HALF);
@@ -108,7 +94,6 @@ public class LiftDoorBlock extends HorizontalDirectionalBlock implements EntityB
         return super.updateShape(state, direction, neighbour, level, pos, neighbourPos);
     }
 
-    /** Broken by its upper half in creative mode, the lower half it takes with it drops nothing either. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER && level.getBlockState(pos.below()).is(this)) {

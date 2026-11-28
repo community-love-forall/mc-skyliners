@@ -17,12 +17,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Which outside camera the display shows, picked with its buttons (see {@link CameraButtons}) and the same for everyone
- * looking at it: an airliner's fin camera at first, or the camera a zeppelin's display is built showing. The camera it
- * shows says whose cameras its buttons pick among, so a zeppelin's display keeps to hers. The picture itself is drawn
- * from that camera live, on the client, as its renderer draws it.
- */
 public class TailCameraDisplayBlockEntity extends BlockEntity implements CameraScreen {
     private CameraSpot camera = OutsideCamera.TAIL;
 
@@ -35,7 +29,6 @@ public class TailCameraDisplayBlockEntity extends BlockEntity implements CameraS
         return camera;
     }
 
-    /** The middle of its blocks, from this one, the first on the left of the bottom row, to the last. */
     @Override
     public Vec3 faceMiddle() {
         BlockState state = getBlockState();
@@ -45,7 +38,6 @@ public class TailCameraDisplayBlockEntity extends BlockEntity implements CameraS
         return Vec3.atCenterOf(worldPosition).add(Vec3.atCenterOf(last)).scale(0.5);
     }
 
-    /** Out of the wall it stands against, or down and out when it hangs tilted. */
     @Override
     public Vec3 faceOut() {
         Vec3 out = Vec3.atLowerCornerOf(getBlockState().getValue(TailCameraDisplayBlock.FACING).getNormal());
@@ -59,7 +51,6 @@ public class TailCameraDisplayBlockEntity extends BlockEntity implements CameraS
         return Math.sqrt(columns * columns + rows * rows + 1) / 2;
     }
 
-    /** Shows another camera, one of its airframe's, for everyone looking at the display. */
     public void look(CameraSpot camera) {
         if (camera == this.camera) {
             return;

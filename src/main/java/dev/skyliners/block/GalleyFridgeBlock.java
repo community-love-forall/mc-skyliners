@@ -22,17 +22,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * The galley's fridge, a stainless unit as high as the worktops beside it, a blue light glowing by its handle. Used,
- * its door swings open with the pop of its seal and the hum of its cooling, and its inside lights up, shelves of milk,
- * cheese, greens, jars and bottles; it holds three rows of a chest's slots, and the blueprint stocks it with something
- * to eat (see {@link GalleyFridgeBlockEntity}). Its door shuts behind the last to look in. FACING is the way its door
- * faces, its back to the wall.
- */
 public class GalleyFridgeBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<GalleyFridgeBlock> CODEC = simpleCodec(GalleyFridgeBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    /** How bright its inside lights the galley while it stands open, in light levels. */
     private static final int OPEN_GLOW = 10;
 
     public GalleyFridgeBlock(Properties properties) {
@@ -50,12 +42,10 @@ public class GalleyFridgeBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING, OPEN);
     }
 
-    /** How bright it glows: lit inside while open, dark shut. */
     public static int glow(BlockState state) {
         return state.getValue(OPEN) ? OPEN_GLOW : 0;
     }
 
-    /** Put down by hand, it faces whoever puts it there. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

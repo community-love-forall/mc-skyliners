@@ -23,25 +23,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Where an open plug door's panel stands, flat against the hull beside its doorway (see {@link PlugDoorBlockEntity}):
- * blocks its door lays once it has swung open and takes away as it starts to shut, so the panel stops whoever walks
- * into it where it is drawn, lining and all, though it stands outside the doorway's own blocks. FACING is the door's
- * way out of the hull, FROM how far across its block from the side toward the hull the panel starts, in sixteenths.
- * Drawn by nothing, as the door draws the panel, and nothing to aim at, so a click goes through to the hull behind;
- * only the door places it and takes it away. One no open door holds any more takes itself away.
- */
 public class ParkedPanelBlock extends Block {
     private static final MapCodec<ParkedPanelBlock> CODEC = simpleCodec(ParkedPanelBlock::new);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final IntegerProperty FROM = IntegerProperty.create("from", 0, 15);
-    /**
-     * How far round a panel a door that holds it may be, in blocks: a door's panel stands at most three blocks across
-     * from its bottom left part (its far column, {@code 2 * PlugDoorBlock.COLUMNS - 1}), two over it (its top row) and
-     * three out from it (where the hull bulges out two blocks past the doorway), so four leaves one to spare.
-     */
     private static final int DOOR_REACH = 4;
-    /** The panel's box for each start across its block and each way out, as deep as the door, lining and all. */
     private static final List<Map<Direction, VoxelShape>> SHAPES = IntStream.range(0, 16)
         .mapToObj(from -> TurnedShapes.of(box(0, 0, 16 - Math.min(16, from + PlugDoorBlock.DEPTH), 16, 16, 16 - from)))
         .toList();
@@ -51,7 +37,6 @@ public class ParkedPanelBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(FROM, 0));
     }
 
-    /** The panel of a door facing out the given way, starting this many sixteenths across its block from the hull. */
     public static BlockState of(BlockState base, Direction out, int from) {
         return base.setValue(FACING, out).setValue(FROM, Math.clamp(from, 0, 15));
     }
@@ -71,7 +56,6 @@ public class ParkedPanelBlock extends Block {
         return RenderShape.INVISIBLE;
     }
 
-    /** Nothing to aim at: clicks go through to whatever is behind, as the door's own open doorway lets them. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.empty();
@@ -102,10 +86,6 @@ public class ParkedPanelBlock extends Block {
         return true;
     }
 
-    /**
-     * Now and then a panel makes sure an open door still holds it; with none, it is a leftover (its door broken while
-     * open, or the hull round it changed), and goes. Where that part of the world is not loaded it waits.
-     */
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         BlockPos from = pos.offset(-DOOR_REACH, -DOOR_REACH, -DOOR_REACH);

@@ -15,50 +15,29 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-/**
- * A zeppelin's hull as whoever is aboard her hears it (see {@code tools/generate_sounds.mjs}): the hollow boom of the
- * wind over her cover ringing through the great space inside, played round the listener wherever they are aboard and
- * louder the faster she flies, fading in as they come aboard and out as they leave; and now and then a girder groaning
- * from a spot of its own somewhere round them, echoing through the hull. Without the {@code hullAmbience} client
- * setting, none of it.
- */
 public final class HullAmbience {
-    /** How often the player is looked for aboard a zeppelin, in ticks: finding her autopilot looks through her chunks. */
     private static final int LOOK_TICKS = 20;
-    /**
-     * How loud the boom is with her standing still and flying {@link #FAST} or faster, shares of full, and that speed,
-     * in blocks a second.
-     */
     private static final float STILL_VOLUME = 0.35F;
     private static final float FAST_VOLUME = 0.8F;
     private static final double FAST = 12;
-    /** How fast the boom swells and fades toward how loud it should be, a share of full a tick. */
     private static final float FADE = 0.02F;
-    /** How long between two girders' groans, at least and at most, in ticks. */
     private static final int GROAN_LEAST = 120;
     private static final int GROAN_MOST = 400;
-    /**
-     * Where a groan is heard from: how far from the listener, at least and at most, and how far above or below them at
-     * most, in blocks.
-     */
     private static final double GROAN_NEAR = 6;
     private static final double GROAN_FAR = 22;
     private static final double GROAN_RISE = 6;
-    /** How loud a groan is, and how far its pitch strays either way, a share. */
     private static final float GROAN_VOLUME = 0.9F;
     private static final float GROAN_STRAY = 0.12F;
 
     private static final RandomSource RANDOM = RandomSource.create();
     @Nullable
     private static Boom boom;
-    /** Whether the player was aboard a zeppelin at the last look, and the game time the next groan is due at. */
     private static boolean aboard;
     private static long nextGroan = Long.MIN_VALUE;
 
     private HullAmbience() {
     }
 
-    /** The boom, played round the listener, swelling and fading toward how loud it should be. */
     private static final class Boom extends AbstractTickableSoundInstance {
         private float wanted;
 
@@ -85,7 +64,6 @@ public final class HullAmbience {
         }
     }
 
-    /** Once a tick: the boom swelled, faded, begun or let go, and a groan when one is due. */
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
@@ -117,14 +95,12 @@ public final class HullAmbience {
         return autopilot != null && autopilot.craft() == Craft.ZEPPELIN;
     }
 
-    /** How loud the boom should be: louder the faster the ship the player rides flies. */
     private static float loudness(LocalPlayer player) {
         SableClient.Ride ride = SableClient.ride(player);
         double speed = ride == null ? 0 : ride.velocity().length();
         return Mth.lerp((float) Math.min(1, speed / FAST), STILL_VOLUME, FAST_VOLUME);
     }
 
-    /** A girder groaning somewhere round the player, once one is due, and the next one's time. */
     private static void groan(ClientLevel level, LocalPlayer player) {
         long now = level.getGameTime();
         if (now < nextGroan) {

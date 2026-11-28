@@ -26,14 +26,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * An engine repeater in a zeppelin's engine car: an engine telegraph's brass pedestal and dial, as in the control car,
- * whose handle swings to each new order for its engine with the double ring of its bell (see
- * {@link EngineRepeaterBlockEntity}), and a lamp on its head, red while the order waits to be answered, green once it
- * is. Using it answers the order, and the engine does as it says; left unanswered, it rings on now and then until the
- * engine crew answer it. ORDER is the order on its dial, ANSWERED whether it is answered; FACING the way whoever
- * answers it looks.
- */
 public class EngineRepeaterBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<EngineRepeaterBlock> CODEC = simpleCodec(EngineRepeaterBlock::new);
     public static final EnumProperty<TelegraphBlock.Order> ORDER = TelegraphBlock.ORDER;
@@ -55,7 +47,6 @@ public class EngineRepeaterBlock extends HorizontalDirectionalBlock implements E
         builder.add(FACING, ORDER, ANSWERED);
     }
 
-    /** Put down by hand, its dial faces whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -66,7 +57,6 @@ public class EngineRepeaterBlock extends HorizontalDirectionalBlock implements E
         return SHAPE;
     }
 
-    /** Answers the order on its dial, if it waits to be. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (state.getValue(ANSWERED)) {
@@ -78,7 +68,6 @@ public class EngineRepeaterBlock extends HorizontalDirectionalBlock implements E
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The order answered: the lamp turns green, with the clunk of the handle and a single ring back. */
     static void answer(Level level, BlockPos pos, BlockState state) {
         level.setBlock(pos, state.setValue(ANSWERED, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SkylinersRegistry.TELEGRAPH_ANSWER.get(), SoundSource.BLOCKS, 2.0F, 1.0F);

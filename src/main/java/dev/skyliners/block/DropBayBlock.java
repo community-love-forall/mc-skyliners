@@ -17,11 +17,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/**
- * The drop bay in the airliner's belly, under the hold: its doors, and what waits behind them to be dropped (see
- * {@link DropBayBlockEntity}). Use it from the hold, holding anything or nothing, to open its screen and load it or
- * take things back out. The drop release on the flight deck opens the doors and drops the loads.
- */
 public class DropBayBlock extends BaseEntityBlock {
     private static final MapCodec<DropBayBlock> CODEC = simpleCodec(DropBayBlock::new);
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
@@ -46,7 +41,6 @@ public class DropBayBlock extends BaseEntityBlock {
         builder.add(OPEN);
     }
 
-    /** Opens the bay's screen, with anything in hand or nothing: no item is used on the bay itself. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof DropBayBlockEntity bay) {
@@ -55,10 +49,6 @@ public class DropBayBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * Taken apart, it spills whatever was still aboard; not when it is only moved, as Sable moves it into an assembled
-     * airliner's plot and back, its load going with it.
-     */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!isMoving) {

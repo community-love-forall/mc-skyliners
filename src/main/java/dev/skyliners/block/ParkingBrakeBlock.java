@@ -26,25 +26,12 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The parking brake on the flight deck's centre console, among the thrust levers: set, it holds the main gear's
- * wheels (their wheel mounts brake on a signal from above); released, the airliner rolls. It is set when the airliner
- * is built, so it does not roll away when assembled. FACING is the way the nose points.
- */
 public class ParkingBrakeBlock extends HorizontalDirectionalBlock implements EntityBlock, LinkedControlBlockEntity.Driver {
     private static final MapCodec<ParkingBrakeBlock> CODEC = simpleCodec(ParkingBrakeBlock::new);
     public static final BooleanProperty SET = BlockStateProperties.POWERED;
     public static final String BRAKES = "brakes";
-    /**
-     * Where the handle's grip is, as its models draw it: this many pixels up the handle from its pivot in the middle of
-     * the slab's top, the handle standing up when set and folded this many degrees toward the nose when released.
-     */
     private static final double GRIP_REACH = 5.75;
     private static final double FOLDED = 45;
-    /**
-     * A module of the console with the handle's grip where it stands; the slim handle under it is left out, so that it
-     * stands in the way of nothing beyond it on the console.
-     */
     private static final Map<Direction, VoxelShape> SET_SHAPES = TurnedShapes.of(gripShape(0));
     private static final Map<Direction, VoxelShape> RELEASED_SHAPES = TurnedShapes.of(gripShape(-FOLDED));
 
@@ -63,13 +50,11 @@ public class ParkingBrakeBlock extends HorizontalDirectionalBlock implements Ent
         builder.add(FACING, SET);
     }
 
-    /** Put down by hand, it is turned as for a pilot sitting behind it: the nose the way whoever puts it down faces. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
     }
 
-    /** The slab and the grip, drawn facing north, the handle this many degrees back from upright (forward if negative). */
     private static VoxelShape gripShape(double degrees) {
         double angle = Math.toRadians(degrees);
         double y = ConsoleModule.HEIGHT + GRIP_REACH * Math.cos(angle);

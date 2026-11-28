@@ -7,29 +7,20 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/**
- * A parachute's open canopy, as worn by a player or carried by a care package: a striped dome high over its load on
- * cords down to it. Drawn with y down (a model's own space), the load's top at the origin.
- */
 final class Canopy {
     static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "textures/entity/parachute.png");
-    /** The canopy: its top above the origin, its radius, how deep it is, and how far round it reaches. */
     private static final float TOP = -2.9F;
     private static final float RADIUS = 2.3F;
     private static final float DEPTH = 1.1F;
     private static final float REACH = 1.25F;
-    /** How far down the texture the canopy takes; the pack and the cords take the corner below. */
     private static final float CANOPY_V = 0.7F;
-    /** Panels round the canopy and rings down it. */
     private static final int PANELS = 16;
     private static final int RINGS = 4;
-    /** The cords' thickness. */
     private static final float CORD = 0.02F;
 
     private Canopy() {
     }
 
-    /** The dome, its panels alternately coloured, with a cord from every other panel to the nearer of two anchors. */
     static void draw(VertexConsumer buffer, PoseStack.Pose pose, int light, float anchorX, float anchorY) {
         for (int ring = 0; ring < RINGS; ring++) {
             float a0 = REACH * ring / RINGS;
@@ -54,13 +45,11 @@ final class Canopy {
         }
     }
 
-    /** A point on the canopy, a angle down from its top and b round it. */
     private static float[] dome(float a, float b) {
         float out = RADIUS * Mth.sin(a);
         return new float[]{out * Mth.cos(b), TOP + DEPTH * (1 - Mth.cos(a)), out * Mth.sin(b)};
     }
 
-    /** A cord as two thin strips crossed, so it shows from every side. */
     private static void cord(VertexConsumer buffer, PoseStack.Pose pose, float[] from, float[] to, int light) {
         for (float[] side : new float[][]{{CORD, 0}, {0, CORD}}) {
             vertex(buffer, pose, new float[]{from[0] - side[0], from[1], from[2] - side[1]}, 0.5F, 0.95F, light);

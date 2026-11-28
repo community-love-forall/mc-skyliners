@@ -15,19 +15,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * Lines of type set for the flank screens, as textures: white letters in a bold typeface, smooth-edged, on nothing,
- * drawn off screen once for each line and kept, a few at a time; and lines that change as they are read, such as a
- * zeppelin's height, each kept in one texture drawn over as its words change.
- */
 final class ScreenType {
-    /** How tall a line of type is drawn, in pixels, and how much room is left round it. */
     private static final int TYPE_SIZE = 64;
     private static final int MARGIN = 8;
-    /** How many set lines are kept. */
     private static final int KEPT = 24;
 
-    /** A line set as a texture: where it is, and how wide it is for how tall. */
     record Line(ResourceLocation texture, float aspect) {
     }
 
@@ -41,7 +33,6 @@ final class ScreenType {
             return gone;
         }
     };
-    /** The lines that change, by what they show, and what each last said. */
     private static final Map<String, Line> CHANGING = new HashMap<>();
     private static final Map<String, String> SAYING = new HashMap<>();
     private static int made;
@@ -49,12 +40,10 @@ final class ScreenType {
     private ScreenType() {
     }
 
-    /** A line of type, set once. */
     static Line line(String words) {
         return SET.computeIfAbsent(words, ScreenType::set);
     }
 
-    /** A line of type that changes, named for what it shows: set again only when its words have changed. */
     static Line changing(String name, String words) {
         if (words.equals(SAYING.get(name))) {
             return CHANGING.get(name);

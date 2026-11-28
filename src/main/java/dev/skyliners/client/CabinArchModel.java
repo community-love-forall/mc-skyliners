@@ -30,41 +30,15 @@ import net.neoforged.neoforge.client.model.geometry.SimpleUnbakedGeometry;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-/**
- * The model of a piece of a cabin archway's arch ({@link CabinArchBlock}), and of the whole archway in the hand: the
- * faces {@link ArchwayFaces} works out, the arch round and smooth as the cockpit door's, baked once as the models load,
- * so the airliner's many archways cost no more to draw than any other block. Its JSON names the loader, the piece (or,
- * for the archway in the hand, how many blocks either side of its middle it reaches) and the textures of the moulding's
- * bead and groove, the white panelling and the bulkhead's cream: {@code {"loader": "skyliners:cabin_arch", "part":
- * "narrow_1_1", "textures": {"trim": ..., "groove": ..., "arch": ..., "wall": ..., "particle": ...}}}. The jambs, being
- * straight, are drawn as boxes in their own model (see tools/generate_resources.mjs).
- *
- * <p>The faces along the wall are drawn and lit as a block's sides are, but evenly, without corner darkening (see
- * {@link ModelQuads#bakeEven}), each texture laid over them as over a whole side of the block. So is the wall's edge
- * where it reaches a side of the block, its rim, which shows on an archway standing free, over its top and down its
- * outer sides. The faces lying on a side of the block, the wall's faces and its rim, are culled against whatever stands
- * on that side, and the next piece of the same archway hides its rim there altogether (see {@link CabinArchBlock}). The
- * faces round the curve have no side to take their shade from: each corner gets the shade for the way it really faces,
- * so they brighten and darken smoothly round the arch, without corner darkening, as the hull's cut faces do (see {@link
- * ShellModel}). In the hand each face is one flat colour of its texture, lit by the way it faces.
- */
 public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> {
     public static final ResourceLocation LOADER = ResourceLocation.fromNamespaceAndPath(Skyliners.MOD_ID, "cabin_arch");
     public static final IGeometryLoader<CabinArchModel> READER = (json, context) -> read(json);
-    /** How many pixels a block is across. */
     private static final float BLOCK = 16;
-    /**
-     * Where on its texture each face of the archway in the hand takes its one flat colour from, across and down it, as
-     * a fraction of the texture: clear of the partition's seams.
-     */
     private static final float SWATCH = 4.5F / 16;
-    /** How near a corner has to come to a side of the block to lie on it, as a fraction of the block. */
     private static final float ON_SIDE = 1e-4F;
 
-    /** The piece drawn; null for the whole archway in the hand. */
     @Nullable
     private final CabinArchBlock.Part part;
-    /** How many blocks either side of its middle the archway's opening reaches. */
     private final int span;
 
     private CabinArchModel(@Nullable CabinArchBlock.Part part, int span) {
@@ -72,10 +46,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         this.span = span;
     }
 
-    /**
-     * The model its JSON describes: a piece of an archway's arch, by the name its block state gives it, or a whole
-     * archway, by how far either side of its middle its opening reaches.
-     */
     private static CabinArchModel read(JsonObject json) {
         if (!json.has("part")) {
             return new CabinArchModel(null, GsonHelper.getAsInt(json, "span"));
@@ -100,11 +70,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         }
     }
 
-    /**
-     * The piece, drawn facing north (out from the archway's middle to the north, the wall's faces east and west, as its
-     * block state's models are), then turned the way its block state says, with its rim on every side of the block the
-     * wall reaches.
-     */
     private void piece(IModelBuilder<?> builder, Map<Ring, TextureAtlasSprite> sprites, Transformation turn) {
         Stretch stretch = new Stretch(BLOCK * part.out() - BLOCK / 2, BLOCK * (part.over() - 1), BLOCK, BLOCK);
         for (Face face : ArchwayFaces.of(span, stretch, true)) {
@@ -118,10 +83,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         }
     }
 
-    /**
-     * Whether a face lies flat on the side of the block it looks toward: one of the wall's faces, or its rim where the
-     * wall reaches the block's edge.
-     */
     private static boolean onSide(List<Corner> corners) {
         Direction side = facing(corners);
         float edge = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0;
@@ -134,11 +95,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         return true;
     }
 
-    /**
-     * A corner of a face of a piece, from where it is in the wall: placed in the block drawn facing north (across the
-     * wall running north, up it up, through it east), the texture laid over it as over the whole side of the block the
-     * face mostly looks toward, and then turned the way the piece faces.
-     */
     private static Corner corner(double[] p, double[] n, Direction facing, Transformation turn) {
         Vector3f at = new Vector3f((float) p[2], (float) p[1], BLOCK - (float) p[0]).div(BLOCK);
         float[] uv = uv(at, facing);
@@ -149,15 +105,10 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         return new Corner(new Vector3f(turned.x(), turned.y(), turned.z()), normal, uv[0], uv[1]);
     }
 
-    /** A way across, up and through the wall as it is in the block drawn facing north. */
     private static Vector3f inBlock(double[] n) {
         return new Vector3f((float) n[2], (float) n[1], (float) -n[0]);
     }
 
-    /**
-     * The whole archway in the hand, as one goes up put down by hand, seen from the front: the wall shrunk to fit the
-     * block, standing across its middle, its edges drawn too, and each face one flat colour of its texture.
-     */
     private void whole(IModelBuilder<?> builder, Map<Ring, TextureAtlasSprite> sprites) {
         float width = BLOCK * (2 * span + 3);
         float height = BLOCK * (CabinArchBlock.JAMB_ROWS + CabinArchBlock.rows(span));
@@ -176,12 +127,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         }
     }
 
-    /**
-     * Adds a face's quads, fanned out from its first corner, a triangle being a quad with its last corner doubled.
-     * A flat face is lit as a block's side is, evenly over it (see {@link ModelQuads#bakeEven}), culled against what
-     * stands on the side it faces if it lies on the block's side; round the curve each corner is shaded for the way it
-     * faces.
-     */
     private static void add(IModelBuilder<?> builder, List<Corner> corners, TextureAtlasSprite sprite, boolean round, boolean culled) {
         Direction side = facing(corners);
         for (int i = 1; i + 1 < corners.size(); i += 2) {
@@ -195,7 +140,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         }
     }
 
-    /** The texture laid over a point of a face as over the whole side of the block it mostly looks toward. */
     private static float[] uv(Vector3f p, Direction facing) {
         return switch (facing) {
             case UP -> new float[]{p.x(), p.z()};
@@ -207,7 +151,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         };
     }
 
-    /** The side of the block drawn facing north that a face of the wall mostly looks toward, before it is turned. */
     private static Direction facing(Face face) {
         Vector3f sum = new Vector3f();
         for (double[] normal : face.normals()) {
@@ -216,7 +159,6 @@ public final class CabinArchModel extends SimpleUnbakedGeometry<CabinArchModel> 
         return Direction.getNearest(sum.x(), sum.y(), sum.z());
     }
 
-    /** The side of the block a face mostly looks toward, from the ways it looks at its corners. */
     private static Direction facing(List<Corner> corners) {
         Vector3f sum = new Vector3f();
         for (Corner corner : corners) {

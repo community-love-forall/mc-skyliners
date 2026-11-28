@@ -28,27 +28,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The skywriting board in a zeppelin's control car: a board on the wall with four picture buttons, a circle, a heart,
- * a figure of eight and a wave, each drawn in smoke-white on blue (see {@link SkywritingBoardBlockEntity}). Pressing
- * one has her autopilot fly that shape across the sky trailing smoke, its button marked as picked while she does;
- * pressing it again gives it up. It is a touch panel (see {@link TouchPanel}), its buttons its tiles, lit over their
- * paint by the client's {@code SkywritingBoardRenderer}. FACING is the way its face looks, its back to the wall.
- */
 public class SkywritingBoardBlock extends HorizontalDirectionalBlock implements EntityBlock, TouchPanelBlock {
     private static final MapCodec<SkywritingBoardBlock> CODEC = simpleCodec(SkywritingBoardBlock::new);
-    /** How thick the board is, in sixteenths of a block. */
     public static final int THICKNESS = 2;
-    /** The buttons as they are laid out on its face, in two rows of two, top row first, each from the left as seen. */
     public static final List<SkyShape> BUTTONS = List.of(SkyShape.CIRCLE, SkyShape.HEART, SkyShape.EIGHT, SkyShape.WAVE);
-    /**
-     * Where the buttons are painted on its face, in its texture's thirty-two pixels to a block: their columns' left and
-     * right edges, and their rows' bottom and top edges, the top row first.
-     */
     private static final double[][] BUTTON_COLUMNS = {{2, 15}, {17, 30}};
     private static final double[][] BUTTON_ROWS = {{17, 30}, {2, 15}};
     private static final double PIXELS = 32;
-    /** The buttons as the tiles of a touch panel, in {@link #BUTTONS}' order (see {@link TouchPanel}). */
     public static final TouchPanel.Layout BUTTON_TILES = TouchPanel.Layout.crossings(BUTTON_COLUMNS, BUTTON_ROWS, PIXELS);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(0, 0, 16 - THICKNESS, 16, 16, 16),
@@ -72,7 +58,6 @@ public class SkywritingBoardBlock extends HorizontalDirectionalBlock implements 
         builder.add(FACING);
     }
 
-    /** Put down by hand, it faces whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -83,7 +68,6 @@ public class SkywritingBoardBlock extends HorizontalDirectionalBlock implements 
         return SHAPES.get(state.getValue(FACING));
     }
 
-    /** A button pressed, on the server: the shape begun or given up. Nothing with the server's switch off. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         int button = tileAt(level, state, pos, hit, player.getLookAngle());
@@ -96,7 +80,6 @@ public class SkywritingBoardBlock extends HorizontalDirectionalBlock implements 
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** The button a hit on the board's face lands on, by its place in {@link #BUTTONS}; -1 off them. */
     @Override
     public int tileAt(BlockGetter level, BlockState state, BlockPos pos, BlockHitResult hit, Vec3 look) {
         return BUTTON_TILES.at(TouchPanel.touched(state.getValue(FACING), pos, hit));

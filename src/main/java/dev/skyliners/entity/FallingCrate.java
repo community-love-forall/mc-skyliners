@@ -27,51 +27,33 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A care package on its way down: shoved off, it slides on until it leaves the floor it stood on (out of the cargo
- * door, over the edge), falls free for a moment, then its parachute opens and it floats down, drifting to a stop
- * sideways, and lands as the crate it was, its contents and all. Landing, it says how far from the nearest
- * burning signal flare it came down, to everyone nearby and to whoever dropped it. Anything else it carries whose item
- * knows how to land (see {@link Landing}) lands as that item says instead, as a zeppelin's mail sack does.
- */
 public class FallingCrate extends Entity {
     private static final EntityDataAccessor<ItemStack> CRATE = SynchedEntityData.defineId(FallingCrate.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Boolean> CHUTE = SynchedEntityData.defineId(FallingCrate.class, EntityDataSerializers.BOOLEAN);
-    /** Ticks of free fall, from leaving the floor, before the parachute opens. */
     private static final int FREE_FALL = 25;
-    /** Gravity, and what the air leaves of its speed each tick falling free, in blocks a tick. */
     private static final double GRAVITY = 0.04;
     private static final double AIR_DRAG = 0.98;
-    /** Under the parachute: the sink it settles to, how quickly it gets there, and what is left of its drift each tick. */
     private static final double SINK = 0.12;
     private static final double BRAKING = 0.2;
     private static final double DRIFT = 0.95;
-    /** What sliding along a floor leaves of its speed each tick: a shove carries it a few blocks. */
     private static final double FLOOR_FRICTION = 0.85;
-    /** A flare this near, across the ground, counts; players this near the landing hear of it. */
     private static final double FLARE_REACH = 128;
     private static final double AUDIENCE = 128;
-    /** Landing this close to a flare, or closer, it is a special delivery for whoever dropped it. */
     private static final double ON_TARGET = 10;
-    /** How far up from where it stops it looks for room to stand as a crate. */
     private static final int ROOM_ABOVE = 4;
 
     @Nullable
     private UUID dropper;
-    /** Ticks since it left the floor it was shoved along, none before; only after that does touching down count as landing. */
     private int falling;
 
     public FallingCrate(EntityType<? extends FallingCrate> type, Level level) {
         super(type, level);
     }
 
-    /** An item that, carried down on a parachute, lands its own way rather than as a crate. */
     public interface Landing {
-        /** Lands what it carried where it came to rest, on the server, dropped by whoever is given. */
         void land(ServerLevel level, Vec3 at, ItemStack carried, @Nullable UUID dropper);
     }
 
-    /** A crate falling from the point given, moving as given (blocks a tick), dropped by whoever is given. */
     public static FallingCrate of(Level level, Vec3 at, Vec3 velocity, ItemStack crate, @Nullable UUID dropper) {
         FallingCrate falling = new FallingCrate(SkylinersRegistry.FALLING_CRATE.get(), level);
         falling.setPos(at);
@@ -81,7 +63,6 @@ public class FallingCrate extends Entity {
         return falling;
     }
 
-    /** The crate it carries, for its renderer. */
     public ItemStack crate() {
         return entityData.get(CRATE);
     }
@@ -108,7 +89,6 @@ public class FallingCrate extends Entity {
             velocity = velocity.add(0, -GRAVITY, 0).scale(AIR_DRAG);
         }
         move(MoverType.SELF, velocity);
-        // Standing on something, it slides along it, slowing, rather than gathering speed into it.
         setDeltaMovement(onGround() ? new Vec3(velocity.x * FLOOR_FRICTION, Math.max(velocity.y, 0), velocity.z * FLOOR_FRICTION) : velocity);
         if (level() instanceof ServerLevel level) {
             if (falling > 0 || !onGround()) {
@@ -124,7 +104,6 @@ public class FallingCrate extends Entity {
         }
     }
 
-    /** Down: stands where it came to rest as the crate it was, or as its item if there is no room, and says where. */
     private void land(ServerLevel level) {
         ItemStack crate = crate();
         if (crate.getItem() instanceof Landing landing) {
@@ -152,7 +131,6 @@ public class FallingCrate extends Entity {
         discard();
     }
 
-    /** Tells everyone near the landing, and whoever dropped it, how near the nearest flare it came down. */
     private void report(ServerLevel level) {
         double nearest = FLARE_REACH;
         for (SignalFlareBlockEntity flare : SignalFlareBlockEntity.all(level)) {

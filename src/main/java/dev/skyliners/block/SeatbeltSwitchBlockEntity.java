@@ -17,27 +17,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * The seatbelt switch's links to the signs, like any other linked control's, and kept track of while loaded, so a
- * seated player's airliner can be asked whether its signs are on. It also knows the airliner's curtains: when the signs
- * come on it opens them all, front to back like the cabin controls' settings, the way cabin crew draw the curtains back
- * for take-off and landing so nothing hides the way to the doors.
- */
 public class SeatbeltSwitchBlockEntity extends LinkedControlBlockEntity {
     private static final Loaded<SeatbeltSwitchBlockEntity> LOADED = new Loaded<>(SeatbeltSwitchBlockEntity.class);
-    /** Curtain pieces opened each tick as the opening runs down the cabin. */
     private static final int CURTAINS_PER_TICK = 24;
 
-    /** The curtains aboard, as offsets from the switch in the order they are reached front to back. */
     private List<BlockPos> curtains = List.of();
-    /** The next curtain the opening reaches; past the end when none is under way. */
     private int nextCurtain = Integer.MAX_VALUE;
 
     public SeatbeltSwitchBlockEntity(BlockPos pos, BlockState state) {
         super(SkylinersRegistry.SEATBELT_SWITCH_ENTITY.get(), pos, state);
     }
 
-    /** Every seatbelt switch loaded in the level. */
     public static List<SeatbeltSwitchBlockEntity> all(Level level) {
         return LOADED.in(level);
     }
@@ -46,16 +36,11 @@ public class SeatbeltSwitchBlockEntity extends LinkedControlBlockEntity {
         return getBlockState().getValue(SeatbeltSwitchBlock.ON);
     }
 
-    /** Hands the switch the curtains it opens, front to back. */
     public void configureCurtains(List<BlockPos> curtains) {
         this.curtains = List.copyOf(curtains);
         setChanged();
     }
 
-    /**
-     * Turns the signs on or off with a click, as using the switch does, and as they come on opens the curtains; nothing
-     * if they already are. The autopilot's cabin announcements work it too (see {@link CabinAnnouncements}).
-     */
     public void turn(boolean on) {
         if (level == null || isOn() == on) {
             return;
@@ -68,10 +53,6 @@ public class SeatbeltSwitchBlockEntity extends LinkedControlBlockEntity {
         }
     }
 
-    /**
-     * Starts opening every curtain aboard, with one swish at the first still drawn shut; nothing if none is. What
-     * someone has just parted stays open with the rest.
-     */
     private void openCurtains() {
         if (!(level instanceof ServerLevel server)) {
             return;
@@ -105,7 +86,6 @@ public class SeatbeltSwitchBlockEntity extends LinkedControlBlockEntity {
         return CurtainBlock.isCurtain(state) && !state.getValue(CurtainBlock.OPEN);
     }
 
-    /** The signs' relays, and the curtains. */
     @Override
     protected List<BlockPos> links() {
         return Stream.concat(super.links().stream(), curtains.stream()).toList();

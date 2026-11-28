@@ -21,17 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * An engine telegraph in a zeppelin's control car: a brass pedestal with a round dial on top, its handle pointing at
- * one of five orders, each a picture in a colour, so it is read without words: astern (a blue arrow pointing back),
- * stop (a red bar), slow (one yellow dot), half (two lime dots) and full (three green dots). Using it rings it a
- * step toward full ahead, using it while sneaking a step back toward astern, with the double ring of its bell. The
- * zeppelin has two, the port engines' and the starboard engines' (ENGINES), their base plates red and green as a
- * ship's sides are; the autopilot reads them while it is switched off and drives the engines as they say, and rings
- * them itself while it flies. FACING is the way whoever works it looks; the dial faces them.
- */
 public class TelegraphBlock extends HorizontalDirectionalBlock {
-    /** The pitch its gong is struck at for the slowest order, and how much higher for each faster one. */
     private static final float ORDER_PITCH = 0.9F;
     private static final float ORDER_PITCH_STEP = 0.04F;
     private static final MapCodec<TelegraphBlock> CODEC = simpleCodec(TelegraphBlock::new);
@@ -39,7 +29,6 @@ public class TelegraphBlock extends HorizontalDirectionalBlock {
     public static final EnumProperty<Engines> ENGINES = EnumProperty.create("engines", Engines.class);
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
 
-    /** What the engines are rung to do, astern to full ahead, and the share of full thrust each asks for. */
     public enum Order implements StringRepresentable {
         ASTERN(-0.5), STOP(0), SLOW(0.3), HALF(0.6), FULL(1);
 
@@ -54,7 +43,6 @@ public class TelegraphBlock extends HorizontalDirectionalBlock {
             return name().toLowerCase(Locale.ROOT);
         }
 
-        /** The order nearest a share of full thrust, astern below nothing. */
         public static Order nearest(double thrust) {
             Order nearest = STOP;
             for (Order order : values()) {
@@ -66,7 +54,6 @@ public class TelegraphBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    /** Which side's engines a telegraph rings for. */
     public enum Engines implements StringRepresentable {
         PORT, STARBOARD;
 
@@ -91,7 +78,6 @@ public class TelegraphBlock extends HorizontalDirectionalBlock {
         builder.add(FACING, ORDER, ENGINES);
     }
 
-    /** Put down by hand, its dial faces whoever puts it down. */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection());
@@ -116,7 +102,6 @@ public class TelegraphBlock extends HorizontalDirectionalBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Sets the telegraph to an order, its gong struck twice as a telegraph is rung; nothing if it says so already. */
     public static void ring(Level level, BlockPos pos, BlockState rung) {
         if (level.getBlockState(pos).equals(rung)) {
             return;

@@ -31,31 +31,19 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * A hard-shell suitcase standing on its end, as stowed in the hold: a small container of a row of slots, opened with
- * a zip and a puff. FACING is the way its front faces; COLOR is its shell's, one picked at random when placed by
- * hand. The golden suitcase is the same, all gold: three are hidden about an airliner's hold, glinting with a faint
- * chime while a player is near, and opening one counts toward the Lost and Found advancement (see
- * {@link SuitcaseBlockEntity}); a golden suitcase's colour does not show.
- */
 public class SuitcaseBlock extends HorizontalDirectionalBlock implements EntityBlock {
     private static final MapCodec<SuitcaseBlock> CODEC = simpleCodec(properties -> new SuitcaseBlock(properties, false));
     private static final MapCodec<SuitcaseBlock> GOLDEN_CODEC = simpleCodec(properties -> new SuitcaseBlock(properties, true));
-    /** The shells' colours. */
     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class, DyeColor.RED, DyeColor.BLUE, DyeColor.GREEN, DyeColor.PURPLE);
-    /** Standing on its end, its broad front and back facing the way it faces, its handle on top. */
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(2, 0, 5, 14, 16, 11),
         Direction.SOUTH, Block.box(2, 0, 5, 14, 16, 11),
         Direction.EAST, Block.box(5, 0, 2, 11, 16, 14),
         Direction.WEST, Block.box(5, 0, 2, 11, 16, 14)
     );
-    /** How near a player has to be for a golden suitcase to glint, in blocks. */
     private static final double GLINT_RANGE = 8;
-    /** Of the client's random visits to a golden suitcase, the share that also chimes. */
     private static final float CHIME_CHANCE = 0.25F;
     private static final float CHIME_VOLUME = 0.4F;
-    /** The puff as a suitcase is opened. */
     private static final int PUFFS = 4;
 
     private final boolean golden;
@@ -106,10 +94,8 @@ public class SuitcaseBlock extends HorizontalDirectionalBlock implements EntityB
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** A golden suitcase's hint: while a player is near, it glints, and now and then chimes faintly. */
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        // Where it is in the world, aboard an airliner in flight far from its block in Sable's plot.
         Vec3 there = SableFlight.toWorld(level, Vec3.atCenterOf(pos));
         if (!golden || level.getNearestPlayer(there.x, there.y, there.z, GLINT_RANGE, false) == null) {
             return;
