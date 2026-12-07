@@ -5828,6 +5828,63 @@ function checkDoorPanelSolid() {
   expect(left === 0, "airliner: shut again, her door's panel leaves nothing in the air beside the doorway", `${left} blocks left`);
 }
 
+const DOOR_FLIGHT_AGL = 60;
+const DOOR_FLIGHT_SPEED = 40;
+const DOOR_STAND_IN = 2;
+const DOOR_STALL_MS = 1000;
+const DOOR_STALL_SAMPLES = 60;
+const DOOR_AFTER_SAMPLES = 60;
+const DOOR_RECOMPILE_LOOK_TICKS = 100;
+const DOOR_GAIN_MOST = 0.8;
+const DOOR_BLOWN_DOWN = 10;
+
+function checkDoorOpenInFlight() {
+  try {
+    openDoorInFlight();
+  } finally {
+    send("?load off");
+  }
+}
+
+function openDoorInFlight() {
+  layDown("airliner");
+  board();
+  must(`skyliners:autopilot fly altitude=${ground + FLIGHT_HEIGHT} speed=${FLIGHT_SPEED}`, BUILD_SECONDS);
+  const airliner = findShipFlying("skyliners:autopilot");
+  must(`wait sable:info ${airliner} brief side=server until agl>${DOOR_FLIGHT_AGL} and speed>${DOOR_FLIGHT_SPEED} timeout=${BUILD_SECONDS}s`,
+    BUILD_SECONDS + REPLY_SECONDS);
+  const [door] = must(`sable:find ${airliner} skyliners:plug_door[column=0,row=0] 20 side=server`).rows.map((row) => row.at);
+  expect(door !== undefined, "door in flight: she has a passenger door to open");
+  if (door === undefined) {
+    send(`?server sable remove ${airliner}`);
+    return;
+  }
+  const [outX, outZ] = STEPS[must(`block ${door.join(",")} side=server`).props.facing];
+  must(`fly off; sable:tp ${door[0] - outX * DOOR_STAND_IN},${door[1]},${door[2] - outZ * DOOR_STAND_IN}; wait 20t`);
+  const since = now();
+  const { mark } = must("log mark level=info");
+  const replies = send(`use ${door[0]},${door[1] + 1},${door[2]}; wait 2t; load client ${DOOR_STALL_MS}; sample entity me every 1t x${DOOR_STALL_SAMPLES}; `
+    + `load off; sample entity me every 1t x${DOOR_AFTER_SAMPLES}; wait ${DOOR_RECOMPILE_LOOK_TICKS}t`, BUILD_SECONDS);
+  send("?load off");
+  const warned = (must(`messages since=${since} kind=chat match=*decompression*`).rows ?? []).length > 0;
+  const rows = replies.flatMap((reply) => reply.rows ?? []).filter((row) => row.vel);
+  const fell = rows.length ? rows[0].pos[1] - rows.at(-1).pos[1] : 0;
+  const recompiled = must(`log since=${mark} level=info logger=Veil grep=Compiled`).count;
+  send(`?server sable remove ${airliner}`);
+  expect(warned && rows.length > 0, "door in flight: her door opens at cruise with the player beside it",
+    replies.find((reply) => reply.ok === false)?.err ?? (warned ? "" : "no decompression warning in chat"));
+  expect(fell >= DOOR_BLOWN_DOWN, "door in flight: decompression blows the player out of her open door", `fell ${round(fell)} blocks`);
+  expect(biggestGain(rows) <= DOOR_GAIN_MOST, "door in flight: with the game stalling as it opens, the pull never piles up into one huge shove",
+    `${round(biggestGain(rows))} blocks a tick gained in one tick at the most`);
+  expect(recompiled === 0, "door in flight: with her cabin lights not set for the night, her red alarm lights never make Veil recompile every shader, freezing the picture",
+    `Veil logged ${recompiled} shader compiles`);
+}
+
+function biggestGain(rows) {
+  const speeds = rows.map((row) => Math.hypot(row.vel[0], row.vel[2]));
+  return Math.max(0, ...speeds.slice(1).map((speed, i) => speed - speeds[i]));
+}
+
 const ASSEMBLED_LOOK_TICKS = 200;
 const PATCH_LOOK = 96;
 const PATCH_MIDDLE_AHEAD = 75;
@@ -6668,6 +6725,7 @@ const CHECKS = {
   "windows-one-pane": { run: checkWindowsOnePane, about: "each of an airliner's cabin windows is one straight pane, none stepping across her curve over slivers of window or bent in the middle" },
   "window-shade-outside": { run: checkWindowShadeOutside, about: "an airliner's window with its shade pulled down still shows as a window from outside, darker than her hull" },
   "door-panel-solid": { run: checkDoorPanelSolid, about: "an airliner's open passenger door stops whoever walks into its panel beside the doorway, and leaves nothing behind once shut" },
+  "door-open-in-flight": { run: checkDoorOpenInFlight, slow: true, about: "an airliner's door opened at cruise blows the player out, without a pile-up of shoves when the game stalls or a shader recompile while her cabin lights are not set for the night" },
   "fin-turns": { run: checkFinTurnsWithTheAirliner, about: "an airliner built facing east has her fin's lifting layer facing out of her sides, not edge-on in rows" },
   "hand-takeoff": { run: checkHandTakeoff, slow: true, about: "an airliner flown by hand, her thrust levers at full, rolls a good way down the runway before she lifts off" },
   "hand-full-thrust": { run: checkHandFullThrust, slow: true, about: "an airliner flown by hand with her thrust levers at full from cruising climbs steadily, never swinging up and diving down" },
