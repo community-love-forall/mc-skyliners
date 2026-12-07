@@ -364,15 +364,11 @@ public final class NightLights {
 
     @Nullable
     private static Lamp lamp(BlockState state) {
-        if (!state.hasProperty(Brightness.PROPERTY)) {
-            return null;
-        }
-        boolean alarm = Brightness.alarm(state);
-        if (!alarm && state.getValue(Brightness.PROPERTY) != Brightness.NIGHT) {
+        if (!state.hasProperty(Brightness.PROPERTY) || state.getValue(Brightness.PROPERTY) != Brightness.NIGHT) {
             return null;
         }
         if (state.is(SkylinersRegistry.CABIN_LIGHT.get())) {
-            return !alarm && state.getValue(CabinLightBlock.KEPT_ON) ? null : Lamp.PANEL;
+            return state.getValue(CabinLightBlock.KEPT_ON) ? null : Lamp.PANEL;
         }
         if (state.is(SkylinersRegistry.LIGHT_STRIP.get())) {
             return Lamp.STRIP;
