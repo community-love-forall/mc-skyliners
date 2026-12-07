@@ -45,6 +45,7 @@ import dev.skyliners.client.BlastFlash;
 import dev.skyliners.client.CameraShake;
 import dev.skyliners.client.CannonRockets;
 import dev.skyliners.client.CoffeeMachineScreen;
+import dev.skyliners.client.DecompressionPull;
 import dev.skyliners.client.HyperspaceOverlay;
 import dev.skyliners.client.HyperspaceSounds;
 import dev.skyliners.client.HyperspaceWakes;
@@ -219,7 +220,7 @@ public final class Skyliners {
             .playToClient(HandPlacedBlocks.TYPE, HandPlacedBlocks.STREAM_CODEC,
                 (payload, context) -> HandPlaced.told(context.player().level(), payload))
             .playToClient(DecompressionPush.TYPE, DecompressionPush.STREAM_CODEC,
-                (payload, context) -> context.player().push(payload.x(), payload.y(), payload.z()))
+                (payload, context) -> DecompressionPull.told(payload))
             .playToClient(TurbulencePayload.TYPE, TurbulencePayload.STREAM_CODEC,
                 (payload, context) -> CameraShake.turbulence(payload.strength(), payload.ticks()))
             .playToClient(AirPocketPayload.TYPE, AirPocketPayload.STREAM_CODEC,

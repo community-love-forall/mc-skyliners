@@ -50,6 +50,7 @@ import dev.skyliners.client.CockpitDoorRenderer;
 import dev.skyliners.client.ContrailParticle;
 import dev.skyliners.client.CraneHookRenderer;
 import dev.skyliners.client.CraneWinchRenderer;
+import dev.skyliners.client.DecompressionPull;
 import dev.skyliners.client.DiscoBallRenderer;
 import dev.skyliners.client.DiscoLights;
 import dev.skyliners.client.DoveParticle;
@@ -214,6 +215,8 @@ public final class SkylinersClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         NeoForge.EVENT_BUS.addListener(DrawingClock::tick);
         NeoForge.EVENT_BUS.addListener(CameraShake::tick);
+        NeoForge.EVENT_BUS.addListener(DecompressionPull::tick);
+        NeoForge.EVENT_BUS.addListener(DecompressionPull::loggingOut);
         NeoForge.EVENT_BUS.addListener(CockpitDisplayRenderer::hideOutline);
         NeoForge.EVENT_BUS.addListener(TouchPanelArt::hideOutline);
         NeoForge.EVENT_BUS.addListener(LightningFlash::tick);
